@@ -30,8 +30,11 @@ from app.core.oidc_client import PERSONAL_DOMAINS, _domain
 from app.core.oidc_config import OidcConfig
 import isolated_catalog as catalog
 
-PRIVATE_ROOT = Path('D:/integration/industrial-predict/oidc-isolated')
+PRIVATE_ROOT = Path('D:/IndustrialPredict-OIDC-Isolated')
+LEGACY_PRIVATE_ROOT = Path('D:/integration/industrial-predict/oidc-isolated')
 DEV_ROOT = Path('D:/integration/industrial-predict/development')
+PRIVATE_FILES = frozenset(('config.json', 'postgres-ca.pem', 'postgres-app-password.txt',
+                          'google-client-secret.txt', 'identity.json'))
 ORIGIN = 'https://localhost:4443'
 DB_FIXED = {'host': '127.0.0.1', 'port': 55444, 'name': 'industrial_predict_oidc_isolated',
             'cluster_name': 'industrial-predict-oidc-isolated', 'server_version_num': 170010,
@@ -46,9 +49,11 @@ def require(value):
 
 
 def private_file(name):
+    require(type(name) is str and name in PRIVATE_FILES)
     path = PRIVATE_ROOT / name
     require(PRIVATE_ROOT.is_absolute() and not PRIVATE_ROOT.is_relative_to(REPO)
-            and not PRIVATE_ROOT.is_relative_to(DEV_ROOT))
+            and not PRIVATE_ROOT.is_relative_to(DEV_ROOT)
+            and not PRIVATE_ROOT.is_relative_to(LEGACY_PRIVATE_ROOT))
     require(path.resolve(strict=True) == path and path.is_file())
     return path
 
@@ -114,7 +119,8 @@ class Settings:
 def load_settings(filename):
     # Reject DEV/repository/aliases BEFORE opening the supplied path.
     supplied = Path(filename)
-    require(supplied.is_absolute() and supplied == PRIVATE_ROOT / 'config.json')
+    require(supplied.is_absolute() and not supplied.is_relative_to(LEGACY_PRIVATE_ROOT)
+            and not supplied.is_relative_to(DEV_ROOT) and supplied == PRIVATE_ROOT / 'config.json')
     raw = private_file('config.json').read_bytes()
     settings = Settings(raw)
     settings.check()

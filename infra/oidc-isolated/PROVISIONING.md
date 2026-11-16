@@ -82,6 +82,14 @@ La configuration est celle de GOOGLE-03 : chemin privé exact, loopback
 identifiants d'instance/cluster observés et nouveaux. La CA est vérifiée lors de
 la préparation CLI via `launch.load_settings`, sans lecture de mot de passe ou
 secret Google. Les variables PG* sont refusées par cette préparation.
+La racine privée unique est `D:\IndustrialPredict-OIDC-Isolated` ; l'ancien
+emplacement sous `D:\integration` et les profils DEV sont refusés. Le fichier
+d'identité doit être exactement `D:\IndustrialPredict-OIDC-Isolated\identity.json`,
+vérifié avant toute lecture de configuration. Les contrôles opérateur de
+propriétaire/DACL protégée restent ceux du plan GOOGLE-05A, avant tout secret.
+Cet alignement ne change ni le SQL ni ses frontières transactionnelles. Les
+empreintes de plan incluent cependant `launch.py` : tout artefact préparé avant
+ce changement doit être régénéré, relu et approuvé de nouveau avant exécution.
 
 Avant toute écriture, le SQL exige une empreinte de plan explicitement fournie,
 la base/OID, le cluster/system_identifier, la version, le marqueur isolé et TLS
@@ -153,10 +161,10 @@ n'est pas un outil général d'administration des comptes.
 ```powershell
 # Depuis D:\projets\industrial-predict ; sorties à enregistrer en privé,
 # sous des noms nouveaux, en UTF-8 sans BOM, uniquement après exit code 0.
-& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\provision.py' schema --config 'D:\integration\industrial-predict\oidc-isolated\config.json'
+& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\provision.py' schema --config 'D:\IndustrialPredict-OIDC-Isolated\config.json'
 
 # Seulement après revue de la sortie précédente et autorisation humaine :
-& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\provision.py' schema --config 'D:\integration\industrial-predict\oidc-isolated\config.json' --commit --approved-sha256 '<SHA256_DU_PLAN_REVU>' --confirm COMMIT-SCHEMA-OIDC-ISOLATED
+& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\provision.py' schema --config 'D:\IndustrialPredict-OIDC-Isolated\config.json' --commit --approved-sha256 '<SHA256_DU_PLAN_REVU>' --confirm COMMIT-SCHEMA-OIDC-ISOLATED
 ```
 
 3. Après autorisation SQL distincte, utiliser un client psql approuvé, sans
@@ -164,7 +172,7 @@ n'est pas un outil général d'administration des comptes.
    de paramètres seulement (l'artefact privé doit déjà être relu et approuvé) :
 
 ```powershell
-psql -X -W --dbname="host=127.0.0.1 port=55444 dbname=industrial_predict_oidc_isolated user=oidc_isolated_admin sslmode=verify-full sslrootcert='D:/integration/industrial-predict/oidc-isolated/postgres-ca.pem' gssencmode=disable connect_timeout=3" --set=approved_plan_sha256='<SHA256_DU_PLAN_REVU>' --set=approved_confirmation=COMMIT-SCHEMA-OIDC-ISOLATED --file='D:/integration/industrial-predict/oidc-isolated/schema.approved.sql'
+psql -X -W --dbname="host=127.0.0.1 port=55444 dbname=industrial_predict_oidc_isolated user=oidc_isolated_admin sslmode=verify-full sslrootcert='D:/IndustrialPredict-OIDC-Isolated/postgres-ca.pem' gssencmode=disable connect_timeout=3" --set=approved_plan_sha256='<SHA256_DU_PLAN_REVU>' --set=approved_confirmation=COMMIT-SCHEMA-OIDC-ISOLATED --file='D:/IndustrialPredict-OIDC-Isolated/schema.approved.sql'
 ```
 
    Le client doit être lancé sans variables libpq PG* héritées et avec un binaire

@@ -15,7 +15,7 @@ configuration. Importer le module ne crée ni moteur ni transport ni application
 
 ```powershell
 Set-Location D:\projets\industrial-predict
-& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\launch.py' run --profile oidc-isolated --config 'D:\integration\industrial-predict\oidc-isolated\config.json'
+& '.\backend\.venv\Scripts\python.exe' -B '.\infra\oidc-isolated\launch.py' run --profile oidc-isolated --config 'D:\IndustrialPredict-OIDC-Isolated\config.json'
 ```
 
 Cette commande ouvre de vraies connexions PostgreSQL pour qualifier l'instance,
@@ -24,10 +24,33 @@ rien. Ne pas l'utiliser pour vérifier le logiciel avant autorisation.
 
 ## Configuration privée explicite
 
-Le répertoire exact est `D:\integration\industrial-predict\oidc-isolated`.
+Le répertoire exact est `D:\IndustrialPredict-OIDC-Isolated`.
 Il ne peut être le dépôt ou le répertoire privé DEV. Aucun fallback .env, profil
 DEV, URL SQL libre, chemin de secret configurable ou variable d'activation.
 Les liens/jonctions redirigeant les fichiers hors de leur chemin sont refusés.
+L'ancien emplacement `D:\integration\industrial-predict\oidc-isolated` est
+explicitement refusé, même si ses fichiers existent. Aucune jonction depuis cet
+ancien chemin ne doit être utilisée. Seuls les cinq noms de fichiers privés
+énumérés par `launch.PRIVATE_FILES` peuvent être ouverts par ce composant.
+
+Le plan GOOGLE-05A doit utiliser cette même racine pour les sources des montages
+Docker en lecture seule et les fichiers TLS/bootstrap, sans monter la clé privée
+de CA. Aucun chemin privé n'est ajouté à la configuration JSON. La racine doit
+être créée avec DACL protégée dès l'origine, propriétaire opérateur et accès
+limité à l'opérateur, SYSTEM et Administrateurs. Les ancêtres doivent rester sans
+DELETE_CHILD/WRITE_DAC/WRITE_OWNER pour les utilisateurs non autorisés ; la racine
+du volume D: n'est pas un répertoire renommable. Ces vérifications Windows
+restent opérateur : le lanceur ne certifie ni propriétaire ni DACL NTFS.
+
+Validation ciblée de l'alignement GOOGLE-05A-PATH (fichiers entièrement simulés,
+aucun répertoire, certificat ou secret généré) :
+
+```powershell
+& '.\backend\.venv\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider infra/oidc-isolated/test_private_paths.py
+```
+
+Résultat : **40 tests ciblés réussis**. Les suites utilisant les fixtures de
+certificats/répertoires temporaires ne sont pas relancées pour cet alignement.
 
 Fichiers requis, à préparer séparément après approbation :
 

@@ -313,10 +313,11 @@ def cli(argv=None):
     args = parser.parse_args(argv)
     try:
         require((args.operation == 'identity') == (args.identity is not None))
+        if args.identity is not None:
+            require(Path(args.identity) == launch.PRIVATE_ROOT / 'identity.json')
         settings = launch.load_settings(args.config)
         raw_identity = None
         if args.identity is not None:
-            require(Path(args.identity) == launch.PRIVATE_ROOT / 'identity.json')
             raw_identity = launch.private_file('identity.json').read_bytes()
         plan = build_plan(settings.raw, raw_identity=raw_identity)
         sql = render(plan, commit=args.commit, approved_sha256=args.approved_sha256, confirmation=args.confirm)
