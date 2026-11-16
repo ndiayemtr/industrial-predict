@@ -62,6 +62,18 @@
             ]
           },
           "configurations": {
+            "oidc-isolated": {
+              "outputPath": "dist/industrial-predict-ui-oidc-isolated",
+              "optimization": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/features/auth/auth-deployment.ts",
+                  "with": "src/app/features/auth/auth-deployment.oidc-isolated.ts"
+                }
+              ]
+            },
             "production": {
               "budgets": [
                 {
