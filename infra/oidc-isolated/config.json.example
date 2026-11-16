@@ -1,0 +1,32 @@
+{
+  "format": "oidc-isolated-auth-v1",
+  "profile": "auth-only",
+  "origin": "https://localhost:4443",
+  "backend": { "host": "127.0.0.1", "port": 8002 },
+  "database": {
+    "host": "127.0.0.1",
+    "port": 55444,
+    "name": "industrial_predict_oidc_isolated",
+    "oid": "OBSERVED_INTEGER_OID_NOT_16384",
+    "cluster_name": "industrial-predict-oidc-isolated",
+    "cluster_identifier": "OBSERVED_NEW_SYSTEM_IDENTIFIER",
+    "instance_id": "OBSERVED_NEW_UUID",
+    "server_version_num": 170010,
+    "role": "oidc_isolated_app",
+    "owner": "oidc_isolated_migrator",
+    "lock_owner": "oidc_isolated_lock_owner"
+  },
+  "tls": { "sslmode": "verify-full", "ca_sha256": "OBSERVED_APPROVED_CA_SHA256" },
+  "oidc": {
+    "issuer": "https://accounts.google.com",
+    "client_id": "APPROVED_GOOGLE_WEB_CLIENT_ID",
+    "callback_url": "https://localhost:4443/auth/oidc/google/callback",
+    "signature_algorithms": ["RS256"],
+    "deployment_mode": "development",
+    "allow_http_loopback_callback": false,
+    "transaction_ttl_seconds": 300,
+    "clock_skew_seconds": 0,
+    "max_id_token_age_seconds": 300
+  },
+  "approved_domains": ["APPROVED_WORKSPACE_DOMAIN"]
+}

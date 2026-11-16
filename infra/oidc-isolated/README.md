@@ -1,5 +1,8 @@
 # AUTH-B2B-GOOGLE-02 — raccordement préparé, non activé
 
+Le lanceur backend préparé ultérieurement dans GOOGLE-03 est décrit séparément
+dans [LAUNCHER.md](LAUNCHER.md). Les limites ci-dessous décrivent le lot GOOGLE-02.
+
 Ce lot ne démarre aucun service et ne fournit pas de lanceur PostgreSQL/FastAPI
 isolé. Aucun certificat, secret Google, migration, base ou conteneur n'est créé.
 Les fichiers ACT-5, les proxys DEV et les protections OIDC/B2B restent intacts.
