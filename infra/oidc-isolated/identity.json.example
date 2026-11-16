@@ -1,0 +1,13 @@
+{
+  "issuer": "https://accounts.google.com",
+  "subject": "REPLACE_WITH_INDEPENDENTLY_VERIFIED_GOOGLE_SUB",
+  "verified_subject_evidence_sha256": "REPLACE_WITH_REVIEWED_EVIDENCE_SHA256",
+  "user_id": "EXPLICIT_NEW_POSITIVE_INTEGER",
+  "external_identity_id": "EXPLICIT_NEW_POSITIVE_INTEGER",
+  "company_id": "EXPLICIT_NEW_POSITIVE_INTEGER",
+  "membership_id": "EXPLICIT_NEW_POSITIVE_INTEGER",
+  "company_name": "APPROVED_TEST_COMPANY",
+  "company_code": "APPROVED_UNIQUE_TEST_COMPANY_CODE",
+  "role": "reader",
+  "permissions": ["companies:read"]
+}

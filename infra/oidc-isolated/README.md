@@ -2,6 +2,8 @@
 
 Le lanceur backend préparé ultérieurement dans GOOGLE-03 est décrit séparément
 dans [LAUNCHER.md](LAUNCHER.md). Les limites ci-dessous décrivent le lot GOOGLE-02.
+La préparation hors connexion du provisionnement est décrite dans
+[PROVISIONING.md](PROVISIONING.md) (GOOGLE-04B), sans exécution automatique.
 
 Ce lot ne démarre aucun service et ne fournit pas de lanceur PostgreSQL/FastAPI
 isolé. Aucun certificat, secret Google, migration, base ou conteneur n'est créé.
