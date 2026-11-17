@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, OnInit
 import { NbCardModule } from '@nebular/theme';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { ProfessionalAuthService } from '../../professional-auth.service';
+import { GoogleIdentityTestService } from '../../google-identity-test.service';
 
 @Component({
   selector: 'app-professional-login',
@@ -13,6 +14,7 @@ import { ProfessionalAuthService } from '../../professional-auth.service';
 })
 export class ProfessionalLoginComponent implements OnInit, OnDestroy {
   readonly auth = inject(ProfessionalAuthService);
+  readonly identityTest = inject(GoogleIdentityTestService);
   readonly availabilityLabel = computed(() => {
     const state = this.auth.state();
     if (state.status === 'unavailable' && state.reason === 'service') return 'Service indisponible';
@@ -22,6 +24,9 @@ export class ProfessionalLoginComponent implements OnInit, OnDestroy {
       : this.auth.busy() ? 'Connexion sécurisée' : this.auth.backendReady() ? 'Connexion disponible' : 'Bientôt disponible';
   });
 
-  ngOnInit(): void { this.auth.initialize(); }
-  ngOnDestroy(): void { this.auth.cancelLogin(); }
+  ngOnInit(): void {
+    if (this.identityTest.enabled()) this.identityTest.initialize();
+    else this.auth.initialize();
+  }
+  ngOnDestroy(): void { this.identityTest.cancel(); this.auth.cancelLogin(); }
 }

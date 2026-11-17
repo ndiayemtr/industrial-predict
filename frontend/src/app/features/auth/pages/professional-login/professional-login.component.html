@@ -16,6 +16,20 @@
     <section class="connection-panel" aria-labelledby="login-title" [attr.aria-busy]="auth.busy()">
       <nb-card>
         <nb-card-body>
+          @if (identityTest.enabled()) {
+            <p class="availability">Test d’intégration — identité uniquement</p>
+            <h1 id="login-title">Vérifier mon identité Google</h1>
+            <button class="google-button" type="button" [disabled]="!identityTest.canStart()"
+              aria-describedby="identity-test-status" (click)="identityTest.login()">
+              <span class="provider-mark" aria-hidden="true">G</span>
+              Continuer avec Google
+            </button>
+            <p id="identity-test-status" role="status" aria-live="polite">{{ identityTest.message() }}</p>
+            @if (identityTest.state() === 'connecting') {
+              <button class="session-action" type="button" (click)="identityTest.cancel()">Annuler la vérification</button>
+            }
+            <p class="preparation-note">Aucune session professionnelle. Les espaces métier restent fermés.</p>
+          } @else {
           <p class="availability"><span aria-hidden="true"></span>{{ availabilityLabel() }}</p>
           <h1 id="login-title">Connexion professionnelle</h1>
           <p class="intro">{{ auth.backendReady() ? 'Accédez à votre session Industrial Predict AI avec votre compte professionnel.' : 'Retrouvez prochainement votre espace Industrial Predict AI avec votre compte professionnel.' }}</p>
@@ -52,6 +66,7 @@
             <button class="session-action cancel-login" type="button" (click)="auth.cancelLogin()">Annuler la connexion</button>
           }
           <p class="preparation-note">Les espaces métier restent fermés pendant cette préparation.</p>
+          }
         </nb-card-body>
       </nb-card>
     </section>
