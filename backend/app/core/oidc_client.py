@@ -31,6 +31,7 @@ TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 JWKS_ENDPOINT = "https://www.googleapis.com/oauth2/v3/certs"
 MAX_RESPONSE_BYTES = 65536
 MAX_TOKEN_BYTES = 16384
+IDENTITY_TEST_ACCOUNT = "ndiayemtr@gmail.com"
 PERSONAL_DOMAINS = frozenset((
     "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com",
     "yahoo.com", "icloud.com", "proton.me", "protonmail.com", "aol.com",
@@ -133,6 +134,7 @@ class _BorrowedTransport(httpx.BaseTransport):
 class EmailAssurance(str, Enum):
     GOOGLE_WORKSPACE = "google_workspace"
     INDEPENDENT_VERIFICATION_REQUIRED = "independent_verification_required"
+    IDENTITY_TEST_ONLY = "identity_test_only"
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -169,22 +171,35 @@ class GoogleOidcClient:
     @_safe
     def __init__(self, *, config: OidcConfig, approved_domains: tuple[str, ...],
                  transport: httpx.BaseTransport, clock, store: TransactionStore,
-                 allowed_return_targets: tuple[str, ...]):
+                 allowed_return_targets: tuple[str, ...], identity_test: bool = False):
         _require(type(config) is OidcConfig)
         self._config = OidcConfig.model_validate(dict(config))
         _require(self._config.issuer == ISSUER and self._config.signature_algorithms == ("RS256",))
-        _require(type(approved_domains) is tuple and 0 < len(approved_domains) <= 64
-                 and all(type(x) is str for x in approved_domains))
-        _require(all(_domain(x) and x not in PERSONAL_DOMAINS for x in approved_domains)
-                 and len(set(approved_domains)) == len(approved_domains))
+        _require(type(identity_test) is bool)
+        if identity_test:
+            _require(approved_domains == () and type(approved_domains) is tuple
+                     and self._config.deployment_mode == 'development'
+                     and self._config.callback_url == 'https://localhost:4443/auth/oidc/google/callback'
+                     and not self._config.allow_http_loopback_callback
+                     and allowed_return_targets == ('identity-test',))
+        else:
+            _require(type(approved_domains) is tuple and 0 < len(approved_domains) <= 64
+                     and all(type(x) is str for x in approved_domains))
+            _require(all(_domain(x) and x not in PERSONAL_DOMAINS for x in approved_domains)
+                     and len(set(approved_domains)) == len(approved_domains))
         _require(isinstance(transport, httpx.BaseTransport) and callable(clock))
         self._domains = approved_domains
+        self._identity_test = identity_test
         self._transport = transport
         self._clock = clock
         self._transactions = OidcTransactionManager(
             config=self._config, store=store, clock=clock,
             allowed_return_targets=allowed_return_targets,
         )
+
+    @property
+    def identity_test(self):
+        return self._identity_test
 
     def _now(self):
         value = self._clock()
@@ -338,6 +353,12 @@ class GoogleOidcClient:
         local, domain = email.rsplit("@", 1)
         _require(re.fullmatch(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*", local) is not None)
         domain = domain.lower()
+        if self._identity_test:
+            # Only this server-selected integration profile can accept the exact
+            # account. Never infer professional assurance from a test identity.
+            _require(email == IDENTITY_TEST_ACCOUNT and 'hd' not in claims)
+            return ProfessionalIdentityResult(VerifiedExternalIdentity(ISSUER, subject), email,
+                                              EmailAssurance.IDENTITY_TEST_ONLY)
         _require(_domain(domain) and domain in self._domains and domain not in PERSONAL_DOMAINS)
         if "hd" in claims:
             _require(type(claims["hd"]) is str and _domain(claims["hd"])

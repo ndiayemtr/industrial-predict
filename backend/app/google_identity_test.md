@@ -1,121 +1,130 @@
-# Google identity MVP — integration only
+# Google identity test — HTTPS local, préparation uniquement
 
-This is an identity verification test, never a professional login. It uses the
-existing `GoogleOidcClient`, transaction manager, PKCE S256 and popup HTML bridge.
-It does not mount B2B routes, create local users, grant permissions or issue any
-Google/application bearer. `/api/v1/auth/me` remains unchanged in the professional
-application and is absent (404) in this integration application.
+Ce mode réutilise le client OIDC et le gestionnaire de transactions existants.
+Il ne crée aucune session B2B, aucun compte local et aucune permission métier.
+L'interface reçoit uniquement un résultat non sensible ; email, sub et jetons
+restent côté serveur. Le profil professionnel Workspace reste inchangé.
 
-## Scope and prerequisites
+## Configuration fermée
 
-- The default Angular build and backend entrypoints cannot enable this mode.
-  Only the `google-identity-test` Angular build and the explicit backend command
-  below enable it. No URL parameter, browser storage or global JS flag enables it.
-- HTTPS public origin is exactly `https://localhost:4443`. The existing registered
-  callback is `https://localhost:4443/auth/oidc/google/callback`.
-- The existing client's email eligibility policy is preserved: explicitly approved
-  non-personal domains only. Gmail/googlemail and other personal providers remain
-  rejected. Workspace `hd` is not an authorization grant. This test may verify a
-  signed Google identity without granting professional assurance or B2B admission.
-- Use the dedicated Google Web client and consent/test-user eligibility approved
-  by the operator. Client ID is public; client secret is server-only.
-- PostgreSQL, Docker, B2B provisioning, schema migrations and the professional
-  `auth-only` launcher are not needed and must not run for this test.
+- Origine : https://localhost:4443
+- Callback : https://localhost:4443/auth/oidc/google/callback
+- Client Web : 518062606827-f0qridk261ppj5cadi651b96u98oqnuf.apps.googleusercontent.com
+- Seul compte de test : ndiayemtr@gmail.com (comparaison exacte, sans alias)
+- Aucun autre Gmail ou domaine personnel n'est accepté.
+- Ce profil est interdit dans GoogleSessionLogin et ne peut fournir d'assurance
+  professionnelle. Signature RS256, issuer, audience/azp, exp/iat, nonce, sub,
+  email_verified, PKCE S256, state et liaison navigateur restent obligatoires.
+- Importer le module ne démarre rien. Aucun flag navigateur, URL ou stockage
+  navigateur ne peut activer le profil. Le build Angular normal reste désactivé.
 
-## Server-side persistence
+## Fichiers privés à préparer après autorisation distincte
 
-Only `D:\IndustrialPredict-OIDC-Isolated\google-identity-test.sqlite3` is used by
-the command. It must be on a local disk in the existing protected private folder.
-The command verifies the owner/operator, three allowed SIDs, protected root DACL,
-parent destructive rights and absence of path redirection; it changes no ACL.
-Windows PowerShell 5.1 uses its own module path in the child process only.
+Uniquement sous D:\IndustrialPredict-OIDC-Isolated :
 
-SQLite persists transactions before redirect and commits their atomic consumption
-before contacting Google. FULL synchronous DELETE journals and BEGIN IMMEDIATE
-serialize consumers. State/binding are hashed; nonce/verifier/context are Fernet
-encrypted, including in journals. No transaction context is stored in Angular.
-The authenticated encryption key lives only in the one backend process. Restart
-invalidates pending attempts: start again; never restore a consumed attempt or
-retry a Google exchange automatically. Expired records are removed on new starts;
-expiry is independently enforced on consumption. No session/identity is persisted.
-The table is isolated by SQLite application_id; unrelated databases are rejected.
+| Fichier | Contrat |
+|---|---|
+| google-identity-test-client-secret.txt | Secret du client Google Web, saisi localement avec masquage, ASCII sans espace ; au plus une fin de ligne |
+| google-identity-test-fernet.key | Clé Fernet dédiée de 32 octets encodés en base64url canonique (44 caractères), générée et enregistrée localement ; jamais en argument ou variable d'environnement |
+| google-identity-test-localhost.pem | Certificat serveur PEM, CA=false, serverAuth uniquement, SAN DNS localhost et IP 127.0.0.1, valide |
+| google-identity-test-localhost-key.pem | Clé serveur RSA >=2048 bits, PEM PKCS8 non chiffrée pour le démarrage TLS, protégée par NTFS |
+| google-identity-test-local-ca.cer | Certificat public DER de la CA locale dédiée signant le certificat serveur |
 
-This is for one operator/process on loopback, not a production authentication
-service. The Python factory accepts an explicitly supplied temporary path and mock
-transport for unit tests; it is not an alternate professional runtime.
+La clé privée de la CA reste chiffrée et hors du serveur ; ce programme ne la lit
+pas. Aucun certificat, secret ou clé n'est généré par le programme. Un fichier
+absent, une clé incorrecte, une chaîne/identité TLS invalide ou un build absent
+refusent le démarrage. Aucun repli sur DEV ou configuration arbitraire.
 
-## Future operator-authorized test (not executed by this change)
+Le propriétaire doit être l'opérateur courant. La racine NTFS a une DACL protégée,
+trois ACE explicites FullControl (opérateur, SYSTEM, Administrateurs) avec héritage
+fichiers/sous-dossiers. Les fichiers doivent être accessibles exclusivement à ces
+trois SID, avec propriétaire opérateur ; ils peuvent hériter de cette racine
+protégée. Aucun ReparsePoint, chemin redirigé ou hardlink n'est accepté. Le parent
+D:\ ne doit pas conférer DELETE_CHILD, WRITE_DAC ou WRITE_OWNER aux autres SID.
+Le programme vérifie ces métadonnées via Windows PowerShell 5.1 et un PSModulePath
+réservé au sous-processus ; il ne modifie pas les ACL ni l'environnement global.
+Les empreintes des cinq fichiers sont figées au lancement et revérifiées avant
+readiness/start/callback : un remplacement impose un arrêt puis une nouvelle revue.
 
-1. Review and authorize execution separately. Verify branch, local changes, the
-   private-folder ACL and free loopback port 8002. Preserve DEV and ACT-5.
-2. Place only the dedicated Google client secret in
-   `D:\IndustrialPredict-OIDC-Isolated\google-identity-test-client-secret.txt`,
-   accessible only to operator, SYSTEM and Administrators. No secret in CLI,
-   environment, source, browser storage or logs. The command never creates this
-   secret. Do not reuse another environment's secret/profile.
-3. From the repository root, future backend command:
+Le fichier google-identity-test.sqlite3 est créé seulement après validation des
+entrées et du build. Il hérite des permissions privées de la racine et est contrôlé
+avant le démarrage. Transactions et journaux ne contiennent que des métadonnées
+hachées et un contexte chiffré Fernet. FULL synchronous et BEGIN IMMEDIATE
+garantissent la consommation atomique ; un commit incertain ne produit aucun
+succès. Expiration et anti-rejeu sont conservés. Le démarrage d'une seule instance
+invalide toutes les tentatives antérieures, même avec la clé conservée. Ne jamais
+lancer deux instances ; aucun reload, worker supplémentaire ou restauration.
 
-   ```powershell
-   $env:PYTHONPATH = "$PWD\backend"
-   & '.\backend\.venv\Scripts\python.exe' -B -m app.google_identity_test --integration-test --client-id '<APPROVED_PUBLIC_WEB_CLIENT_ID>' --approved-domain '<APPROVED_NON_PERSONAL_DOMAIN>'
-   ```
+## Confiance HTTPS : opération séparément autorisée
 
-   This command creates the dedicated SQLite file and starts FastAPI on
-   `127.0.0.1:8002`, one worker, no reload, no access log. It does not contact
-   Google until an explicitly authorized callback. Do not run the professional
-   backend at that port simultaneously.
-4. Build only this Angular profile:
+Créer une CA locale dédiée et un certificat serveur court, vérifier leur chaîne,
+les SAN, l'EKU et la correspondance clé/certificat. Ne réutiliser aucun certificat
+DEV. Après vérification de l'empreinte publique et autorisation, importer seulement
+le certificat PUBLIC dans le magasin Root de l'utilisateur Windows :
 
-   ```powershell
-   Set-Location frontend
-   node ./node_modules/@angular/cli/bin/ng.js build --configuration google-identity-test
-   ```
+~~~powershell
+certutil -user -addstore Root "D:\IndustrialPredict-OIDC-Isolated\google-identity-test-local-ca.cer"
+~~~
 
-5. Use a future private copy of the existing HTTPS auth-only Nginx template and
-   its `auth-only-upstream.inc`. Set its static root to
-   `D:/projets/industrial-predict/frontend/dist/industrial-predict-ui-google-identity-test/browser`.
-   Replace its five auth locations with exactly these three:
+Aucun ajout automatique au magasin de confiance. Le navigateur doit valider le
+certificat sans contournement d'avertissement TLS. Aucun besoin d'installer Nginx,
+un logiciel, PostgreSQL ou Docker.
 
-   ```nginx
-   location = /auth/integration/google/readiness { include auth-only-upstream.inc; }
-   location = /auth/integration/google/start { include auth-only-upstream.inc; }
-   location = /auth/oidc/google/callback { include auth-only-upstream.inc; }
-   ```
+## Premier démarrage — commandes futures, après autorisation
 
-   Keep `/api`, other `/auth`, diagnostics and docs refused. Preserve TLS, exact
-   Host `localhost:4443`, no access logs, no upstream retry, fixed forwarded proto
-   and client-header allowlist. Never use `$proxy_add_x_forwarded_for`. Uvicorn
-   trusts forwarded headers only from `127.0.0.1`. Use the approved HTTPS
-   certificate; this change does not create it or configure/start a proxy.
-   Preserve `same-origin-allow-popups` on Angular and no COOP header on the callback
-   so `window.opener` survives. Do not start the old general development proxy.
-6. Open `https://localhost:4443/connexion`. Expect the explicit integration label.
-   Only `/auth/integration/google/readiness` is requested, never professional
-   readiness, `/auth/me`, logout or a business API. Until the operator separately
-   authorizes Google interaction, **stop before “Continuer avec Google”**.
-7. After that authorization, click Google and complete consent. The popup returns
-   only `{kind, verified: true, professionalAccess: false}`. Expect exactly:
-   **Identité Google vérifiée — accès professionnel non encore autorisé**.
-   No email, subject, token or session is exposed. The local message is presentation
-   only; no API treats it as an authentication or authorization credential.
-8. Try navigating to `/companies`, `/predictions` or another business URL. The
-   existing preparation guard must return to `/connexion`. No business API call.
-   Cancel/retry, foreign-origin messages, replay and expiry must never authorize.
-   Stop the explicitly started processes after the test; no automated cleanup or
-   deletion is supplied. A restart requires a fresh Google attempt.
+Vérifier d'abord la branche, les changements ACT-5, les ACL et le port 4443 libre.
 
-## Targeted verification only
+~~~powershell
+Set-Location D:\projets\industrial-predict\frontend
+node ./node_modules/@angular/cli/bin/ng.js build --configuration google-identity-test
 
-```powershell
-& '.\backend\.venv\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider tests/core/test_google_identity_test.py
-Set-Location frontend
-node ./node_modules/@angular/cli/bin/ng.js test --watch=false --include=src/app/features/auth/google-identity-test.service.spec.ts --include=src/app/features/auth/professional-connection.spec.ts
-```
+Set-Location D:\projets\industrial-predict\backend
+& '.\.venv\Scripts\python.exe' -B -m app.google_identity_test --integration-test --local-https --client-id '518062606827-f0qridk261ppj5cadi651b96u98oqnuf.apps.googleusercontent.com' --test-account 'ndiayemtr@gmail.com'
+~~~
 
-The backend tests use actual temporary SQLite commits and synthetic RSA-signed
-JWTs, with a mock Google transport and forbidden external HTTP transport. They
-exercise concurrency, restart, commit uncertainty, state/binding, replay, nonce,
-signature, issuer/audience/expiry, origin and absent B2B endpoints. Angular tests
-exercise the exact message/origin/source contract, mode separation, storage-free
-display, timeout/cancellation and the closed navigation guard. These are not a
-real Google-client or HTTPS deployment qualification.
+Un seul processus Uvicorn HTTPS écoute 127.0.0.1:4443 et sert le build Angular
+google-identity-test. Aucun backend en 8002, proxy réseau, CORS ou confiance dans
+Forwarded/X-Forwarded-* : les requêtes contenant ces en-têtes sont refusées.
+Pas d'access logs ni de logs de diagnostic contenant des paramètres OIDC.
+
+Seules les trois routes API ci-dessous existent ; /connexion et les assets
+Angular sont servis avec les protections de contenu et de popup :
+
+- GET /auth/integration/google/readiness
+- GET /auth/integration/google/start
+- GET /auth/oidc/google/callback
+
+/api/v1/auth/me, logout, les API métier, l'ancien start professionnel, les
+diagnostics et docs sont refusés. Les URL métier directes renvoient 404 ; les
+navigations Angular restent bloquées par le garde de préparation. Les fichiers
+privés sont hors de la racine statique. La page conserve window.opener via
+same-origin-allow-popups ; le callback conserve son CSP à nonce sans COOP.
+
+## Validation Angular et premier clic
+
+1. Ouvrir https://localhost:4443/connexion. Vérifier TLS et le libellé de test.
+2. Constater le readiness 200 avec profile=google-identity-integration,
+   Cache-Control=no-store ; aucune requête professionnelle /auth/me.
+3. Vérifier le refus des routes métier et l'absence de session professionnelle.
+4. STOP avant « Continuer avec Google » sans autorisation explicite distincte.
+5. Après autorisation, utiliser uniquement le compte confirmé. Le serveur consomme
+   la transaction avant l'échange Google ; la popup retourne uniquement
+   {kind, verified:true, professionalAccess:false}.
+6. Constater réellement dans Angular :
+   « Identité Google vérifiée — accès professionnel non encore autorisé ».
+   Le message est une présentation, jamais un justificatif d'accès à une API.
+7. Vérifier l'absence de session B2B et le maintien des refus métier. Le rejeu,
+   les mauvaises origines/fenêtres et les expirations ne doivent rien autoriser.
+   Après arrêt/redémarrage, recommencer une nouvelle tentative.
+
+## Tests ciblés, sans opération réelle
+
+~~~powershell
+& '.\backend\.venv\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider tests/core/test_google_identity_test.py tests/core/test_google_identity_https.py tests/core/test_oidc_client.py
+~~~
+
+SQLite et les signatures sont réellement exercés avec des fixtures jetables.
+Google et le serveur HTTPS ne sont pas contactés/démarrés. Les métadonnées NTFS
+sont simulées pour les cas de refus ; aucun changement d'ACL. Les clés/certificats
+de test sont synthétiques, sans création de matériel opérationnel dans la racine
+privée. Ces tests ne qualifient ni le client Google réel ni la confiance navigateur.

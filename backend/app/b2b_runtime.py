@@ -48,7 +48,8 @@ class GoogleSessionLogin:
     HTTPS callback/cookie delivery must be bound by the approved deployment.
     """
     def __init__(self, *, client, runtime, clock=lambda: datetime.now(timezone.utc)):
-        if type(client) is not GoogleOidcClient or type(runtime) is not SqlRuntime or not callable(clock):
+        if (type(client) is not GoogleOidcClient or client.identity_test
+                or type(runtime) is not SqlRuntime or not callable(clock)):
             raise CallerProviderUnavailable()
         self.client, self.runtime, self.clock = client, runtime, clock
 

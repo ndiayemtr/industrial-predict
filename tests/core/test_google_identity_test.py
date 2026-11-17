@@ -8,6 +8,7 @@ import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 import httpx
 import jwt
@@ -57,19 +58,20 @@ def flow(tmp_path):
         assert len(form['code_verifier'][0]) == 43
         claims = dict(iss='https://accounts.google.com', sub='synthetic-stable-subject', aud='synthetic-client',
             exp=int(context['now'].timestamp()) + 120, iat=int(context['now'].timestamp()),
-            nonce=context['nonce'], email='synthetic@factory.example', email_verified=True,
-            hd='factory.example') | context['changes']
+            nonce=context['nonce'], email=m.IDENTITY_TEST_ACCOUNT, email_verified=True) | context['changes']
         if context.get('omit_hd'):
-            claims.pop('hd')
+            claims.pop('hd', None)
         token = jwt.encode(claims, key, algorithm='RS256', headers={'kid': 'synthetic-key'})
         if context['invalid']:
             token = token.rsplit('.', 1)[0] + '.aW52YWxpZA'
         return response({'id_token': token, 'access_token': 'SYNTHETIC_GOOGLE_TOKEN',
                          'refresh_token': 'SYNTHETIC_REFRESH_TOKEN'})
 
-    app = m.create_identity_test_app(integration_test=True, config=config(), approved_domains=('factory.example',),
+    context['transport'] = httpx.MockTransport(provider)
+    context['encryption_key'] = Fernet.generate_key()
+    app = m.create_identity_test_app(integration_test=True, config=config(), encryption_key=context['encryption_key'],
         transaction_file=tmp_path / 'transactions.sqlite3', client_secret_loader=lambda: 'synthetic-secret',
-        transport=httpx.MockTransport(provider), clock=lambda: context['now'])
+        transport=context['transport'], clock=lambda: context['now'])
     with TestClient(app, base_url=m.ORIGIN, follow_redirects=False) as browser:
         context.update(browser=browser, app=app, file=tmp_path / 'transactions.sqlite3')
         yield context
@@ -190,15 +192,15 @@ def test_duplicate_state_code_or_binding_is_not_accepted(flow):
     assert not flow['calls']
 
 
-def test_non_workspace_identity_is_verified_without_professional_assurance(flow):
+def test_exact_gmail_identity_is_verified_without_professional_assurance(flow):
     # A Google-verified sub is sufficient for this informational result. The
-    # professional client's domain eligibility remains enforced, never a grant.
+    # professional policy remains separate, never a grant.
     flow['omit_hd'] = True
     assert complete(flow, begin(flow)).status_code == 200
 
 
-def test_personal_domain_policy_is_not_weakened(flow):
-    flow['changes'] = {'email': 'synthetic@gmail.com', 'hd': 'gmail.com'}
+def test_other_gmail_account_is_rejected(flow):
+    flow['changes'] = {'email': 'other-test-account@gmail.com'}
     assert complete(flow, begin(flow)).status_code == 403
 
 
@@ -209,7 +211,8 @@ def manager(store):
 
 def test_durable_encrypted_records_atomic_consumption_and_restart(tmp_path):
     path = tmp_path / 'transactions.sqlite3'
-    store = m.IntegrationTransactionStore(path)
+    key = Fernet.generate_key()
+    store = m.IntegrationTransactionStore(path, encryption_key=key)
     transactions = manager(store)
     start = transactions.create(return_target='identity-test')
     with sqlite3.connect(path) as db:
@@ -224,7 +227,7 @@ def test_durable_encrypted_records_atomic_consumption_and_restart(tmp_path):
         assert sorted(pool.map(lambda _: consume(), range(2))) == [False, True]
     assert start.nonce.encode() not in path.read_bytes()
     start = transactions.create(return_target='identity-test')
-    restarted = manager(m.IntegrationTransactionStore(path))
+    restarted = manager(m.IntegrationTransactionStore(path, encryption_key=key))
     with pytest.raises(TransactionRejected):
         restarted.consume(state=start.state, browser_binding=start.browser_binding)
     with pytest.raises(TransactionRejected):
@@ -232,7 +235,7 @@ def test_durable_encrypted_records_atomic_consumption_and_restart(tmp_path):
 
 
 def test_commit_uncertainty_never_returns_identity(tmp_path, monkeypatch):
-    store = m.IntegrationTransactionStore(tmp_path / 'transactions.sqlite3')
+    store = m.IntegrationTransactionStore(tmp_path / 'transactions.sqlite3', encryption_key=Fernet.generate_key())
     transaction_manager = manager(store)
     start = transaction_manager.create(return_target='identity-test')
     original = store._connect
@@ -251,7 +254,7 @@ def test_commit_uncertainty_never_returns_identity(tmp_path, monkeypatch):
 
 def test_opt_in_and_callback_are_closed_before_creating_store(tmp_path):
     for changes in ({}, {'integration_test': True, 'config': config(callback_url='https://other.example/callback')}):
-        args = dict(config=config(), approved_domains=('factory.example',),
+        args = dict(config=config(), encryption_key=Fernet.generate_key(),
                     transaction_file=tmp_path / 'never-created.sqlite3', client_secret_loader=lambda: 'synthetic') | changes
         with pytest.raises(ValueError):
             m.create_identity_test_app(**args)
@@ -263,4 +266,4 @@ def test_other_sqlite_database_is_not_adopted(tmp_path):
     with sqlite3.connect(path) as db:
         db.execute('CREATE TABLE unrelated (id INTEGER)')
     with pytest.raises(m.TransactionStoreUnavailable):
-        m.IntegrationTransactionStore(path)
+        m.IntegrationTransactionStore(path, encryption_key=Fernet.generate_key())
