@@ -15,6 +15,7 @@ import sqlite3
 import stat
 import subprocess
 import ssl
+import sys
 
 from cryptography.fernet import Fernet
 from fastapi import FastAPI, Request
@@ -37,7 +38,7 @@ CALLBACK = '/auth/oidc/google/callback'
 BRIDGE = 'industrial-predict:google-identity-test:v1'
 COOKIE = '__Host-industrial-google-identity-test'
 PRIVATE_ROOT = Path('D:/IndustrialPredict-OIDC-Isolated')
-APPROVED_CLIENT_ID = '518062606827-f0qridk261ppj5cadi651b96u98oqnuf.apps.googleusercontent.com'
+APPROVED_CLIENT_ID = '518062606827-f0qridk261ppj5cadj651b96u98oqnuf.apps.googleusercontent.com'
 ANGULAR_BUILD = Path(__file__).resolve().parents[2] / 'frontend/dist/industrial-predict-ui-google-identity-test/browser'
 PRIVATE_NAMES = ('google-identity-test-client-secret.txt', 'google-identity-test-fernet.key',
                  'google-identity-test-localhost.pem', 'google-identity-test-localhost-key.pem',
@@ -464,8 +465,22 @@ def main():
     parser.parse_args()
     try:
         app, options = prepare_local_https()
+        print('IDENTITY_TEST_PREPARATION_COMPLETE', file=sys.stderr, flush=True)
         import uvicorn
-        uvicorn.run(app, **options)
+        print('IDENTITY_TEST_HTTPS_START_ATTEMPT', file=sys.stderr, flush=True)
+        try:
+            uvicorn.run(app, **options)
+        except SystemExit as error:
+            if error.code not in (None, 0):
+                # Preserve numeric failures. Never render a string/object exit
+                # payload, which could contain sensitive exception details.
+                code = error.code if type(error.code) is int else 1
+                print(f'IDENTITY_TEST_HTTPS_START_FAILED exit_code={code}', file=sys.stderr, flush=True)
+                raise SystemExit(code) from None
+            raise
+        except Exception:
+            print('IDENTITY_TEST_HTTPS_START_FAILED exit_code=1', file=sys.stderr, flush=True)
+            raise SystemExit(1) from None
     except Exception:
         raise SystemExit('IDENTITY_TEST_CONFIGURATION_REJECTED') from None
 

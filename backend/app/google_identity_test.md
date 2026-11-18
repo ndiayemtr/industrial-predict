@@ -1,15 +1,22 @@
-# Google identity test — HTTPS local, préparation uniquement
+# Google identity test — HTTPS local
 
 Ce mode réutilise le client OIDC et le gestionnaire de transactions existants.
 Il ne crée aucune session B2B, aucun compte local et aucune permission métier.
 L'interface reçoit uniquement un résultat non sensible ; email, sub et jetons
 restent côté serveur. Le profil professionnel Workspace reste inchangé.
 
+## Recette manuelle confirmée
+
+Le 18 novembre 2026, l'opérateur a confirmé dans Chrome le résultat réel :
+« Identité Google vérifiée — accès professionnel non encore autorisé ».
+Cette recette confirme le parcours de vérification d'identité du profil isolé ;
+elle n'accorde aucune admission B2B, session professionnelle ou permission métier.
+
 ## Configuration fermée
 
 - Origine : https://localhost:4443
 - Callback : https://localhost:4443/auth/oidc/google/callback
-- Client Web : 518062606827-f0qridk261ppj5cadi651b96u98oqnuf.apps.googleusercontent.com
+- Client Web : 518062606827-f0qridk261ppj5cadj651b96u98oqnuf.apps.googleusercontent.com
 - Seul compte de test : ndiayemtr@gmail.com (comparaison exacte, sans alias)
 - Aucun autre Gmail ou domaine personnel n'est accepté.
 - Ce profil est interdit dans GoogleSessionLogin et ne peut fournir d'assurance
@@ -79,13 +86,20 @@ Set-Location D:\projets\industrial-predict\frontend
 node ./node_modules/@angular/cli/bin/ng.js build --configuration google-identity-test
 
 Set-Location D:\projets\industrial-predict\backend
-& '.\.venv\Scripts\python.exe' -B -m app.google_identity_test --integration-test --local-https --client-id '518062606827-f0qridk261ppj5cadi651b96u98oqnuf.apps.googleusercontent.com' --test-account 'ndiayemtr@gmail.com'
+& '.\.venv\Scripts\python.exe' -B -m app.google_identity_test --integration-test --local-https --client-id '518062606827-f0qridk261ppj5cadj651b96u98oqnuf.apps.googleusercontent.com' --test-account 'ndiayemtr@gmail.com'
 ~~~
 
 Un seul processus Uvicorn HTTPS écoute 127.0.0.1:4443 et sert le build Angular
 google-identity-test. Aucun backend en 8002, proxy réseau, CORS ou confiance dans
 Forwarded/X-Forwarded-* : les requêtes contenant ces en-têtes sont refusées.
 Pas d'access logs ni de logs de diagnostic contenant des paramètres OIDC.
+
+Le lancement émet sur stderr les messages fixes
+IDENTITY_TEST_PREPARATION_COMPLETE puis IDENTITY_TEST_HTTPS_START_ATTEMPT.
+Ils ne prouvent pas encore l'écoute du serveur. En cas d'échec Uvicorn, le message
+IDENTITY_TEST_HTTPS_START_FAILED exit_code=N conserve le code de sortie numérique
+non nul (par exemple 3). Les autres exceptions et sorties non numériques donnent
+le code 1 sans exposer leur contenu. Les logs Uvicorn restent au niveau critical.
 
 Seules les trois routes API ci-dessous existent ; /connexion et les assets
 Angular sont servis avec les protections de contenu et de popup :
@@ -120,8 +134,13 @@ same-origin-allow-popups ; le callback conserve son CSP à nonce sans COOP.
 ## Tests ciblés, sans opération réelle
 
 ~~~powershell
-& '.\backend\.venv\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider tests/core/test_google_identity_test.py tests/core/test_google_identity_https.py tests/core/test_oidc_client.py
+& '.\backend\.venv\Scripts\python.exe' -B -m pytest -q -p no:cacheprovider tests/core/test_google_identity_startup.py tests/core/test_google_identity_https.py
 ~~~
+
+Cette sélection couvre les diagnostics de démarrage, l'acceptation du Client ID
+corrigé (cadj651) et le refus de l'ancien (cadi651), ainsi que les contrôles du
+profil HTTPS isolé. Les tests OIDC complémentaires existants restent dans
+tests/core/test_google_identity_test.py et tests/core/test_oidc_client.py.
 
 SQLite et les signatures sont réellement exercés avec des fixtures jetables.
 Google et le serveur HTTPS ne sont pas contactés/démarrés. Les métadonnées NTFS
