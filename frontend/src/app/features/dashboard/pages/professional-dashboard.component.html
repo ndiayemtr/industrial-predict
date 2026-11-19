@@ -1,0 +1,29 @@
+<main class="professional-page">
+  <app-page-header title="Dashboard professionnel" description="Votre entreprise · Lecture seule · 30 derniers jours">
+    <button type="button" [disabled]="loading()" (click)="refresh()">Actualiser</button>
+  </app-page-header>
+  <div class="session-actions">
+    <button type="button" (click)="auth.refreshProfile()">Vérifier la session</button>
+    <button type="button" (click)="auth.logout()">Se déconnecter</button>
+  </div>
+  @if (auth.authenticated()) {
+    <section class="results" aria-live="polite" [attr.aria-busy]="loading()">
+      @if (loading()) { <p role="status">Chargement du Dashboard…</p> }
+      @if (error()) { <p role="alert">Le Dashboard est indisponible. Vérifiez votre session puis réessayez.</p> }
+      @if (data(); as value) {
+        <h2>Entreprise nº{{ value.scope.company_id }}</h2>
+        <p>Du {{ formatDateTime(value.period.start_time) }} au {{ formatDateTime(value.period.end_time) }} (fin exclue).</p>
+        <div class="kpi-grid">
+          <app-dashboard-kpi-card label="Équipements" [value]="value.assets.equipments" temporalScope="État actuel" />
+          <app-dashboard-kpi-card label="Capteurs actifs" [value]="value.sensor_status.active" temporalScope="État actuel" />
+          <app-dashboard-kpi-card label="Mesures reçues" [value]="value.measurements.activity.measurements_total" temporalScope="Sur la période" />
+          <app-dashboard-kpi-card label="Maintenances ouvertes" [value]="value.maintenance.open.total" temporalScope="État actuel" />
+        </div>
+        <app-equipment-summary [status]="value.equipment_status" [criticality]="value.equipment_criticality" />
+        <app-sensor-summary [status]="value.sensor_status" [coverage]="value.sensor_coverage" [activity]="value.measurements.activity" />
+        <app-measurement-summary [summary]="value.measurements" [period]="value.period" />
+        <app-maintenance-summary [summary]="value.maintenance" />
+      }
+    </section>
+  }
+</main>

@@ -53,6 +53,9 @@
               </div>
             </div>
             <div class="session-actions">
+              @for (company of auth.dashboardCompanies(); track company.companyId) {
+                <button class="session-action" type="button" (click)="openDashboard(company.companyId)">Dashboard — {{ company.displayName ?? ('Entreprise nº' + company.companyId) }}</button>
+              }
               <button class="session-action" type="button" (click)="auth.refreshProfile()">Vérifier la session</button>
               <button class="session-action" type="button" (click)="auth.logout()">Se déconnecter</button>
             </div>
@@ -65,7 +68,7 @@
           @if (auth.state().status === 'connecting' || auth.state().status === 'loading-profile') {
             <button class="session-action cancel-login" type="button" (click)="auth.cancelLogin()">Annuler la connexion</button>
           }
-          <p class="preparation-note">Les espaces métier restent fermés pendant cette préparation.</p>
+          <p class="preparation-note">{{ auth.dashboardEnabled() ? 'Accès limité aux Dashboards explicitement autorisés.' : 'Les espaces métier restent fermés pendant cette préparation.' }}</p>
           }
         </nb-card-body>
       </nb-card>

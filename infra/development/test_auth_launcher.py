@@ -93,6 +93,36 @@ class AuthLauncherTests(unittest.TestCase):
             manage.main()
         launch.assert_called_once_with(self.config)
 
+    def test_professional_dashboard_requires_explicit_cli_api_app_role(self):
+        args = ['manage.py', 'api', '--config', 'synthetic-unread', '--runtime-profile',
+                'professional-dashboard', '--role', 'ui47_app']
+        with patch('sys.argv', args), patch('manage.load_config', return_value=self.config), patch('manage.api') as launch:
+            manage.main()
+        launch.assert_called_once_with(self.config, profile=manage.PROFESSIONAL_DASHBOARD)
+        for action in ('frontend', 'migrate', 'db-start'):
+            with patch('sys.argv', [*args[:1], action, *args[2:]]), patch('manage.load_config') as load, \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                manage.main()
+            load.assert_not_called()
+
+    def test_professional_dashboard_mounts_only_dedicated_business_read(self):
+        app = manage.prepare_auth_only_app(self.config, professional_dashboard=True)
+        self.assertIs(app.state.b2b_auth_runtime.sql, app.state.sql_runtime)
+        response = self.request(app, '/api/v1/auth/readiness')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['profile'], 'professional-dashboard')
+        self.assertEqual(self.request(app, '/health').json()['runtime_mode'], 'professional-dashboard')
+        self.assertEqual(self.request(app, '/api/v1/professional/dashboard?company_id=2&start_time=2026-01-01T00:00:00Z&end_time=2026-01-02T00:00:00Z').status_code, 401)
+        for path in ('/api/v1/dashboard', '/api/v1/companies', '/api/v1/equipments'):
+            self.assertEqual(self.request(app, path).status_code, 404)
+        self.transport.handle_request.assert_not_called()
+
+    def test_professional_dashboard_replays_real_guard_and_refuses_drift(self):
+        app = manage.prepare_auth_only_app(self.config, professional_dashboard=True)
+        self.connection(schema_changes={'ssl': False})
+        self.assertEqual(self.request(app, '/api/v1/auth/readiness').status_code, 503)
+        self.transport.handle_request.assert_not_called()
+
     def test_auth_only_flag_cannot_reach_other_commands_or_migration_options(self):
         variants = [([action], []) for action in ('frontend', 'check-db', 'migrate', 'db-start', 'db-stop', 'b2b-migrate', 'b2b-locks-install')]
         variants += [(['api'], extra) for extra in ([], ['--role', 'ui47_admin'], ['--role', 'ui47_migrator'],

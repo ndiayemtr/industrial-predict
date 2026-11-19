@@ -4,6 +4,7 @@ import { catchError, defer, map, Observable, throwError, timeout } from 'rxjs';
 import { authExactKeys, authJsonRecord, B2B_BROWSER_BRIDGE, PROFESSIONAL_AUTH_WINDOW } from './professional-auth.model';
 import { PROFESSIONAL_AUTH_HTTP } from './fastapi-professional-auth.service';
 import type { ProfessionalAuthConfiguration, ProfessionalAuthReadinessVerifier } from './fastapi-professional-auth.service';
+import { dashboardDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
 
 export const AUTH_READINESS_PATH = '/api/v1/auth/readiness';
 
@@ -12,6 +13,7 @@ export const AUTH_READINESS_PATH = '/api/v1/auth/readiness';
 export class FastApiAuthReadinessVerifier implements ProfessionalAuthReadinessVerifier {
   private readonly http = inject(PROFESSIONAL_AUTH_HTTP);
   private readonly browser = inject(PROFESSIONAL_AUTH_WINDOW);
+  private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
 
   verify(configuration: Readonly<ProfessionalAuthConfiguration>): Observable<void> {
     return defer(() => {
@@ -31,7 +33,8 @@ export class FastApiAuthReadinessVerifier implements ProfessionalAuthReadinessVe
           || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
           || !response.headers.get('Cache-Control')?.split(',').some(item => item.trim().toLowerCase() === 'no-store')
           || !authJsonRecord(body) || !authExactKeys(body, ['status', 'profile', 'bridgeVersion'])
-          || body['status'] !== 'ready' || body['profile'] !== 'auth-only' || body['bridgeVersion'] !== B2B_BROWSER_BRIDGE) {
+          || body['status'] !== 'ready' || body['profile'] !== (dashboardDeployment(this.deployment, origin.origin)
+            ? 'professional-dashboard' : 'auth-only') || body['bridgeVersion'] !== B2B_BROWSER_BRIDGE) {
           throw new TypeError();
         }
       }));

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { NAVIGATION_ITEMS } from './layout/navigation/navigation.config';
 import { NavigableNavigationItem } from './layout/navigation/navigation-item.model';
 import { preparationOnlyGuard } from './features/auth/preparation-only.guard';
+import { professionalDashboardGuard } from './features/auth/professional-dashboard.guard';
 
 const availableItems = NAVIGATION_ITEMS.filter(
   (item): item is NavigableNavigationItem => item.status === 'available'
@@ -62,6 +63,13 @@ export const PREPARATION_ROUTES: Routes = [
     title: 'Connexion professionnelle | Industrial Predict AI',
     loadComponent: () => import('./features/auth/pages/professional-login/professional-login.component')
       .then(m => m.ProfessionalLoginComponent),
+  },
+  {
+    path: 'entreprises/:companyId/dashboard', pathMatch: 'full',
+    title: 'Dashboard professionnel | Industrial Predict AI',
+    canActivate: [professionalDashboardGuard],
+    loadComponent: () => import('./features/dashboard/pages/professional-dashboard.component')
+      .then(m => m.ProfessionalDashboardComponent),
   },
   ...routes.map(route => ({ ...route, canMatch: [preparationOnlyGuard] })),
 ];

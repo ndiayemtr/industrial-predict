@@ -1,17 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { defer, Subscription, take, throwIfEmpty, timeout } from 'rxjs';
+import { catchError, defer, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
 import {
   B2B_BROWSER_BRIDGE, GOOGLE_OIDC_START_PATH, PROFESSIONAL_AUTH_BACKEND,
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthState, authJsonRecord as record,
-  authExactKeys as keys, isApplicationSessionToken, parseProfessionalProfile,
+  authExactKeys as keys, isApplicationSessionToken, parseProfessionalProfile, dashboardCompanies,
 } from './professional-auth.model';
+import { dashboardDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
+import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
   private readonly backend = inject(PROFESSIONAL_AUTH_BACKEND);
   private readonly browser = inject(PROFESSIONAL_AUTH_WINDOW);
+  private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
   private readonly current = signal<ProfessionalAuthState>({ status: 'initial' });
   private initialized = false;
   private token: string | null = null;
@@ -35,6 +38,8 @@ export class ProfessionalAuthService {
   readonly busy = computed(() => ['connecting', 'loading-profile', 'signing-out'].includes(this.state().status));
   readonly authenticated = computed(() => this.state().status === 'authenticated');
   readonly profile = computed(() => { const state = this.state(); return state.status === 'authenticated' ? state.profile : null; });
+  readonly dashboardEnabled = computed(() => dashboardDeployment(this.deployment, this.browser?.location.origin ?? null));
+  readonly dashboardCompanies = computed(() => this.dashboardEnabled() ? dashboardCompanies(this.profile()) : []);
   readonly canStart = computed(() => this.backendReady() && !this.busy() && !this.authenticated()
     && !['initial', 'unavailable'].includes(this.state().status));
   readonly message = computed(() => {
@@ -44,7 +49,7 @@ export class ProfessionalAuthService {
       case 'unavailable': return state.reason === 'preparation' ? PROFESSIONAL_CONNECTION_PREPARATION.message : 'Le service d’authentification est indisponible. Réessayez plus tard.';
       case 'connecting': return 'Terminez la connexion Google dans la fenêtre ouverte.';
       case 'loading-profile': return 'Vérification de votre session et de vos entreprises autorisées…';
-      case 'authenticated': return 'Votre session professionnelle est ouverte. Les espaces métier restent fermés.';
+      case 'authenticated': return this.dashboardEnabled() ? 'Votre session professionnelle est ouverte.' : 'Votre session professionnelle est ouverte. Les espaces métier restent fermés.';
       case 'denied': return 'Authentification refusée. Votre compte ou vos autorisations ne permettent pas cet accès.';
       case 'expired': return 'Votre session a expiré. Connectez-vous à nouveau.';
       case 'signing-out': return 'Déconnexion en cours…';
@@ -118,6 +123,21 @@ export class ProfessionalAuthService {
   refreshProfile(): void {
     if (!this.authenticated() || !this.token || !this.backendReady()) return;
     this.fetchProfile(true);
+  }
+
+  loadDashboard(companyId: number, start: string, end: string): Observable<DashboardRead> {
+    return defer(() => {
+      if (!this.backendReady() || !this.authenticated() || Date.now() >= this.expiresAt || !this.token
+        || !this.dashboardCompanies().some(company => company.companyId === companyId) || !this.backend?.loadDashboard) {
+        return throwError(() => new HttpErrorResponse({ status: 403 }));
+      }
+      return this.backend.loadDashboard(this.token, companyId, start, end).pipe(catchError(error => {
+        if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
+          this.fail(error.status === 401 ? { status: 'expired' } : { status: 'denied' });
+        }
+        return throwError(() => error);
+      }));
+    });
   }
 
   logout(): void {

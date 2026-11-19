@@ -10,7 +10,7 @@ from app.core.caller_session import CallerForbidden, CallerUnauthenticated, Call
 from app.schemas.b2b_auth import AuthenticatedProfile
 
 
-def create_b2b_auth_router(*, runtime, profile, client_secret_loader):
+def create_b2b_auth_router(*, runtime, profile, client_secret_loader, dashboard_guard=None):
     if (type(runtime) is not B2BRouteRuntime or type(profile) is not BrowserAuthProfile
             or not callable(client_secret_loader)):
         raise ValueError('EXPLICIT_BROWSER_AUTH_PROFILE_REQUIRED')
@@ -30,6 +30,9 @@ def create_b2b_auth_router(*, runtime, profile, client_secret_loader):
                 or getattr(request.app.state, 'b2b_runtime', None) is not None):
             raise CallerProviderUnavailable()
         profile.check(runtime.sql)
+        if dashboard_guard is not None:
+            if not callable(dashboard_guard) or dashboard_guard(runtime.sql) is not None:
+                raise CallerProviderUnavailable()
 
     def context(request):
         # Preserve 401-before-qualification for the existing bearer endpoints.
@@ -65,7 +68,7 @@ def create_b2b_auth_router(*, runtime, profile, client_secret_loader):
             if (type(secret) is not str or not 0 < len(secret) <= 4096
                     or secret != secret.strip() or any(ord(c) < 32 or ord(c) == 127 for c in secret)):
                 raise CallerProviderUnavailable()
-            return JSONResponse({'status': 'ready', 'profile': 'auth-only', 'bridgeVersion': BROWSER_BRIDGE}, headers=HEADERS)
+            return JSONResponse({'status': 'ready', 'profile': 'professional-dashboard' if dashboard_guard is not None else 'auth-only', 'bridgeVersion': BROWSER_BRIDGE}, headers=HEADERS)
         except (CallerForbidden, CallerProviderUnavailable) as error:
             return failure(error)
         except Exception:

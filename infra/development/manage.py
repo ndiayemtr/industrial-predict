@@ -22,6 +22,7 @@ REVISION = '09ac8101e9fe'
 RUNTIME_REVISION = 'b2b_0002_analyze'
 RUNTIME_MODE = 'b2b-preparation'
 AUTH_ONLY = 'auth-only'
+PROFESSIONAL_DASHBOARD = 'professional-dashboard'
 SOURCE_CLUSTER = '7673083456081215526'
 TABLES = ('companies', 'sites', 'equipments', 'sensors', 'measurements',
           'maintenance_records', 'prediction_records', 'maintenance_recommendations')
@@ -771,9 +772,12 @@ def load_auth_settings(config):
     return origin, oidc, tuple(data['approved_domains']), secret_loader
 
 
-def prepare_auth_only_app(config):
-    """Explicit auth-only assembly over the official engine; no provider request."""
+def prepare_auth_only_app(config, *, professional_dashboard=False):
+    """Official auth assembly, optionally Dashboard-only; no provider request."""
     activation.require_preparation(config)  # The base DEV profile is never implicitly activated.
+    if type(professional_dashboard) is not bool:
+        raise ValueError('Explicit professional Dashboard selection required')
+    mode = PROFESSIONAL_DASHBOARD if professional_dashboard else AUTH_ONLY
     origin, oidc, domains, secret_loader = load_auth_settings(config)
     runtime_connect_args(config)  # Verify destination/TLS/CA BEFORE reading any secret.
     secret_loader()  # Availability only; never store the value in config/state/logs.
@@ -783,9 +787,9 @@ def prepare_auth_only_app(config):
             proof = inspect_runtime_connection(connection, config)
             proof.update(inspect_runtime_schema(connection, profile=activation.CANDIDATE))
             inspect_runtime_rights(connection, proof)
-            return {**proof, 'runtime_mode': AUTH_ONLY, 'business_routes_enabled': False}
+            return {**proof, 'runtime_mode': mode, 'business_routes_enabled': professional_dashboard}
 
-        app = _runtime_app(config, engine, mode=AUTH_ONLY, inspector=inspect)
+        app = _runtime_app(config, engine, mode=mode, inspector=inspect)
         sql = app.state.sql_runtime
         from app.core.b2b_browser import BrowserAuthProfile
         from app.b2b_runtime import install_google_b2b
@@ -797,7 +801,8 @@ def prepare_auth_only_app(config):
             secret_loader()  # Also refuse a later secret removal before an OIDC redirect.
 
         install_google_b2b(app, sql=sql, config=oidc, approved_domains=domains,
-            client_secret_loader=secret_loader, browser_profile=BrowserAuthProfile(origin, guard))
+            client_secret_loader=secret_loader, browser_profile=BrowserAuthProfile(origin, guard),
+            **({'dashboard_guard': guard} if professional_dashboard else {}))
         return app
     except Exception:
         engine.dispose()
@@ -806,15 +811,16 @@ def prepare_auth_only_app(config):
 
 def api(config, *, profile=RUNTIME_MODE):
     activation.require_preparation(config)
-    if profile not in (RUNTIME_MODE, AUTH_ONLY):
+    if profile not in (RUNTIME_MODE, AUTH_ONLY, PROFESSIONAL_DASHBOARD):
         raise ValueError('Unknown API runtime profile')
     if profile == RUNTIME_MODE:
         inspect_db(config)
     free_port(config['api_port'])
     import uvicorn
-    app = prepare_auth_only_app(config) if profile == AUTH_ONLY else prepare_runtime_app(config)
+    app = (prepare_auth_only_app(config, professional_dashboard=True) if profile == PROFESSIONAL_DASHBOARD
+           else prepare_auth_only_app(config) if profile == AUTH_ONLY else prepare_runtime_app(config))
     try:
-        proxy = {'proxy_headers': True, 'forwarded_allow_ips': '127.0.0.1'} if profile == AUTH_ONLY else {}
+        proxy = {'proxy_headers': True, 'forwarded_allow_ips': '127.0.0.1'} if profile in (AUTH_ONLY, PROFESSIONAL_DASHBOARD) else {}
         uvicorn.run(app, host='127.0.0.1', port=config['api_port'], log_level='warning', access_log=False, **proxy)
     finally:
         app.state.sql_runtime.dispose()
@@ -844,7 +850,7 @@ def main():
     parser.add_argument('--role', default='ui47_migrator')
     parser.add_argument('--bundle')
     parser.add_argument('--qualification-campaign')
-    parser.add_argument('--runtime-profile', choices=(activation.PREPARATION, activation.CANDIDATE, AUTH_ONLY),
+    parser.add_argument('--runtime-profile', choices=(activation.PREPARATION, activation.CANDIDATE, AUTH_ONLY, PROFESSIONAL_DASHBOARD),
                         default=activation.PREPARATION)
     args = parser.parse_args()
     if args.qualification_campaign is not None and not args.action.startswith('b2b-locks-'):
@@ -864,11 +870,11 @@ def main():
         report['plan_sha256'] = b2b.digest(b2b.canonical(report))
         print(json.dumps(report))
         return
-    if args.runtime_profile == AUTH_ONLY:
+    if args.runtime_profile in (AUTH_ONLY, PROFESSIONAL_DASHBOARD):
         if (args.action != 'api' or args.role != activation.ROLE or args.bundle
                 or args.qualification_campaign or args.current_revision is not None or args.target != RUNTIME_REVISION):
-            parser.error('auth-only requires explicit api/ui47_app and no migration/qualification options')
-        api(load_config(args.config), profile=AUTH_ONLY)
+            parser.error('Professional runtime requires explicit api/ui47_app and no migration/qualification options')
+        api(load_config(args.config), profile=args.runtime_profile)
         return
     if args.runtime_profile != activation.PREPARATION:
         parser.error('Candidate profile cannot launch, migrate or access services')

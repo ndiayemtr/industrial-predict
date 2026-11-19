@@ -141,6 +141,24 @@ class B2BRouteRuntime:
             raise CallerProviderUnavailable() from None
 
     @contextmanager
+    def authorized_company_dashboard(self, *, reference, company_id):
+        from app.core.b2b_dashboard import DASHBOARD_PERMISSIONS
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db, reference, self.clock())
+            if not self._allowed(caller, company_id, DASHBOARD_PERMISSIONS):
+                raise CallerForbidden()
+            # The existing store holds identity/membership/grant locks until the
+            # read transaction closes. No business query precedes authorization.
+            def no_commit(session):
+                raise CallerForbidden()
+            event.listen(db, 'before_commit', no_commit)
+            try:
+                yield db
+            finally:
+                event.remove(db, 'before_commit', no_commit)
+
+    @contextmanager
     def authorized_equipment(self, *, reference, equipment_id, permissions, write=False):
         with self.sql.session() as db:
             self._configure(db)
@@ -199,19 +217,25 @@ def create_route_runtime(*, sql, clock=lambda: datetime.now(timezone.utc), prove
 
 
 def install_google_b2b(app, *, sql, config, approved_domains, client_secret_loader,
-                       clock=lambda: datetime.now(timezone.utc), browser_profile=None):
+                       clock=lambda: datetime.now(timezone.utc), browser_profile=None, dashboard_guard=None):
     """Pre-serve assembly using the SAME approved SQL runtime, closed by default.
 
     Call only after schema, role and destination qualification. No discovery,
     migration, account/grant creation or provenance verifier is supplied here.
     The optional browser profile runs its real qualification guard before mount
     and on requests; the legacy assembly still performs no SQL/network I/O here.
+    dashboard_guard explicitly adds ONLY the company Dashboard read surface and
+    changes readiness to professional-dashboard. It must qualify business access
+    on the same runtime; auth-only remains the default and mounts no business API.
     """
     from app.oidc_transaction_store import PostgresTransactionStore
     from app.api.routes.b2b_login import create_google_login_router
     if (getattr(app.state, 'sql_runtime', None) is not sql
             or getattr(app.state, 'b2b_runtime', None) is not None):
         raise CallerProviderUnavailable()
+    if dashboard_guard is not None:
+        if browser_profile is None or not callable(dashboard_guard):
+            raise CallerProviderUnavailable()
     if browser_profile is not None:
         from app.core.b2b_browser import BrowserAuthProfile, DIAGNOSTIC_PATHS, AUTH_PATHS
         if (type(browser_profile) is not BrowserAuthProfile
@@ -223,6 +247,8 @@ def install_google_b2b(app, *, sql, config, approved_domains, client_secret_load
         if browser_profile.origin != callback.scheme + '://' + callback.netloc:
             raise CallerProviderUnavailable()
         browser_profile.check(sql)
+        if dashboard_guard is not None and dashboard_guard(sql) is not None:
+            raise CallerProviderUnavailable()
     # Concrete deployment transport: authenticated TLS, no environment proxies or retries.
     transport = httpx.HTTPTransport(verify=True, retries=0, trust_env=False)
     try:
@@ -241,12 +267,19 @@ def install_google_b2b(app, *, sql, config, approved_domains, client_secret_load
         from app.api.routes.b2b_auth import create_b2b_auth_router
         from app.api.routes.b2b_login import HEADERS
         from fastapi.responses import JSONResponse
-        app.state.b2b_auth_runtime = runtime  # Do NOT enable business runtime.
+        app.state.b2b_auth_runtime = runtime  # Never enable the legacy business runtime.
         app.include_router(create_b2b_auth_router(runtime=runtime, profile=browser_profile,
-                                               client_secret_loader=client_secret_loader))
+                                               client_secret_loader=client_secret_loader,
+                                               dashboard_guard=dashboard_guard))
+        from app.core.b2b_dashboard import DASHBOARD_PATH
+        if dashboard_guard is not None:
+            from app.api.routes.b2b_dashboard import create_b2b_dashboard_router
+            app.include_router(create_b2b_dashboard_router(runtime=runtime, profile=browser_profile,
+                                                         qualification_guard=dashboard_guard))
+        allowed_paths = AUTH_PATHS | DIAGNOSTIC_PATHS | ({DASHBOARD_PATH} if dashboard_guard is not None else set())
         @app.middleware('http')
         async def auth_only_surface(request, call_next):
-            if request.url.path not in AUTH_PATHS | DIAGNOSTIC_PATHS:
+            if request.url.path not in allowed_paths:
                 return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
             return await call_next(request)
     app.include_router(router)

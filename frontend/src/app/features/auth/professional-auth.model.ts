@@ -1,6 +1,12 @@
 import { InjectionToken, Signal, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Observable } from 'rxjs';
+import type { DashboardRead } from '../dashboard/models/dashboard.model';
+
+export const DASHBOARD_PERMISSIONS = ['companies:read', 'assets:read', 'measurements:read'] as const;
+export function dashboardCompanies(profile: ProfessionalProfile | null) {
+  return profile?.companies.filter(company => DASHBOARD_PERMISSIONS.every(p => company.permissions.includes(p))) ?? [];
+}
 
 // These two paths exist in b2b_login.py. The callback belongs to FastAPI,
 // not to the Angular router. Never forward its code/state from Angular.
@@ -37,7 +43,7 @@ export type ProfessionalAuthState =
 
 /**
  * No callback data or email domain may supply identity/companies/permissions.
- * The concrete adapter uses only the two qualified FastAPI auth routes.
+ * The concrete adapter keeps the bearer local to qualified auth/Dashboard calls.
  */
 export interface ProfessionalAuthBackend {
   readonly bridgeVersion: typeof B2B_BROWSER_BRIDGE;
@@ -45,6 +51,7 @@ export interface ProfessionalAuthBackend {
   readonly availability?: Signal<'closed' | 'checking' | 'ready' | 'unavailable'>;
   loadProfile(sessionToken: string): Observable<unknown>;
   revokeSession(sessionToken: string): Observable<void>;
+  loadDashboard?(sessionToken: string, companyId: number, start: string, end: string): Observable<DashboardRead>;
 }
 
 // No runtime flag, URL parameter, storage entry or healthy /health can enable OIDC.

@@ -62,6 +62,18 @@
             ]
           },
           "configurations": {
+            "b2b-dashboard": {
+              "outputPath": "dist/industrial-predict-ui-b2b-dashboard",
+              "optimization": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/features/auth/auth-deployment.ts",
+                  "with": "src/app/features/auth/auth-deployment.b2b-dashboard.ts"
+                }
+              ]
+            },
             "google-identity-test": {
               "outputPath": "dist/industrial-predict-ui-google-identity-test",
               "optimization": true,

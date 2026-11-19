@@ -5,6 +5,7 @@ import {
   authExactKeys, authJsonRecord, B2B_BROWSER_BRIDGE, isApplicationSessionToken, parseProfessionalProfile,
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthBackend, ProfessionalProfile,
 } from './professional-auth.model';
+import type { DashboardRead } from '../dashboard/models/dashboard.model';
 
 export const AUTH_ME_PATH = '/api/v1/auth/me';
 export const AUTH_LOGOUT_PATH = '/api/v1/auth/logout';
@@ -96,6 +97,23 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       this.response(response, url, 204);
       if (response.body !== null) throw new TypeError('Invalid logout response');
     })));
+  }
+
+  loadDashboard(sessionToken: string, companyId: number, start: string, end: string): Observable<DashboardRead> {
+    return this.request(sessionToken, '/api/v1/professional/dashboard', (url, headers) => {
+      const target = new URL(url);
+      target.search = new URLSearchParams({ company_id: String(companyId), start_time: start, end_time: end }).toString();
+      return this.http.get<DashboardRead>(target.href, {
+        headers, observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error',
+        cache: 'no-store', referrer: target.origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(map(response => {
+        this.response(response, target.href, 200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
+          || response.body?.scope.company_id !== companyId || response.body.scope.site_id !== null
+          || response.body.scope.equipment_id !== null) throw new TypeError('Invalid dashboard scope');
+        return response.body;
+      }));
+    });
   }
 
   private response(response: HttpResponse<unknown>, url: string, status: number): void {

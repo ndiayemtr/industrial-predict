@@ -48,7 +48,7 @@ def offline(monkeypatch):
 
 
 @pytest.fixture
-def case(monkeypatch, offline):
+def case(monkeypatch, offline, request):
     h = Harness()
     identity = VerifiedIdentity(17, 'https://accounts.google.com', 'synthetic-subject', AccountState.ACTIVE)
     h.external[0]['issuer'] = identity.issuer
@@ -69,6 +69,7 @@ def case(monkeypatch, offline):
     external = VerifiedExternalIdentity(identity.issuer, identity.subject)
     def initialize(client, *, config, **kwargs):
         client._config = config
+        client._identity_test = False  # This double represents professional OIDC only.
         client._transactions = NS(create=Mock(return_value=NS(browser_binding='synthetic-binding')))
         client.authorization_url = Mock(return_value='https://accounts.google.com/synthetic-only')
         # Deliberate test provider double. Real claims/PKCE/state use selected
@@ -88,7 +89,8 @@ def case(monkeypatch, offline):
         deployment_mode='production', transaction_ttl_seconds=300, clock_skew_seconds=0, max_id_token_age_seconds=300)
     profile = BrowserAuthProfile(ORIGIN, state.guard)
     runtime = binding.install_google_b2b(app, sql=h.runtime, config=cfg, approved_domains=('factory.example',),
-        client_secret_loader=lambda: 'synthetic-client-secret', clock=lambda: h.now, browser_profile=profile)
+        client_secret_loader=lambda: 'synthetic-client-secret', clock=lambda: h.now, browser_profile=profile,
+        **({'dashboard_guard': state.guard} if getattr(request, 'param', False) else {}))
     http = InProcessClient(app, offline)
     headers = {'Authorization': 'Bearer ' + issued.secret, 'Origin': ORIGIN, 'Sec-Fetch-Site': 'same-origin'}
     return NS(h=h, app=app, state=state, runtime=runtime, profile=profile, cfg=cfg, client=http,

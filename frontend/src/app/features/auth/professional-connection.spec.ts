@@ -57,9 +57,9 @@ describe('Professional connection preparation', () => {
   });
 
   it('opens the explicit page without loading the business shell', async () => {
-    const shellLoader = vi.fn(PREPARATION_ROUTES[1].loadComponent!);
+    const shellLoader = vi.fn(PREPARATION_ROUTES.find(route => route.children)!.loadComponent!);
     TestBed.inject(Router).resetConfig([
-      PREPARATION_ROUTES[0], { ...PREPARATION_ROUTES[1], loadComponent: shellLoader },
+      PREPARATION_ROUTES[0], { ...PREPARATION_ROUTES.find(route => route.children)!, loadComponent: shellLoader },
     ]);
     const harness = await RouterTestingHarness.create('/connexion');
     harness.fixture.detectChanges();
@@ -71,9 +71,9 @@ describe('Professional connection preparation', () => {
   it.each(['/', '/dashboard', '/companies', '/equipments/new', '/equipments/12/edit',
     '/predictions?company_id=1', '/connexion/extra', '/unknown'])(
     'redirects %s to preparation before any business component or API call', async url => {
-      const shellLoader = vi.fn(PREPARATION_ROUTES[1].loadComponent!);
+      const shellLoader = vi.fn(PREPARATION_ROUTES.find(route => route.children)!.loadComponent!);
       TestBed.inject(Router).resetConfig([
-        PREPARATION_ROUTES[0], { ...PREPARATION_ROUTES[1], loadComponent: shellLoader },
+        PREPARATION_ROUTES[0], { ...PREPARATION_ROUTES.find(route => route.children)!, loadComponent: shellLoader },
       ]);
       const harness = await RouterTestingHarness.create(url);
       harness.fixture.detectChanges();
@@ -92,9 +92,9 @@ describe('Professional connection preparation', () => {
   });
 
   it('keeps the existing business configuration and lazy loaders intact behind the guard', () => {
-    expect(PREPARATION_ROUTES[1].children).toBe(routes[0].children);
-    expect(PREPARATION_ROUTES[1].loadComponent).toBe(routes[0].loadComponent);
-    expect(PREPARATION_ROUTES[1].canMatch).toHaveLength(1);
+    expect(PREPARATION_ROUTES.find(route => route.children)!.children).toBe(routes[0].children);
+    expect(PREPARATION_ROUTES.find(route => route.children)!.loadComponent).toBe(routes[0].loadComponent);
+    expect(PREPARATION_ROUTES.find(route => route.children)!.canMatch).toHaveLength(1);
     expect(TestBed.inject(Router).config).toEqual(PREPARATION_ROUTES);
   });
 });
