@@ -62,6 +62,14 @@
             ]
           },
           "configurations": {
+            "dev-users": {
+              "browser": "src/main.dev-users.ts",
+              "outputPath": "dist/industrial-predict-ui-dev-users",
+              "optimization": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "assets": [{ "glob": "dev-users-profile.json", "input": "dev-users-public", "output": "/" }]
+            },
             "b2b-dashboard": {
               "outputPath": "dist/industrial-predict-ui-b2b-dashboard",
               "optimization": true,
