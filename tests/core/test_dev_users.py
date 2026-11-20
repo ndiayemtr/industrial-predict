@@ -122,6 +122,7 @@ def test_static_shell_requires_a_demo_build_and_exposes_no_professional_routes(c
     marker.write_text(json.dumps({'profile': 'dev-users', 'origin': ORIGIN}), encoding='utf-8')
     app = create_app(demo=True, static_root=tmp_path)
     assert 'DEV_USERS_TEST_SHELL' in client[0]('GET', '/demo', application=app).text
+    assert 'DEV_USERS_TEST_SHELL' in client[0]('GET', '/demo/equipments', application=app).text
     assert client[0]('GET', '/api/v1/auth/me', application=app).status_code == 404
     assert client[0]('GET', '/../../infra/development/demo-data.json', application=app).status_code == 404
 
@@ -141,3 +142,27 @@ def test_launcher_requires_explicit_mode_and_pins_loopback(monkeypatch, tmp_path
     main()
     assert run.call_args.kwargs == dict(host='127.0.0.1', port=4450, proxy_headers=False,
         access_log=False, log_level='critical', workers=1, reload=False)
+
+
+@pytest.mark.parametrize('user,company,codes', [
+    ('A', 1, {'UI47-EQ-A-PUMP', 'UI47-EQ-A-COMP', 'UI47-EQ-A-CONV'}),
+    ('B', 2, {'UI47-EQ-B-GEN'}),
+])
+def test_equipment_consultation_authorizes_company_before_returning_items(client, user, company, codes):
+    request, _ = client
+    path = PREFIX + f'/companies/{company}/equipments'
+    assert request('GET', path).status_code == 401
+    token = select(client, user)
+    response = request('GET', path, token=token)
+    assert response.status_code == 200
+    data = response.json()
+    assert data['company']['id'] == company
+    assert {item['code'] for item in data['items']} == codes
+    assert all(item['site_name'] and item['name'] and item['status'] and item['equipment_type'] for item in data['items'])
+    assert response.headers['cache-control'] == 'no-store'
+    # Query parameters cannot switch the path authorized through the session.
+    assert request('GET', path + f'?company_id={3-company}', token=token).json() == data
+    assert request('GET', PREFIX + f'/companies/{3-company}/equipments', token=token).status_code == 403
+    assert request('POST', path, token=token, json={}).status_code == 405
+    assert request('POST', PREFIX + '/logout', token=token).status_code == 204
+    assert request('GET', path, token=token).status_code == 401

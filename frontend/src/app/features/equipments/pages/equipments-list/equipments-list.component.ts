@@ -16,6 +16,8 @@ import { EquipmentsListFacade } from '../../equipments-list.facade';
 import { EquipmentsQuery } from '../../models/equipments-state.model';
 import { equipmentCriticalityLabels, equipmentStatusLabels } from '../../models/equipment-labels';
 
+import { EQUIPMENT_CONSULTATION } from '../../models/equipment-consultation';
+
 type Catalog<T> = Page<T> & { scope: number | null; status: 'idle' | 'loading' | 'ready' | 'error'; requestedPage: number; retryable: boolean };
 type CatalogRequest = { scope: number | null; page: number } | null;
 const catalog = <T>(): Catalog<T> => ({ items: [], total: 0, page: 0, page_size: 50, pages: 0,
@@ -32,6 +34,7 @@ const same = (a: Readonly<EquipmentsQuery> | null, b: EquipmentsQuery) => a !== 
   styleUrl: './equipments-list.component.scss', changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class EquipmentsListComponent {
+  readonly consultation = inject(EQUIPMENT_CONSULTATION, { optional: true });
   readonly facade = inject(EquipmentsListFacade);
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);
@@ -64,6 +67,7 @@ export class EquipmentsListComponent {
   readonly canNext = computed(() => { const state = this.facade.state(); return state.status === 'success' && this.page() < state.data.pages; });
 
   constructor() {
+    if (this.consultation) { this.consultation.refreshEquipments(); return; }
     this.connectCatalog(this.companyRequests, this.companies, (_, page) => this.references.getCompanies({ page, page_size: 50 }));
     this.connectCatalog(this.siteRequests, this.sites, (scope, page) => this.references.getSites(scope!, { page, page_size: 50 }).pipe(tap(data => {
       if (data.items.some(item => item.company_id !== scope)) throw new Error('Incoherent site catalog');

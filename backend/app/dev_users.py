@@ -120,8 +120,7 @@ def create_app(*, demo=False, clock=time.monotonic, static_root=None):
             sessions[hashlib.sha256(token.encode()).digest()] = (selection.user, now + TTL)
         return dict(mode='dev-users', identityVerified=False, token=token, expiresIn=TTL, profile=users[selection.user])
 
-    @app.get(PREFIX + '/companies/{company_id}/dashboard')
-    def dashboard(company_id: int, request: Request):
+    def authorized_snapshot(company_id: int, request: Request):
         _, key = session(request)
         company = users[key]['company']['id']
         # A synthetic policy input, NOT evidence of a verified external identity.
@@ -132,6 +131,23 @@ def create_app(*, demo=False, clock=time.monotonic, static_root=None):
             permission=p).effect is not AuthorizationEffect.ALLOW for p in PERMISSIONS):
             raise HTTPException(403, 'DEV_COMPANY_FORBIDDEN')
         return snapshots[company]
+
+    @app.get(PREFIX + '/companies/{company_id}/dashboard')
+    def dashboard(company_id: int, request: Request):
+        return authorized_snapshot(company_id, request)
+
+    @app.get(PREFIX + '/companies/{company_id}/equipments')
+    def equipments(company_id: int, request: Request):
+        snapshot = authorized_snapshot(company_id, request)
+        # Resolve the complete company through its sites, only after authorization.
+        sites = {site['code']: dict(id=index, **site) for index, site in enumerate(snapshot['sites'], 1)}
+        timestamps = json.loads(FIXTURE.read_text(encoding='utf-8'))['timestamps']
+        items = [dict(**equipment, id=index, site_id=sites[equipment['site_code']]['id'],
+                      site_name=sites[equipment['site_code']]['name'],
+                      created_at=timestamps['administrative_created_at'],
+                      updated_at=timestamps['administrative_updated_at'])
+                 for index, equipment in enumerate(snapshot['equipments'], 1) if equipment['site_code'] in sites]
+        return dict(company=snapshot['company'], items=items)
 
     @app.post(PREFIX + '/logout', status_code=204)
     def logout(request: Request):
@@ -146,6 +162,7 @@ def create_app(*, demo=False, clock=time.monotonic, static_root=None):
         if marker != {'profile': 'dev-users', 'origin': ORIGIN} or not (static_root / 'index.html').is_file():
             raise ValueError('DEV_USERS_BUILD_REQUIRED')
 
+        @app.get('/demo/equipments')
         @app.get('/demo')
         @app.get('/')
         def page():

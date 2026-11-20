@@ -1,7 +1,11 @@
 import { DOCUMENT } from '@angular/common';
 import { FetchBackend, HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable, InjectionToken, computed, signal } from '@angular/core';
 import { Subscription, timeout } from 'rxjs';
+
+import { EquipmentRead } from '../../core/models/reference-data.model';
+import { EquipmentsState } from '../equipments/models/equipments-state.model';
+import { EquipmentConsultation } from '../equipments/models/equipment-consultation';
 
 export const DEV_ORIGIN = 'http://127.0.0.1:4450';
 export const DEV_WINDOW = new InjectionToken<Window | null>('Local demo browser', {
@@ -21,9 +25,15 @@ export interface DemoDashboard {
 }
 
 @Injectable({ providedIn: 'root' })
-export class DemoUsersService {
+export class DemoUsersService implements EquipmentConsultation {
   private readonly http = inject(DEV_HTTP);
   private readonly browser = inject(DEV_WINDOW);
+  readonly equipmentState = signal<EquipmentsState>({ status: 'idle' });
+  readonly companyLabel = computed(() => this.profile()?.company.name ?? '');
+  private equipmentRequest: Subscription | null = null;
+  private equipmentGeneration = 0;
+  private equipmentSites = new Map<number, string>();
+  siteLabel(id: number): string { return this.equipmentSites.get(id) ?? ''; }
   private token: string | null = null;
   private pending: Subscription | null = null;
   private expiry: ReturnType<typeof setTimeout> | null = null;
@@ -99,6 +109,36 @@ export class DemoUsersService {
     });
   }
 
+  refreshEquipments(): void {
+    const profile = this.profile();
+    if (!profile || !this.token) return;
+    this.equipmentRequest?.unsubscribe();
+    const generation = ++this.equipmentGeneration;
+    this.equipmentSites.clear();
+    this.equipmentState.set({ status: 'loading' });
+    this.equipmentRequest = this.http.get<{ company: DemoProfile['company']; items: (EquipmentRead & { site_name: string })[] }>(
+      DEV_ORIGIN + '/api/dev-users/companies/' + profile.company.id + '/equipments',
+      { ...this.options, headers: new HttpHeaders({ Authorization: 'Bearer ' + this.token }) }).pipe(timeout(8000)).subscribe({
+      next: response => {
+        if (generation !== this.equipmentGeneration) return;
+        if (!this.validResponse(response) || response.body?.company.id !== profile.company.id) {
+          this.fail('Périmètre de démonstration incohérent.'); return;
+        }
+        const items = response.body.items;
+        this.equipmentSites = new Map(items.map(item => [item.site_id, item.site_name]));
+        this.equipmentState.set({ status: items.length ? 'success' : 'empty',
+          data: { items, total: items.length, page: 1, page_size: Math.max(1, items.length), pages: items.length ? 1 : 0 } });
+      },
+      error: error => {
+        if (generation !== this.equipmentGeneration) return;
+        if (error instanceof HttpErrorResponse && [401, 403].includes(error.status)) {
+          this.fail('Accès DEV refusé ou session expirée.'); return;
+        }
+        this.equipmentState.set({ status: 'error', message: 'Les équipements ne peuvent pas être chargés.', retryable: true });
+      },
+    });
+  }
+
   private load(): void {
     const profile = this.profile();
     if (!profile || !this.token) return;
@@ -134,6 +174,8 @@ export class DemoUsersService {
   }
   private fail(message: string): void { this.clear(); this.message.set(message); }
   private clear(): void {
+    this.equipmentGeneration++; this.equipmentRequest?.unsubscribe(); this.equipmentRequest = null;
+    this.equipmentSites.clear(); this.equipmentState.set({ status: 'idle' });
     this.generation++; this.pending?.unsubscribe(); this.pending = null;
     if (this.expiry !== null) clearTimeout(this.expiry);
     this.expiry = null; this.token = null; this.profile.set(null); this.data.set(null); this.busy.set(false);

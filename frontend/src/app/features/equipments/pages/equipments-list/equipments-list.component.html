@@ -1,11 +1,16 @@
-<app-page-header title="Équipements industriels" description="Consultez les équipements d’un site et affinez votre recherche.">
+<app-page-header title="Équipements industriels" [description]="consultation ? 'Consultez les équipements de votre entreprise.' : 'Consultez les équipements d’un site et affinez votre recherche.'">
+  @if (!consultation) {
   <a class="new-equipment" routerLink="/equipments/new" [queryParams]="facade.query()">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
       <path d="M12 5v14 M5 12h14" />
     </svg>
     <span>Nouvel équipement</span>
   </a>
+  }
 </app-page-header>
+@if (consultation) {
+  <p class="context">{{ consultation.companyLabel() }}</p>
+} @else {
 @if (urlNotice()) { <p role="status">{{ urlNotice() }}</p> }
 <section class="filters" aria-labelledby="equipment-context-title">
   @let validCompany = facade.company() !== null && facade.company()?.id === company.value;
@@ -76,22 +81,23 @@
     </div>
   </div>
 </section>
-<section class="results" aria-labelledby="equipment-results-title" [attr.aria-busy]="busy()">
-  <h2 id="equipment-results-title">Équipements du site</h2>
+}
+<section class="results" aria-labelledby="equipment-results-title" [attr.aria-busy]="(consultation?.equipmentState() ?? facade.state()).status === 'loading'">
+  <h2 id="equipment-results-title">{{ consultation ? 'Équipements de l’entreprise' : 'Équipements du site' }}</h2>
   @if (facade.site(); as selected) { <p class="context">{{ referenceLabel(facade.company()!) }} / {{ referenceLabel(selected) }}</p> }
-  @let state = facade.state();
+  @let state = consultation?.equipmentState() ?? facade.state();
   @switch (state.status) {
     @case ('idle') {
       <app-empty-state title="Sélection attendue" message="Sélectionnez une entreprise puis un site pour consulter ses équipements." />
     }
     @case ('loading') { <app-loading-state message="Vérification du contexte et chargement des équipements…" /> }
     @case ('error') {
-      <app-error-state title="Chargement impossible" [message]="state.message" [retryable]="state.retryable" (retry)="facade.retry()" />
+      <app-error-state title="Chargement impossible" [message]="state.message" [retryable]="state.retryable" (retry)="consultation ? consultation.refreshEquipments() : facade.retry()" />
     }
     @case ('empty') {
       <p role="status">{{ state.data.total }} {{ state.data.total > 1 ? 'équipements' : 'équipement' }}</p>
       <app-empty-state [title]="filtered() ? 'Aucun résultat' : 'Aucun équipement'"
-        [message]="filtered() ? 'Aucun équipement ne correspond à ces critères sur ce site.' : 'Ce site ne comporte pas encore d’équipement.'">
+        [message]="filtered() ? 'Aucun équipement ne correspond à ces critères sur ce site.' : (consultation ? 'Cette entreprise ne comporte pas encore d’équipement.' : 'Ce site ne comporte pas encore d’équipement.')">
         @if (filtered()) { <button type="button" (click)="clearFilters()">Effacer les critères</button> }
       </app-empty-state>
     }
@@ -105,20 +111,22 @@
         <div class="table-scroll" role="region" aria-label="Liste des équipements" tabindex="0">
           <table>
             <caption>{{ state.data.total }} {{ state.data.total > 1 ? 'équipements' : 'équipement' }} - Page {{ page() }} sur {{ state.data.pages }}</caption>
-            <thead><tr><th scope="col">Nom</th><th scope="col">Code métier</th><th scope="col">Type</th><th scope="col">Statut</th><th scope="col">Criticité</th></tr></thead>
+            <thead><tr><th scope="col">Nom</th><th scope="col">Code métier</th>@if (consultation) { <th scope="col">Site</th> }<th scope="col">Type</th><th scope="col">Statut</th><th scope="col">Criticité</th></tr></thead>
             <tbody>@for (item of state.data.items; track item.id) {
-              <tr><td><a [routerLink]="['/equipments', item.id]" [queryParams]="facade.query()">{{ item.name }}</a></td>
-                <td>{{ item.code }}</td><td>{{ item.equipment_type }}</td>
+              <tr><td>@if (consultation) { {{ item.name }} } @else { <a [routerLink]="['/equipments', item.id]" [queryParams]="facade.query()">{{ item.name }}</a> }</td>
+                <td>{{ item.code }}</td>@if (consultation) { <td>{{ consultation.siteLabel(item.site_id) }}</td> }<td>{{ item.equipment_type }}</td>
                 <td><span class="badge">{{ statusLabels[item.status] }}</span></td><td>{{ criticalityLabels[item.criticality] }}</td></tr>
             }</tbody>
           </table>
         </div>
       }
+      @if (!consultation) {
       <nav class="pagination" aria-label="Pagination des équipements">
         <button type="button" [disabled]="page() <= 1 || busy()" (click)="changePage(page() - 1)">Précédent</button>
         <p role="status">Page {{ page() }} sur {{ state.data.pages }} - {{ state.data.total }} {{ state.data.total > 1 ? 'équipements' : 'équipement' }}</p>
         <button type="button" [disabled]="!canNext() || busy()" (click)="changePage(page() + 1)">Suivant</button>
       </nav>
+      }
     }
   }
 </section>

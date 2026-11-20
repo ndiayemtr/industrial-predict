@@ -1,0 +1,23 @@
+  @if (demo.data(); as data) {
+    <section aria-label="Dashboard autorisé">
+      <h2>{{ data.company.name }}</h2>
+      <p>{{ data.company.code }} · Périmètre issu exclusivement de la session DEV</p>
+      <div class="kpis">
+        <app-dashboard-kpi-card label="Sites" [value]="data.kpis.sites" temporalScope="État actuel" />
+        <app-dashboard-kpi-card label="Équipements" [value]="data.kpis.equipments" temporalScope="État actuel" />
+        <app-dashboard-kpi-card label="Capteurs actifs" [value]="data.kpis.activeSensors" temporalScope="État actuel" />
+        <app-dashboard-kpi-card label="Mesures fictives" [value]="data.kpis.measurements" temporalScope="Sur la période" />
+      </div>
+      <h3>Sites du périmètre</h3>
+      <ul>@for (site of data.sites; track site.code) { <li>{{ site.name }} <small>{{ site.code }}</small></li> }</ul>
+      <h3>Équipements du périmètre</h3>
+      <ul>@for (equipment of data.equipments; track equipment.code) { <li>{{ equipment.name }} <small>{{ equipment.code }} · {{ equipment.status }}</small></li> }</ul>
+      <h3>Mesures fictives du 14 au 16 octobre 2026 (UTC)</h3>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Capteur</th><th>Horodatage UTC</th><th>Valeur</th><th>Qualité</th></tr></thead>
+        <tbody>@for (measurement of data.measurements; track $index) {
+          <tr><td>{{ measurement.sensor_code }}</td><td>{{ measurement.timestamp }}</td><td>{{ measurement.value }}</td><td>{{ measurement.quality }}</td></tr>
+        }</tbody>
+      </table></div>
+    </section>
+  }
