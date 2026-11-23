@@ -1,0 +1,18 @@
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+:host { display: block; min-width: 0; overflow-wrap: anywhere; color: tokens.$text-primary; }
+.refresh-button { @include actions.navigation-action($primary: true); }
+.users-panel { margin-top: tokens.$space-lg; padding: tokens.$space-lg; border: 1px solid tokens.$border-color;
+  border-radius: tokens.$border-radius; background: tokens.$surface-background; }
+h2 { margin: 0 0 tokens.$space-md; font-size: 1.25rem; }
+.result-count { color: tokens.$text-secondary; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+caption { text-align: left; padding: tokens.$space-sm 0; color: tokens.$text-secondary; }
+th, td { padding: tokens.$space-md; border-bottom: 1px solid tokens.$border-color; vertical-align: top; }
+thead { background: tokens.$content-background; }
+code { display: block; margin-top: tokens.$space-xs; color: tokens.$text-secondary; font-size: tokens.$font-size-small; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: tokens.$space-md; margin-top: tokens.$space-lg; }
+.pagination button { @include actions.navigation-action(); }
+.table-scroll:focus-visible { outline: 2px solid tokens.$navigation-active; outline-offset: 2px; }
+@media (max-width: 40rem) { .users-panel { padding: tokens.$space-sm; } th, td { padding: tokens.$space-sm; min-width: 7rem; } }

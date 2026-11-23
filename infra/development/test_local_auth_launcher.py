@@ -131,13 +131,14 @@ class LocalLauncherTests(unittest.TestCase):
         self.assertEqual(self.request(app, '/api/v1/auth/local/readiness').status_code, 200)
         self.assertEqual(self.request(app, '/api/v1/auth/me').status_code, 401)
         self.assertEqual(self.request(app, '/api/v1/auth/access').status_code, 401)
+        self.assertEqual(self.request(app, '/api/v1/professional/users').status_code, 401)
         self.assertEqual(self.request(app, '/api/v1/auth/readiness').status_code, 503)
         for path in ('/auth/oidc/google/start', '/auth/oidc/google/callback'):
             self.assertEqual(self.request(app, path).status_code, 404)
         # Business routes already exist in AUTH-MVP; an absent company context is forbidden.
         for path in ('/api/v1/equipments', '/api/v1/companies'):
             self.assertEqual(self.request(app, path).status_code, 403)
-        for path in ('/connexion', '/entreprises/101/dashboard', '/mes-acces'):
+        for path in ('/connexion', '/entreprises/101/dashboard', '/mes-acces', '/utilisateurs'):
             response = self.request(app, path)
             self.assertEqual(response.status_code, 200)
             self.assertIn('PROFESSIONAL_ANGULAR_TEST', response.text)

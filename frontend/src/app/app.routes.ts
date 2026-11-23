@@ -78,6 +78,9 @@ export const PREPARATION_ROUTES: Routes = [
       { path: 'mes-acces', title: 'Mes accès | Industrial Predict AI',
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () => import('./features/auth/pages/my-access/my-access.component').then(m => m.MyAccessComponent) },
+      { path: 'utilisateurs', title: 'Utilisateurs | Industrial Predict AI',
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+        loadComponent: () => import('./features/auth/pages/company-users/company-users.component').then(m => m.CompanyUsersComponent) },
       ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance'].includes(route.path ?? ''))
         .map(route => ({ ...route, runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const })),
       { path: 'dashboard', canActivate: [professionalHomeGuard], children: [] },

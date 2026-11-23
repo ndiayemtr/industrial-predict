@@ -17,6 +17,7 @@ from app.api.routes.local_auth import install_local_auth
 from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
 from app.api.routes.professional_business import BUSINESS_PATH, create_professional_business_router
 from app.api.routes.professional_access import ACCESS_PATH, create_professional_access_router
+from app.api.routes.company_users import COMPANY_USERS_PATH, create_company_users_router
 from app.b2b_runtime import create_route_runtime
 from app.core.b2b_browser import BrowserAuthProfile, DIAGNOSTIC_PATHS
 from app.core.b2b_dashboard import DASHBOARD_PATH
@@ -47,10 +48,11 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b'):
     app.include_router(create_b2b_dashboard_router(runtime=runtime, profile=profile,
         qualification_guard=profile.qualification_guard))
     app.include_router(create_professional_access_router(runtime=runtime, profile=profile))
+    app.include_router(create_company_users_router(runtime=runtime, profile=profile))
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
     login = LocalPasswordLogin(runtime=runtime, qualification_guard=profile.qualification_guard, enabled=True)
     install_local_auth(app, login=login, profile=profile)
-    allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
+    allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {COMPANY_USERS_PATH, ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
 
     @app.middleware('http')
     async def local_surface(request, call_next):
@@ -81,6 +83,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b'):
 
     @app.get('/connexion', include_in_schema=False)
     @app.get('/mes-acces', include_in_schema=False)
+    @app.get('/utilisateurs', include_in_schema=False)
     @app.get('/entreprises/{company_id}/dashboard', include_in_schema=False)
     @app.get('/', include_in_schema=False)
     def angular_page():

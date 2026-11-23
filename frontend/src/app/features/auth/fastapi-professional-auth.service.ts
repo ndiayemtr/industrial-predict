@@ -178,6 +178,23 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     })));
   }
 
+  loadCompanyUsers(sessionToken: string, companyId: number, page: number): Observable<unknown> {
+    if (!Number.isSafeInteger(companyId) || companyId <= 0 || !Number.isSafeInteger(page) || page <= 0) {
+      return throwError(() => this.failure(403));
+    }
+    return this.request(sessionToken, `/api/v1/professional/users?page=${page}&page_size=20`, (url, headers) =>
+      this.http.get<unknown>(url, { headers: headers.set('X-Company-ID', String(companyId)),
+        observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+        referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(map(response => {
+        this.response(response, url, 200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+          throw new TypeError('Invalid users response');
+        }
+        return response.body;
+      })), true);
+  }
+
   private response(response: HttpResponse<unknown>, url: string, status: number): void {
     if (response.status !== status || response.redirected || (response.url !== null && response.url !== url)
       || !response.headers.get('Cache-Control')?.split(',').some(item => item.trim().toLowerCase() === 'no-store')) {

@@ -10,6 +10,7 @@ import { dashboardDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-c
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.model';
 import { ProfessionalAccess, parseProfessionalAccess } from './professional-access.model';
+import { CompanyUsersPage, parseCompanyUsers } from './company-users.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -60,6 +61,33 @@ export class ProfessionalAuthService {
     if (!this.profile()?.companies.some(c => c.companyId === companyId)) return false;
     this.selectedCompany.set(companyId);
     return true;
+  }
+  readonly canViewCompanyUsers = computed(() => this.localEnabled() && this.authenticated() && this.backendReady()
+    && this.accessCompany()?.permissions.includes('memberships:manage') === true);
+
+  loadCompanyUsers(page = 1): Observable<CompanyUsersPage> {
+    return defer(() => {
+      const company = this.accessCompany(), token = this.token, generation = this.generation;
+      if (!this.localEnabled() || !this.backendReady() || !this.backend?.loadCompanyUsers) {
+        return throwError(() => new HttpErrorResponse({ status: 503 }));
+      }
+      if (!this.authenticated() || !token || Date.now() >= this.expiresAt) {
+        return throwError(() => new HttpErrorResponse({ status: 401 }));
+      }
+      if (!this.canViewCompanyUsers() || !company || !Number.isSafeInteger(page) || page <= 0) {
+        return throwError(() => new HttpErrorResponse({ status: 403 }));
+      }
+      return this.backend.loadCompanyUsers(token, company.companyId, page).pipe(map(value => {
+        if (generation !== this.generation || this.accessCompany()?.companyId !== company.companyId
+          || !this.canViewCompanyUsers()) throw new HttpErrorResponse({ status: 403 });
+        return parseCompanyUsers(value, company.companyId, page);
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) {
+          this.fail({ status: 'expired' });
+        }
+        return throwError(() => error);
+      }));
+    });
   }
   loadAccess(): Observable<ProfessionalAccess> {
     return defer(() => {
