@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NbCardModule } from '@nebular/theme';
 
 @Component({
@@ -10,4 +10,6 @@ import { NbCardModule } from '@nebular/theme';
   styleUrl: './not-found.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class NotFoundComponent {}
+export class NotFoundComponent {
+  readonly accessDenied = inject(ActivatedRoute).snapshot.data['accessDenied'] === true;
+}

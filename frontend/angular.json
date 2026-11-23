@@ -70,6 +70,17 @@
               "outputHashing": "all",
               "assets": [{ "glob": "dev-users-profile.json", "input": "dev-users-public", "output": "/" }]
             },
+            "local-auth": {
+              "outputPath": "dist/industrial-predict-ui-local-auth",
+              "assets": [{ "glob": "**/*", "input": "public" }, { "glob": "local-auth-profile.json", "input": "local-auth-public", "output": "/" }],
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true, "inlineCritical": false }
+              },
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [{ "replace": "src/app/features/auth/auth-deployment.ts", "with": "src/app/features/auth/auth-deployment.local.ts" }]
+            },
             "b2b-dashboard": {
               "outputPath": "dist/industrial-predict-ui-b2b-dashboard",
               "optimization": true,

@@ -67,7 +67,7 @@ class MembershipPermissionRecord(Base):
             "(role IN ('reader', 'technician', 'company_admin') AND permission IN "
             "('companies:read', 'assets:read', 'measurements:read', 'predictions:read')) OR "
             "(role IN ('technician', 'company_admin') AND permission = 'maintenance:write') OR "
-            "(role = 'company_admin' AND permission IN ('memberships:manage', 'predictions:analyze'))",
+            "(role = 'company_admin' AND permission IN ('memberships:manage', 'predictions:analyze', 'companies:update'))",
             name="ck_membership_permissions_role_cap"),
     )
     membership_id: Mapped[int] = mapped_column(Integer, primary_key=True)

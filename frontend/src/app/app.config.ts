@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, importProvidersFrom, inject, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { NbGlobalPhysicalPosition, NbSidebarModule, NbThemeModule, NbToastrModule } from '@nebular/theme';
 
+import { professionalBusinessInterceptor } from './features/auth/professional-business.interceptor';
 import { PREPARATION_ROUTES } from './app.routes';
 import { PROFESSIONAL_AUTH_BACKEND, PROFESSIONAL_AUTH_WINDOW } from './features/auth/professional-auth.model';
 import { FastApiProfessionalAuthBackend, PROFESSIONAL_AUTH_CONFIGURATION, PROFESSIONAL_AUTH_READINESS_VERIFIER } from './features/auth/fastapi-professional-auth.service';
@@ -15,7 +16,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(PREPARATION_ROUTES),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([professionalBusinessInterceptor])),
     { provide: PROFESSIONAL_AUTH_CONFIGURATION, useFactory: () => isolatedAuthConfiguration(
       inject(ISOLATED_AUTH_DEPLOYMENT), inject(PROFESSIONAL_AUTH_WINDOW)?.location.origin ?? null,
     ) },

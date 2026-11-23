@@ -34,6 +34,16 @@
           <h1 id="login-title">Connexion professionnelle</h1>
           <p class="intro">{{ auth.backendReady() ? 'Accédez à votre session Industrial Predict AI avec votre compte professionnel.' : 'Retrouvez prochainement votre espace Industrial Predict AI avec votre compte professionnel.' }}</p>
           @if (!auth.authenticated()) {
+            @if (auth.localEnabled()) {
+              <form class="local-login" (submit)="submitLocal($event)" aria-label="Connexion e-mail et mot de passe">
+                <label for="local-email">E-mail professionnel</label>
+                <input id="local-email" type="email" autocomplete="username" [formControl]="email" maxlength="254" required />
+                <label for="local-password">Mot de passe</label>
+                <input id="local-password" type="password" autocomplete="current-password" [formControl]="password" maxlength="128" required />
+                <button class="google-button" type="submit" [disabled]="!auth.canStartLocal() || email.invalid || password.invalid">Se connecter</button>
+                <p>Votre compte est créé par l’administrateur de votre entreprise.</p>
+              </form>
+            }
             <button class="google-button" type="button" [disabled]="!auth.canStart()" aria-describedby="login-availability" (click)="auth.login()">
               <span class="provider-mark" aria-hidden="true">G</span>
               {{ auth.state().status === 'connecting' ? 'Connexion en cours…' : auth.state().status === 'signing-out' ? 'Déconnexion en cours…' : 'Continuer avec Google' }}

@@ -5,6 +5,8 @@ verification. Client ids, roles or booleans are never evidence. No I/O or runtim
 binding is performed here; membership freshness/revocation remain server duties.
 predictions:analyze is Python-only until the SQL permission CHECK is separately
 migrated and qualified. Defining it here neither installs nor grants it in DEV.
+companies:update requires the separately approved AUTH-PERM-02 SQL CHECK/ACL
+update; defining the policy and ORM contract neither installs nor grants it.
 """
 
 from dataclasses import dataclass
@@ -26,6 +28,8 @@ class MembershipState(str, Enum):
 
 class Permission(str, Enum):
     COMPANIES_READ = "companies:read"
+    COMPANIES_UPDATE = "companies:update"
+    COMPANIES_CREATE = "companies:create"  # Platform administration only; no B2B role ceiling.
     ASSETS_READ = "assets:read"
     MEASUREMENTS_READ = "measurements:read"
     PREDICTIONS_READ = "predictions:read"
@@ -95,7 +99,7 @@ def _role_permissions(role: Role) -> frozenset[Permission]:
         return read | frozenset((Permission.MAINTENANCE_WRITE,))
     if role is Role.COMPANY_ADMIN:
         return read | frozenset((Permission.MAINTENANCE_WRITE, Permission.MEMBERSHIPS_MANAGE,
-                                 Permission.PREDICTIONS_ANALYZE))
+                                 Permission.PREDICTIONS_ANALYZE, Permission.COMPANIES_UPDATE))
     return frozenset()
 
 

@@ -1,6 +1,7 @@
 import { InjectionToken, Signal, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Observable } from 'rxjs';
+import type { HttpResponse } from '@angular/common/http';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
 
 export const DASHBOARD_PERMISSIONS = ['companies:read', 'assets:read', 'measurements:read'] as const;
@@ -16,7 +17,7 @@ export const GOOGLE_OIDC_CALLBACK_PATH = '/auth/oidc/google/callback';
 // Emitted by FastAPI only with the explicitly qualified browser auth profile.
 export const B2B_BROWSER_BRIDGE = 'industrial-predict:b2b-session:v1';
 export const PROFESSIONAL_PERMISSIONS = [
-  'companies:read', 'assets:read', 'measurements:read', 'predictions:read',
+  'companies:read', 'companies:update', 'companies:create', 'assets:read', 'measurements:read', 'predictions:read',
   'predictions:analyze', 'maintenance:write', 'memberships:manage',
 ] as const;
 export type ProfessionalPermission = typeof PROFESSIONAL_PERMISSIONS[number];
@@ -39,7 +40,7 @@ export type ProfessionalAuthState =
   | { readonly status: 'connecting' | 'loading-profile' | 'signing-out' }
   | { readonly status: 'authenticated'; readonly profile: ProfessionalProfile; readonly expiresAt: string }
   | { readonly status: 'denied' | 'expired' }
-  | { readonly status: 'error'; readonly reason: 'network' | 'invalid-response' | 'popup-blocked' | 'timeout' | 'logout-unconfirmed' };
+  | { readonly status: 'error'; readonly reason: 'network' | 'invalid-response' | 'popup-blocked' | 'timeout' | 'logout-unconfirmed' | 'login-limited' };
 
 /**
  * No callback data or email domain may supply identity/companies/permissions.
@@ -49,6 +50,12 @@ export interface ProfessionalAuthBackend {
   readonly bridgeVersion: typeof B2B_BROWSER_BRIDGE;
   readonly ready: Signal<boolean>;
   readonly availability?: Signal<'closed' | 'checking' | 'ready' | 'unavailable'>;
+  readonly localEnabled?: Signal<boolean>;
+  readonly localReady?: Signal<boolean>;
+  readonly googleReady?: Signal<boolean>;
+  loginLocal?(email: string, password: string): Observable<unknown>;
+  readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;
+  updateCompany?(sessionToken: string, companyId: number, body: unknown): Observable<HttpResponse<unknown>>;
   loadProfile(sessionToken: string): Observable<unknown>;
   revokeSession(sessionToken: string): Observable<void>;
   loadDashboard?(sessionToken: string, companyId: number, start: string, end: string): Observable<DashboardRead>;

@@ -126,7 +126,7 @@ def _utc(value):
 class PostgresApplicationSessionStore:
     def __init__(self, runtime: SqlRuntime, *, admission_provider: SessionAdmissionProvider,
                  clock: Callable[[], datetime], policy: SessionPolicy = SessionPolicy(),
-                 require_user_session_administration=None):
+                 require_user_session_administration=None, validate_locked_admission=None, locking='b2b'):
         _require(type(runtime) is SqlRuntime and callable(clock)
                  and callable(getattr(admission_provider, "admit", None)))
         _require(type(policy) is SessionPolicy)
@@ -135,6 +135,10 @@ class PostgresApplicationSessionStore:
         _require(all(t.microseconds == 0 for t in (policy.idle_timeout, policy.absolute_timeout)))
         _require(policy.absolute_timeout.total_seconds() <= 2147483647)
         _require(require_user_session_administration is None or callable(require_user_session_administration))
+        _require(validate_locked_admission is None or callable(validate_locked_admission))
+        self._validate_admission = validate_locked_admission
+        _require(locking in ('b2b', 'postgresql'))
+        self._locking = locking
         self._runtime, self._admission, self._clock, self._policy = runtime, admission_provider, clock, policy
         self._authorize_user = require_user_session_administration
 
@@ -180,7 +184,10 @@ class PostgresApplicationSessionStore:
         return caller, server
 
     def _lock_user(self, db, user_id, *, require_active=True):
-        state = db.execute(text('SELECT state FROM b2b_lock.lock_user_v1(CAST(:user_id AS integer))'),
+        query = ('SELECT state FROM public.local_users WHERE id=:user_id FOR UPDATE'
+                 if self._locking == 'postgresql' else
+                 'SELECT state FROM b2b_lock.lock_user_v1(CAST(:user_id AS integer))')
+        state = db.execute(text(query),
                            {'user_id': user_id}).scalar_one_or_none()
         if state not in (AccountState.ACTIVE.value, AccountState.SUSPENDED.value):
             raise SessionStoreIncoherent()
@@ -189,8 +196,13 @@ class PostgresApplicationSessionStore:
         return AccountState(state)
 
     def _external(self, db, *, user_id, external_id=None, identity=None):
-        row = db.execute(text('''SELECT id,issuer,subject FROM b2b_lock.lock_external_identity_v1(
-            CAST(:user_id AS integer),CAST(:external_id AS integer),CAST(:issuer AS text),CAST(:subject AS text))'''),
+        query = ('''SELECT id,issuer,subject FROM public.external_identities
+            WHERE user_id=:user_id AND ((CAST(:external_id AS integer) IS NOT NULL AND id=:external_id)
+                OR (CAST(:external_id AS integer) IS NULL AND issuer=:issuer AND subject=:subject))
+            FOR SHARE''' if self._locking == 'postgresql' else
+            '''SELECT id,issuer,subject FROM b2b_lock.lock_external_identity_v1(
+            CAST(:user_id AS integer),CAST(:external_id AS integer),CAST(:issuer AS text),CAST(:subject AS text))''')
+        row = db.execute(text(query),
             {'user_id': user_id, 'external_id': external_id,
              'issuer': None if external_id is not None else identity.issuer,
              'subject': None if external_id is not None else identity.subject}).mappings().one_or_none()
@@ -278,7 +290,13 @@ class PostgresApplicationSessionStore:
             identity = admission.identity
             _require(type(identity) is VerifiedIdentity and type(identity.user_id) is int and identity.user_id > 0
                      and identity.account_state is AccountState.ACTIVE and admission.reason is Reason.VALID)
-            self._lock_user(db, identity.user_id)
+            state = self._lock_user(db, identity.user_id, require_active=self._validate_admission is None)
+            # Optional local-password proof, checked under the existing user lock
+            # and in the same transaction as session issuance. OIDC is unchanged.
+            if self._validate_admission is not None:
+                _require(self._validate_admission(db, identity) is None)
+                if state is not AccountState.ACTIVE:
+                    raise SessionStoreRejected(Reason.ACCOUNT_INACTIVE)
             external = self._external(db, user_id=identity.user_id, identity=identity)
             now = max(self._times(db))
             secret, csrf = _generate()
@@ -315,14 +333,22 @@ class PostgresApplicationSessionStore:
         decision = evaluate_session(record, reference=reference, now=now)
         if decision.outcome is not Outcome.READY:
             raise SessionStoreRejected(decision.reason)
-        rows = db.execute(text('''SELECT id,user_id,company_id,state,role FROM
-            b2b_lock.lock_memberships_v1(CAST(:user_id AS integer)) ORDER BY id'''),
+        query = ('''SELECT id,user_id,company_id,state,role FROM public.company_memberships
+                    WHERE user_id=:user_id ORDER BY id FOR SHARE'''
+                 if self._locking == 'postgresql' else '''SELECT id,user_id,company_id,state,role FROM
+            b2b_lock.lock_memberships_v1(CAST(:user_id AS integer)) ORDER BY id''')
+        rows = db.execute(text(query),
             {'user_id': record.identity.user_id}).mappings().all()
         memberships = []
         for row in rows:
             _require(row['user_id'] == record.identity.user_id)
-            grants = db.execute(text('''SELECT permission,role FROM b2b_lock.lock_membership_permissions_v1(
-                CAST(:user_id AS integer),CAST(:membership_id AS integer)) ORDER BY permission'''),
+            query = ('''SELECT p.permission,p.role FROM public.membership_permissions p
+                JOIN public.company_memberships m ON m.id=p.membership_id
+                WHERE m.user_id=:user_id AND m.id=:membership_id ORDER BY p.permission FOR SHARE OF p'''
+                if self._locking == 'postgresql' else
+                '''SELECT permission,role FROM b2b_lock.lock_membership_permissions_v1(
+                CAST(:user_id AS integer),CAST(:membership_id AS integer)) ORDER BY permission''')
+            grants = db.execute(text(query),
                 {'user_id': record.identity.user_id, 'membership_id': row['id']}).mappings().all()
             _require(all(grant['role'] == row['role'] for grant in grants))
             permissions = frozenset(Permission(grant['permission']) for grant in grants)

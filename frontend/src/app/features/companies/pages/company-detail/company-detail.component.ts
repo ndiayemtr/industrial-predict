@@ -9,6 +9,7 @@ import { LoadingStateComponent } from '../../../../shared/components/loading-sta
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
 import { CompaniesApiService } from '../../data-access/companies-api.service';
 import { formatAdministrativeDateTime } from '../../../../shared/utils/datetime-display';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 type DetailState =
   | { status: 'loading' }
@@ -24,6 +25,7 @@ type DetailState =
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CompanyDetailComponent {
+  readonly auth = inject(ProfessionalAuthService);
   readonly formatDateTime = formatAdministrativeDateTime;
   readonly createdCompanyId = inject(Router).currentNavigation()?.extras.state?.['createdCompanyId'];
   readonly updatedCompanyId = inject(Router).currentNavigation()?.extras.state?.['updatedCompanyId'];

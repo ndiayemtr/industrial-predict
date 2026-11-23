@@ -1,0 +1,45 @@
+import { inject } from '@angular/core';
+import { CanActivateChildFn, CanActivateFn, PRIMARY_OUTLET, Router } from '@angular/router';
+import { ProfessionalAuthService } from './professional-auth.service';
+
+export const WORKSPACE_PERMISSIONS: Record<string, string> = {
+  companies: 'companies:read', sites: 'assets:read', equipments: 'assets:read',
+  sensors: 'assets:read', measurements: 'measurements:read', maintenance: 'assets:read',
+};
+
+export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => {
+  const auth = inject(ProfessionalAuthService);
+  const router = inject(Router);
+  const tree = router.parseUrl(state.url);
+  const segments = tree.root.children[PRIMARY_OUTLET]?.segments.map(segment => segment.path) ?? [];
+  if (!auth.localEnabled() || !auth.backendReady() || !auth.authenticated()) return router.createUrlTree(['/connexion']);
+  if (!segments.length || segments[0] === 'dashboard') return true;
+  if (route.data?.['isNotFound'] || route.data?.['accessDenied']) return true;
+  if (segments[0] === 'entreprises') return true; // The Dashboard guard validates and selects its company.
+  const requested = tree.queryParamMap.getAll('company_id');
+  if (requested.length > 1 || (requested.length === 1 && (!/^[1-9]\d*$/.test(requested[0])
+      || !Number.isSafeInteger(Number(requested[0])) || !auth.selectCompany(Number(requested[0]))))) {
+    return router.createUrlTree(['/acces-refuse']);
+  }
+  const company = auth.activeCompany();
+  if (segments[0] === 'companies' && segments.length === 3 && segments[2] === 'edit'
+    && /^[1-9]\d*$/.test(segments[1]) && company?.permissions.includes('companies:read')
+    && auth.canUpdateCompany(Number(segments[1]))) return true;
+  const permission = WORKSPACE_PERMISSIONS[segments[0]];
+  if (company && permission && company.permissions.some(p => p === permission)
+    && (segments.length === 1 || (segments.length === 2 && /^[1-9]\d*$/.test(segments[1])))) {
+    if (segments.length === 1 && !requested.length && segments[0] !== 'companies') {
+      tree.queryParams = { ...tree.queryParams, company_id: company.companyId };
+      return tree;
+    }
+    return true;
+  }
+  return router.createUrlTree(['/acces-refuse']);
+};
+
+export const professionalHomeGuard: CanActivateFn = () => {
+  const auth = inject(ProfessionalAuthService);
+  const company = auth.activeCompany();
+  return inject(Router).createUrlTree(auth.authenticated() && company
+    ? ['/entreprises', company.companyId, 'dashboard'] : ['/connexion']);
+};

@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { CompanyRead } from '../../../../core/models/reference-data.model';
 import { COMPANY_ROUTES } from '../../companies.routes';
 import { CompanyFormPageComponent } from './company-form-page.component';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 const company: CompanyRead = { id: 7, name: ' Original ', code: 'TEST-7', description: 'Texte\noriginal',
   created_at: '2026-10-01T12:00:00', updated_at: '2026-10-02T13:00:00' };
@@ -23,6 +24,7 @@ describe('Company editing using the existing form page', () => {
     TestBed.configureTestingModule({ providers: [{ provide: NbToastrService, useValue: toastr }, provideHttpClient(), provideHttpClientTesting(),
       provideRouter([{ path: 'companies', children: COMPANY_ROUTES }])] });
     http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ProfessionalAuthService), 'canUpdateCompany').mockReturnValue(true);
   });
   afterEach(() => { try { http.verify(); } finally { vi.restoreAllMocks(); } });
 
@@ -35,6 +37,14 @@ describe('Company editing using the existing form page', () => {
     await settle();
   }
   async function loaded(value = company) { await open(); request().flush(value); await settle(); }
+  it('blocks submission when the explicit update permission is absent', async () => {
+    await loaded();
+    vi.mocked(TestBed.inject(ProfessionalAuthService).canUpdateCompany).mockReturnValue(false);
+    page.save({ name: 'Forbidden', code: 'TEST-7' }); await settle();
+    http.expectNone(r => r.method === 'PATCH');
+    expect(root().textContent).toContain('Accès refusé');
+    expect(page.editor()?.blocked()).toBe(true);
+  });
   async function submit() {
     root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();

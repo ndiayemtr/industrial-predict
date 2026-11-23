@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked, viewChild } from '@angular/core';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { DashboardFiltersComponent } from '../../components/dashboard-filters/dashboard-filters.component';
 import { DashboardFacade } from '../../dashboard.facade';
 import { DashboardReferenceCatalog, DashboardReferences } from '../../dashboard-references';
@@ -29,7 +30,32 @@ export class DashboardComponent {
   readonly facade = inject(DashboardFacade);
   readonly references = inject(DashboardReferences);
 
+  private readonly auth = inject(ProfessionalAuthService);
+  private readonly filters = viewChild(DashboardFiltersComponent);
+  private selectedProfessionalCompany = false;
+  private appliedProfessionalCompany = false;
+
   constructor() {
+    // Reuse the original filters and catalog validation with the company selected at login.
+    effect(() => {
+      const company = this.auth.activeCompany();
+      const filters = this.filters();
+      const catalog = filters?.companies();
+      if (!this.auth.localEnabled() || !company || !filters || !catalog || this.selectedProfessionalCompany
+        || catalog.status !== 'ready' || !catalog.items.some(item => item.id === company.companyId)) return;
+      untracked(() => {
+        this.selectedProfessionalCompany = true;
+        filters.form.controls.company_id.setValue(company.companyId);
+      });
+    });
+    effect(() => {
+      const filters = this.filters();
+      if (!this.auth.localEnabled() || !filters?.canApply() || !this.selectedProfessionalCompany || this.appliedProfessionalCompany) return;
+      untracked(() => {
+        this.appliedProfessionalCompany = true;
+        filters.applyFilters();
+      });
+    });
     effect(() => {
       const state = this.facade.state();
       if (state.status === 'success') untracked(() => this.references.loadReadings(

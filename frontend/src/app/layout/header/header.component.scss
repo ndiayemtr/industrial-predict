@@ -103,4 +103,13 @@ button {
   .header-actions {
     display: none;
   }
+
+  .header-actions.has-session {
+    display: flex;
+    flex-shrink: 0;
+
+    .header-placeholder {
+      display: none;
+    }
+  }
 }

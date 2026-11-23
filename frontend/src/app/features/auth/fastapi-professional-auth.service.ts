@@ -6,6 +6,7 @@ import {
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthBackend, ProfessionalProfile,
 } from './professional-auth.model';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
+import { ISOLATED_AUTH_DEPLOYMENT, localAuthDeployment } from './isolated-auth-configuration';
 
 export const AUTH_ME_PATH = '/api/v1/auth/me';
 export const AUTH_LOGOUT_PATH = '/api/v1/auth/logout';
@@ -24,6 +25,7 @@ export interface ProfessionalAuthConfiguration {
  */
 export interface ProfessionalAuthReadinessVerifier {
   verify(configuration: Readonly<ProfessionalAuthConfiguration>): Observable<void>;
+  verifyGoogle?(configuration: Readonly<ProfessionalAuthConfiguration>): Observable<void>;
 }
 
 export const PROFESSIONAL_AUTH_CONFIGURATION = new InjectionToken<ProfessionalAuthConfiguration | null>(
@@ -46,10 +48,16 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   private readonly browser = inject(PROFESSIONAL_AUTH_WINDOW);
   private readonly configured = inject(PROFESSIONAL_AUTH_CONFIGURATION);
   private readonly verifier = inject(PROFESSIONAL_AUTH_READINESS_VERIFIER);
+  private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
+  readonly localEnabled = computed(() => localAuthDeployment(this.deployment, this.browser?.location.origin ?? null));
   private readonly current = signal<'closed' | 'checking' | 'ready' | 'unavailable'>('closed');
   private verification: Subscription | null = null;
+  private googleVerification: Subscription | null = null;
+  private readonly localGoogleReady = signal(false);
   readonly availability = this.current.asReadonly();
-  readonly ready = computed(() => this.current() === 'ready' && this.configuration() !== null);
+  readonly ready = computed(() => (this.current() === 'ready' || this.localGoogleReady()) && this.configuration() !== null);
+  readonly localReady = computed(() => this.localEnabled() && this.current() === 'ready' && this.configuration() !== null);
+  readonly googleReady = computed(() => this.localEnabled() ? this.localGoogleReady() : this.ready());
 
   constructor() {
     const config = this.configuration();
@@ -61,8 +69,15 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
         next: result => this.current.set(result === undefined ? 'ready' : 'unavailable'),
         error: () => this.current.set('unavailable'),
       });
+      if (this.localEnabled() && this.verifier.verifyGoogle) {
+        this.googleVerification = defer(() => this.verifier!.verifyGoogle!(config)).pipe(
+          take(1), throwIfEmpty(), timeout(10_000),
+        ).subscribe({ next: result => this.localGoogleReady.set(result === undefined), error: () => this.localGoogleReady.set(false) });
+      }
     }
-    inject(DestroyRef).onDestroy(() => { this.verification?.unsubscribe(); this.current.set('closed'); });
+    inject(DestroyRef).onDestroy(() => {
+      this.verification?.unsubscribe(); this.googleVerification?.unsubscribe(); this.localGoogleReady.set(false); this.current.set('closed');
+    });
   }
 
   private configuration(): Readonly<ProfessionalAuthConfiguration> | null {
@@ -74,6 +89,22 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       if (origin.protocol !== 'https:' || origin.origin !== value['origin'] || origin.origin !== this.browser.location.origin) return null;
       return Object.freeze({ origin: origin.origin, bridgeVersion: B2B_BROWSER_BRIDGE });
     } catch { return null; }
+  }
+
+  loginLocal(email: string, password: string): Observable<unknown> {
+    return defer(() => {
+      const config = this.configuration();
+      if (!config || !this.localReady()) return throwError(() => this.failure(503));
+      const url = new URL('/api/v1/auth/local/login', config.origin).href;
+      return this.http.post<unknown>(url, { email, password }, {
+        headers: { Accept: 'application/json' }, observe: 'response', credentials: 'omit', mode: 'same-origin',
+        redirect: 'error', cache: 'no-store', referrer: config.origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(timeout(8_000), map(response => {
+        this.response(response, url, 200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+        return response.body;
+      }), catchError(error => throwError(() => this.failure(error instanceof HttpErrorResponse ? error.status : 503))));
+    });
   }
 
   loadProfile(sessionToken: string): Observable<ProfessionalProfile> {
@@ -116,6 +147,22 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
+    if (!Number.isSafeInteger(companyId) || companyId <= 0
+      || !/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)) {
+      return throwError(() => this.failure(403));
+    }
+    return this.request(sessionToken, path, (url, headers) => this.http.get<unknown>(url, {
+      headers: headers.set('X-Company-ID', String(companyId)), observe: 'response', credentials: 'omit',
+      mode: 'same-origin', redirect: 'error', cache: 'no-store', referrer: new URL(url).origin + '/',
+      referrerPolicy: 'same-origin', transferCache: false,
+    }).pipe(map(response => {
+      this.response(response, url, 200);
+      if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+      return response;
+    })), true);
+  }
+
   private response(response: HttpResponse<unknown>, url: string, status: number): void {
     if (response.status !== status || response.redirected || (response.url !== null && response.url !== url)
       || !response.headers.get('Cache-Control')?.split(',').some(item => item.trim().toLowerCase() === 'no-store')) {
@@ -123,8 +170,23 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     }
   }
 
+  updateCompany(sessionToken: string, companyId: number, body: unknown): Observable<HttpResponse<unknown>> {
+    if (!Number.isSafeInteger(companyId) || companyId <= 0) return throwError(() => this.failure(403));
+    return this.request(sessionToken, `/api/v1/companies/${companyId}`, (url, headers) => this.http.request<unknown>('PATCH', url, {
+      body,
+      headers: headers.set('X-Company-ID', String(companyId)), observe: 'response', credentials: 'omit',
+      mode: 'same-origin', redirect: 'error', cache: 'no-store', referrer: new URL(url).origin + '/',
+      referrerPolicy: 'same-origin', transferCache: false,
+    }).pipe(map(response => {
+      this.response(response, url, 200);
+      if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
+        || !authJsonRecord(response.body) || response.body['id'] !== companyId) throw new TypeError('Invalid company response');
+      return response;
+    })), true);
+  }
+
   private request<T>(sessionToken: string, path: string,
-      operation: (url: string, headers: HttpHeaders) => Observable<T>): Observable<T> {
+      operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false): Observable<T> {
     return defer(() => {
       const config = this.configuration();
       if (!this.ready() || !config) return throwError(() => this.failure(503));
@@ -134,17 +196,18 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       const headers = new HttpHeaders({ Authorization: 'Bearer ' + sessionToken, Accept: 'application/json' });
       return operation(url, headers).pipe(timeout(8_000), catchError(error => {
         const status = error instanceof HttpErrorResponse ? error.status : 503;
-        if (status !== 401 && status !== 403) this.current.set('unavailable');
+        if (status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.
-        return throwError(() => this.failure(status));
+        return throwError(() => this.failure(status, businessRead));
       }));
     });
   }
 
-  private failure(status: number): HttpErrorResponse {
-    const code = status === 0 ? 0 : status === 401 ? 401 : status === 403 ? 403 : 503;
+  private failure(status: number, businessRead = false): HttpErrorResponse {
+    const code = businessRead && [400, 404, 409, 422].includes(status) ? status
+      : status === 0 ? 0 : status === 401 ? 401 : status === 403 ? 403 : status === 429 ? 429 : 503;
     return new HttpErrorResponse({ status: code, statusText: code === 401 ? 'AUTHENTICATION_REQUIRED'
-      : code === 403 ? 'B2B_FORBIDDEN' : 'B2B_RUNTIME_UNAVAILABLE' });
+      : code === 403 ? 'B2B_FORBIDDEN' : [400, 404, 422].includes(code) ? 'BUSINESS_READ_REFUSED' : 'B2B_RUNTIME_UNAVAILABLE' });
   }
 }

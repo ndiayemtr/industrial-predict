@@ -141,6 +141,47 @@ class B2BRouteRuntime:
             raise CallerProviderUnavailable() from None
 
     @contextmanager
+    def authorized_company_read(self, *, reference, company_id, permissions):
+        """Business shell reads: same session/grant locks and no commit authority."""
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db, reference, self.clock())
+            if not permissions or not self._allowed(caller, company_id, permissions):
+                raise CallerForbidden()
+            def no_commit(session):
+                raise CallerForbidden()
+            event.listen(db, 'before_commit', no_commit)
+            try:
+                yield db
+            finally:
+                event.remove(db, 'before_commit', no_commit)
+
+    @contextmanager
+    def authorized_company_update(self, *, reference, company_id):
+        """Keep session/membership/grant locks through the existing service commit."""
+        permissions = (Permission.COMPANIES_UPDATE,)
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db, reference, self.clock())
+            if not self._allowed(caller, company_id, permissions):
+                raise CallerForbidden()
+
+            def before_commit(session):
+                refreshed = self._caller(session, reference, self.clock())
+                if (refreshed.identity != caller.identity
+                        or not self._allowed(refreshed, company_id, permissions)):
+                    raise CallerForbidden()
+
+            event.listen(db, 'before_commit', before_commit)
+            try:
+                yield db
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                event.remove(db, 'before_commit', before_commit)
+
+    @contextmanager
     def authorized_company_dashboard(self, *, reference, company_id):
         from app.core.b2b_dashboard import DASHBOARD_PERMISSIONS
         with self.sql.session() as db:
@@ -208,11 +249,12 @@ def install_b2b_runtime(app, *, runtime):
     app.state.b2b_runtime = runtime
 
 
-def create_route_runtime(*, sql, clock=lambda: datetime.now(timezone.utc), provenance_verifier=None):
+def create_route_runtime(*, sql, clock=lambda: datetime.now(timezone.utc), provenance_verifier=None, locking='b2b'):
     """Validation-only store: issuance remains exclusively in GoogleSessionLogin."""
     def no_admission():
         raise SessionStoreUnavailable()
-    sessions = PostgresApplicationSessionStore(sql, admission_provider=SimpleNamespace(admit=no_admission), clock=clock)
+    sessions = PostgresApplicationSessionStore(sql, admission_provider=SimpleNamespace(admit=no_admission), clock=clock,
+                                               locking=locking)
     return B2BRouteRuntime(sql=sql, sessions=sessions, clock=clock, provenance_verifier=provenance_verifier)
 
 
@@ -279,7 +321,10 @@ def install_google_b2b(app, *, sql, config, approved_domains, client_secret_load
         allowed_paths = AUTH_PATHS | DIAGNOSTIC_PATHS | ({DASHBOARD_PATH} if dashboard_guard is not None else set())
         @app.middleware('http')
         async def auth_only_surface(request, call_next):
-            if request.url.path not in allowed_paths:
+            from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
+            local_path = (getattr(app.state, 'local_auth_runtime', None) is runtime
+                          and request.url.path in LOCAL_AUTH_PATHS)
+            if request.url.path not in allowed_paths and not local_path:
                 return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
             return await call_next(request)
     app.include_router(router)

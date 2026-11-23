@@ -1,6 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { catchError, defer, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
+import { catchError, defer, forkJoin, map, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
 import {
   B2B_BROWSER_BRIDGE, GOOGLE_OIDC_START_PATH, PROFESSIONAL_AUTH_BACKEND,
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthState, authJsonRecord as record,
@@ -16,6 +16,7 @@ export class ProfessionalAuthService {
   private readonly browser = inject(PROFESSIONAL_AUTH_WINDOW);
   private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
   private readonly current = signal<ProfessionalAuthState>({ status: 'initial' });
+  private readonly loginMethod = signal<'google' | 'local'>('google');
   private initialized = false;
   private token: string | null = null;
   private expiresAt = 0;
@@ -40,14 +41,105 @@ export class ProfessionalAuthService {
   readonly profile = computed(() => { const state = this.state(); return state.status === 'authenticated' ? state.profile : null; });
   readonly dashboardEnabled = computed(() => dashboardDeployment(this.deployment, this.browser?.location.origin ?? null));
   readonly dashboardCompanies = computed(() => this.dashboardEnabled() ? dashboardCompanies(this.profile()) : []);
-  readonly canStart = computed(() => this.backendReady() && !this.busy() && !this.authenticated()
+  private readonly selectedCompany = signal<number | null>(null);
+  readonly activeCompany = computed(() => {
+    const companies = this.dashboardCompanies();
+    return companies.find(c => c.companyId === this.selectedCompany()) ?? (companies.length === 1 ? companies[0] : null);
+  });
+  selectCompany(companyId: number): boolean {
+    if (!this.dashboardCompanies().some(c => c.companyId === companyId)) return false;
+    this.selectedCompany.set(companyId);
+    return true;
+  }
+  canUpdateCompany(companyId: number): boolean {
+    const company = this.activeCompany();
+    return this.authenticated() && this.backendReady() && Date.now() < this.expiresAt
+      && company?.companyId === companyId && company.permissions.includes('companies:update');
+  }
+  updateCompany(companyId: number, body: unknown): Observable<HttpResponse<unknown>> {
+    return defer(() => {
+      const token = this.token, generation = this.generation;
+      if (!this.canUpdateCompany(companyId) || !token || !this.backend?.updateCompany) {
+        return throwError(() => new HttpErrorResponse({ status: 403 }));
+      }
+      return this.backend.updateCompany(token, companyId, body).pipe(map(response => {
+        if (generation !== this.generation || this.activeCompany()?.companyId !== companyId) {
+          throw new HttpErrorResponse({ status: 403 });
+        }
+        return response;
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+        return throwError(() => error);
+      }));
+    });
+  }
+  readCompanyCatalogue(path: string): Observable<HttpResponse<unknown>> {
+    return defer(() => {
+      const companies = this.dashboardCompanies().filter(company => company.permissions.includes('companies:read'));
+      if (companies.length <= 1) return this.readBusiness(path);
+      const query = new URL(path, 'https://catalogue.invalid').searchParams;
+      if ([...query.keys()].some(key => !['page', 'page_size', 'search'].includes(key) || query.getAll(key).length !== 1)) {
+        return throwError(() => new HttpErrorResponse({ status: 403 }));
+      }
+      const page = Number(query.get('page') ?? 1), size = Number(query.get('page_size') ?? 20);
+      if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(size) || size < 1 || size > 100) {
+        return throwError(() => new HttpErrorResponse({ status: 422 }));
+      }
+      const token = this.token, generation = this.generation;
+      if (!this.authenticated() || !this.backendReady() || !token || !this.backend?.readBusiness) {
+        return throwError(() => new HttpErrorResponse({ status: 401 }));
+      }
+      const search = query.get('search');
+      const params = new URLSearchParams({ page: '1', page_size: '1' });
+      if (search !== null) params.set('search', search);
+      // Each request is independently authorized by FastAPI for its membership.
+      return forkJoin(companies.map(company => this.backend!.readBusiness!(token, company.companyId,
+        '/api/v1/companies?' + params).pipe(map(response => {
+          const body = response.body;
+          if (!record(body) || !Array.isArray(body['items']) || body['items'].length > 1
+            || body['items'].some(item => !record(item) || item['id'] !== company.companyId)) throw new TypeError('Invalid company catalogue');
+          return { response, items: body['items'] };
+        })))).pipe(map(results => {
+          if (generation !== this.generation) throw new HttpErrorResponse({ status: 401 });
+          const items = results.flatMap(result => result.items);
+          return results[0].response.clone({ body: { items: items.slice((page - 1) * size, page * size),
+            total: items.length, page, page_size: size, pages: Math.ceil(items.length / size) } });
+        }), catchError(error => {
+          if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+          return throwError(() => error);
+        }));
+    });
+  }
+  readBusiness(path: string): Observable<HttpResponse<unknown>> {
+    return defer(() => {
+      const company = this.activeCompany();
+      const token = this.token;
+      const generation = this.generation;
+      if (!this.authenticated() || !this.backendReady() || !company || !token || !this.backend?.readBusiness) {
+        return throwError(() => new HttpErrorResponse({ status: 401 }));
+      }
+      return this.backend.readBusiness(token, company.companyId, path).pipe(map(response => {
+        if (generation !== this.generation || this.activeCompany()?.companyId !== company.companyId) throw new HttpErrorResponse({ status: 403 });
+        return response;
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+        return throwError(() => error);
+      }));
+    });
+  }
+  private readonly canAuthenticate = computed(() => this.backendReady() && !this.busy() && !this.authenticated()
     && !['initial', 'unavailable'].includes(this.state().status));
+  readonly canStart = computed(() => this.canAuthenticate() && (this.backend?.googleReady?.() ?? true));
+  readonly localEnabled = computed(() => this.backend?.localEnabled?.() === true);
+  readonly canStartLocal = computed(() => this.localEnabled() && this.canAuthenticate()
+    && (this.backend?.localReady?.() ?? false) && !!this.backend?.loginLocal);
   readonly message = computed(() => {
     const state = this.state();
     switch (state.status) {
       case 'initial': return 'Préparation de la connexion professionnelle…';
       case 'unavailable': return state.reason === 'preparation' ? PROFESSIONAL_CONNECTION_PREPARATION.message : 'Le service d’authentification est indisponible. Réessayez plus tard.';
-      case 'connecting': return 'Terminez la connexion Google dans la fenêtre ouverte.';
+      case 'connecting': return this.loginMethod() === 'local' ? 'Vérification de vos identifiants…'
+        : 'Terminez la connexion Google dans la fenêtre ouverte.';
       case 'loading-profile': return 'Vérification de votre session et de vos entreprises autorisées…';
       case 'authenticated': return this.dashboardEnabled() ? 'Votre session professionnelle est ouverte.' : 'Votre session professionnelle est ouverte. Les espaces métier restent fermés.';
       case 'denied': return 'Authentification refusée. Votre compte ou vos autorisations ne permettent pas cet accès.';
@@ -56,6 +148,7 @@ export class ProfessionalAuthService {
       case 'anonymous': return state.reason === 'cancelled' ? 'Connexion annulée.' : state.reason === 'signed-out' ? 'Vous êtes déconnecté.' : 'Connectez-vous avec votre compte professionnel.';
       case 'error': {
         const messages = {
+          'login-limited': 'Trop de tentatives. Réessayez dans 15 minutes.',
           network: 'La connexion au service a échoué. Vérifiez votre réseau.',
           'invalid-response': 'La session n’a pas pu être vérifiée. Aucun accès n’a été ouvert.',
           'popup-blocked': 'La fenêtre de connexion a été bloquée. Autorisez les fenêtres de connexion puis réessayez.',
@@ -101,6 +194,7 @@ export class ProfessionalAuthService {
     this.initialize();
     if (!this.canStart() || !this.browser) return;
     this.clear();
+    this.loginMethod.set('google');
     this.current.set({ status: 'connecting' });
     try {
       // Synchronous within the user's click; never fetch the redirect with HTTP.
@@ -113,6 +207,35 @@ export class ProfessionalAuthService {
       if (this.popup?.closed) this.cancelLogin();
     }, 300);
     this.loginDeadline = this.browser.setTimeout(() => this.fail({ status: 'error', reason: 'timeout' }), 120_000);
+  }
+
+  loginLocal(email: string, password: string): void {
+    this.initialize();
+    if (!this.canStartLocal()) return;
+    this.clear();
+    this.loginMethod.set('local');
+    this.current.set({ status: 'connecting' });
+    const generation = this.generation;
+    const pending = new Subscription();
+    this.pending = pending;
+    pending.add(defer(() => this.backend!.loginLocal!(email, password)).pipe(take(1), throwIfEmpty(), timeout(10_000)).subscribe({
+      next: value => {
+        if (generation !== this.generation) return;
+        if (!record(value) || !keys(value, ['token_type', 'session_token', 'absolute_expires_at'])
+          || value['token_type'] !== 'Bearer' || !isApplicationSessionToken(value['session_token'])
+          || typeof value['absolute_expires_at'] !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|\+00:00)$/.test(value['absolute_expires_at'])) {
+          this.fail({ status: 'error', reason: 'invalid-response' }); return;
+        }
+        this.acceptSession(value['session_token'], value['absolute_expires_at']);
+      },
+      error: error => {
+        if (generation !== this.generation) return;
+        this.fail(error instanceof HttpErrorResponse && error.status === 429
+          ? { status: 'error', reason: 'login-limited' }
+          : error instanceof HttpErrorResponse && [401, 403].includes(error.status)
+          ? { status: 'denied' } : { status: 'error', reason: 'network' });
+      },
+    }));
   }
 
   cancelLogin(): void {
@@ -181,11 +304,16 @@ export class ProfessionalAuthService {
     if (!keys(data, ['kind', 'token_type', 'session_token', 'absolute_expires_at']) || data['token_type'] !== 'Bearer'
       || !isApplicationSessionToken(data['session_token'])
       || typeof data['absolute_expires_at'] !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|\+00:00)$/.test(data['absolute_expires_at'])) return;
-    const expires = Date.parse(data['absolute_expires_at']);
-    if (!Number.isFinite(expires)) return;
+    if (!Number.isFinite(Date.parse(data['absolute_expires_at']))) return;
+    this.acceptSession(data['session_token'], data['absolute_expires_at']);
+  }
+
+  private acceptSession(token: string, absoluteExpiresAt: string): void {
+    const expires = Date.parse(absoluteExpiresAt);
+    if (!Number.isFinite(expires)) { this.fail({ status: 'error', reason: 'invalid-response' }); return; }
     if (expires <= Date.now()) { this.fail({ status: 'expired' }); return; }
     this.closePopup(); // One callback per attempt; duplicates cannot replace it.
-    this.token = data['session_token'];
+    this.token = token;
     this.expiresAt = expires;
     this.armExpiry();
     this.fetchProfile(false);
@@ -247,6 +375,7 @@ export class ProfessionalAuthService {
     this.closePopup();
     if (this.expiryTimer !== null) this.browser?.clearTimeout(this.expiryTimer);
     this.expiryTimer = null;
+    this.selectedCompany.set(null);
     this.token = null;
     this.expiresAt = 0;
   }

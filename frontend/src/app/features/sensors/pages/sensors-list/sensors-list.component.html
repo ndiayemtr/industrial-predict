@@ -1,5 +1,5 @@
-<app-page-header title="Capteurs" description="Consultez les capteurs d’un équipement et affinez votre recherche.">
-  <a class="new-sensor" routerLink="/sensors/new" [queryParams]="newQuery()">
+<app-page-header [writeActions]="true" title="Capteurs" description="Consultez les capteurs d’un équipement et affinez votre recherche.">
+  <a data-write-action class="new-sensor" routerLink="/sensors/new" [queryParams]="newQuery()">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
       <path d="M12 5v14 M5 12h14" />
     </svg>

@@ -8,7 +8,7 @@
 
 <nav aria-label="Navigation principale">
   <ul class="navigation-list">
-    @for (item of items; track item.id) {
+    @for (item of items(); track item.id) {
       <li>
         @if (item.status === 'available') {
           <a

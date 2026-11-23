@@ -16,7 +16,7 @@
   @if (state() === 'success') { <p role="status">{{ editMode ? 'Entreprise modifiée.' : 'Entreprise créée.' }} <a routerLink="/companies" [queryParams]="listQuery">Retour à la liste</a></p> }
   @if (notice()) { <p role="status">{{ notice() }}</p> }
   @if (state() !== 'loading' && state() !== 'load-error') {
-  <app-company-form [editMode]="editMode" [initialCompany]="original()" [saving]="state() === 'saving'" [blocked]="uncertain() || state() === 'success'" [fieldErrors]="fieldErrors()"
+  <app-company-form [editMode]="editMode" [initialCompany]="original()" [saving]="state() === 'saving'" [blocked]="!canSave() || uncertain() || state() === 'success'" [fieldErrors]="fieldErrors()"
     (submitted)="save($event)" (cancelled)="cancel()" (edited)="clearFieldErrors()">
     @if (editMode && original(); as company) {
       <section companyTracking class="tracking-information" aria-labelledby="company-tracking-title">

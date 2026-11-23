@@ -34,6 +34,18 @@ PRIVATE = 'synthetic-private-auth-diagnostic'
 REAL_RUN = subprocess.run
 
 
+def test_local_admission_requires_explicit_install_and_opens_only_auth_paths(case):
+    from app.local_auth import LocalPasswordLogin
+    from app.api.routes.local_auth import install_local_auth
+    assert case.client.request('GET', ORIGIN + '/api/v1/auth/local/readiness').status_code == 404
+    login = LocalPasswordLogin(runtime=case.runtime, qualification_guard=case.state.guard,
+                              enabled=True, clock=lambda: case.h.now)
+    install_local_auth(case.app, login=login, profile=case.profile)
+    assert case.client.request('GET', ORIGIN + '/api/v1/auth/local/readiness').status_code == 200
+    assert case.client.request('GET', ORIGIN + '/api/v1/auth/readiness').status_code == 200
+    assert case.client.request('GET', ORIGIN + '/api/v1/equipments').status_code == 404
+
+
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     loop = asyncio.new_event_loop()  # Windows private wakeup pair before bans.

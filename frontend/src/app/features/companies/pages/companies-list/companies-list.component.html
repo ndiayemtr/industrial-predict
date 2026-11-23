@@ -1,5 +1,5 @@
-<app-page-header title="Entreprises" description="Consultez les entreprises et recherchez par nom ou code.">
-  <a class="new-company" routerLink="/companies/new" [queryParams]="facade.query()">
+<app-page-header [writeActions]="true" title="Entreprises" description="Consultez les entreprises et recherchez par nom ou code.">
+  <a data-write-action class="new-company" routerLink="/companies/new" [queryParams]="facade.query()">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
       <path d="M12 5v14 M5 12h14" />
     </svg>

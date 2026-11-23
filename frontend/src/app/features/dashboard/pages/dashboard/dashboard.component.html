@@ -1,4 +1,4 @@
-<app-page-header title="Dashboard" description="Vue d’ensemble du parc industriel.">
+<app-page-header [readActions]="true" title="Dashboard" description="Vue d’ensemble du parc industriel.">
   <button class="refresh-button" type="button" [attr.aria-disabled]="!facade.canRefresh()" (click)="facade.refresh()">
     Actualiser
   </button>

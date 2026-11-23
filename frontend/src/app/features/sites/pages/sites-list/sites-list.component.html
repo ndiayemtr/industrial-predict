@@ -1,5 +1,5 @@
-<app-page-header title="Sites industriels" description="Consultez les sites d’une entreprise et recherchez par nom ou code.">
-  <a class="new-site" routerLink="/sites/new" [queryParams]="facade.query()">
+<app-page-header [writeActions]="true" title="Sites industriels" description="Consultez les sites d’une entreprise et recherchez par nom ou code.">
+  <a data-write-action class="new-site" routerLink="/sites/new" [queryParams]="facade.query()">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
       <path d="M12 5v14 M5 12h14" />
     </svg>

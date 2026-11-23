@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+
+import { ProfessionalAuthService } from '../../../features/auth/professional-auth.service';
 
 @Component({
   selector: 'app-page-header',
@@ -8,6 +10,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PageHeaderComponent {
+  readonly auth = inject(ProfessionalAuthService);
+  readonly readActions = input(false);
+  readonly writeActions = input(false);
   readonly title = input.required<string>();
   readonly description = input<string>();
 }

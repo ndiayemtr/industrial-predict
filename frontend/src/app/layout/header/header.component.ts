@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, PRIMARY_OUTLET, Router } from '@angular/router';
 import { NbSidebarService, NbSidebarState } from '@nebular/theme';
 import { filter, map, startWith } from 'rxjs';
+import { ProfessionalAuthService } from '../../features/auth/professional-auth.service';
 import { IconComponent } from '../../shared/ui/icon/icon.component';
 
 @Component({
@@ -14,6 +15,7 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeaderComponent {
+  readonly auth = inject(ProfessionalAuthService);
   private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
   readonly sidebarState = input.required<NbSidebarState>();
   readonly sidebarTag = input.required<string>();

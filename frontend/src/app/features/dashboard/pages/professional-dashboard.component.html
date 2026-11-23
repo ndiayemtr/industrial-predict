@@ -1,5 +1,5 @@
 <main class="professional-page">
-  <app-page-header title="Dashboard professionnel" description="Votre entreprise · Lecture seule · 30 derniers jours">
+  <app-page-header [readActions]="true" title="Dashboard" description="Votre entreprise · Lecture seule · 30 derniers jours">
     <button type="button" [disabled]="loading()" (click)="refresh()">Actualiser</button>
   </app-page-header>
   <div class="session-actions">

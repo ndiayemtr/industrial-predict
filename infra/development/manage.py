@@ -23,6 +23,7 @@ RUNTIME_REVISION = 'b2b_0002_analyze'
 RUNTIME_MODE = 'b2b-preparation'
 AUTH_ONLY = 'auth-only'
 PROFESSIONAL_DASHBOARD = 'professional-dashboard'
+PROFESSIONAL_LOCAL = 'professional-local'
 SOURCE_CLUSTER = '7673083456081215526'
 TABLES = ('companies', 'sites', 'equipments', 'sensors', 'measurements',
           'maintenance_records', 'prediction_records', 'maintenance_recommendations')
@@ -123,10 +124,18 @@ def inspect_runtime_connection(connection, config):
             'runtime_mode': RUNTIME_MODE, 'business_routes_enabled': False}
 
 
-def inspect_runtime_schema(connection, *, profile=RUNTIME_MODE):
+def inspect_runtime_schema(connection, *, profile=RUNTIME_MODE, local_auth=False, optional_local_auth=False):
     activation.require_profile(profile)
+    if (type(local_auth) is not bool or type(optional_local_auth) is not bool
+            or ((local_auth or optional_local_auth) and profile != activation.CANDIDATE)):
+        raise ValueError('Local schema requires explicit professional qualification')
+    extra = ()
+    if local_auth or optional_local_auth:
+        import local_auth_contract
     tables = dict(connection.exec_driver_sql("SELECT tablename,tableowner FROM pg_tables WHERE schemaname='public'").all())
-    if set(tables) != set(TABLES) | set(B2B_TABLES) | {'alembic_version'} or any(
+    if local_auth or (optional_local_auth and set(local_auth_contract.TABLES).issubset(tables)):
+        extra = local_auth_contract.TABLES
+    if set(tables) != set(TABLES) | set(B2B_TABLES) | set(extra) | {'alembic_version'} or any(
             owner != 'ui47_migrator' for owner in tables.values()):
         raise ValueError('Runtime tables or owners mismatch')
     if connection.exec_driver_sql("SELECT nspowner::regrole::text FROM pg_namespace WHERE nspname='public'").scalar_one() != 'ui47_migrator':
@@ -142,7 +151,10 @@ def inspect_runtime_schema(connection, *, profile=RUNTIME_MODE):
         if privileges != expected:
             raise ValueError('Unexpected runtime sequence privileges')
     if profile == activation.CANDIDATE:
-        return {'sequence_usage_only': True, **activation.inspect_acl(connection, profile=profile)}
+        proof = {'sequence_usage_only': True, **activation.inspect_acl(connection, profile=profile)}
+        if extra:
+            proof.update(local_auth_contract.inspect(connection))
+        return proof
     # Preparation phase only: no B2B endpoints are mounted. A future activation
     # must separately qualify a minimal grant profile instead of inheriting CRUD.
     for name in B2B_TABLES:
@@ -158,12 +170,37 @@ def inspect_runtime_schema(connection, *, profile=RUNTIME_MODE):
     return {'sequence_usage_only': True, 'b2b_access': 'not_enabled'}
 
 
+COMPANY_UPDATE_COLUMNS = ('name', 'code', 'description', 'updated_at')
+COMPANY_COLUMNS = ('id', 'name', 'code', 'description', 'created_at', 'updated_at')
+
+
+def inspect_company_update_columns(connection):
+    """Exact reduced UPDATE profile; effective checks also detect PUBLIC grants."""
+    rows = connection.execute(text("""SELECT a.attname,
+        has_column_privilege(current_user,a.attrelid,a.attnum,'UPDATE') AS allowed,
+        has_column_privilege(current_user,a.attrelid,a.attnum,'UPDATE WITH GRANT OPTION') AS delegated
+        FROM pg_catalog.pg_attribute a WHERE a.attrelid='public.companies'::regclass
+          AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""")).mappings().all()
+    if (len(rows) != len(COMPANY_COLUMNS) or {r['attname'] for r in rows} != set(COMPANY_COLUMNS)
+            or any(r['allowed'] is not (r['attname'] in COMPANY_UPDATE_COLUMNS)
+                   or r['delegated'] is not False for r in rows)):
+        raise ValueError('Unexpected companies column UPDATE privileges')
+
+
 def inspect_runtime_rights(connection, result):
-    """Existing historical privilege invariants, shared by both API profiles."""
+    """Historical requirements; companies UPDATE may cover exactly four columns."""
     permissions = {}
     for privilege in ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','TRIGGER','REFERENCES'):
         permissions[privilege] = [bool(connection.execute(text('SELECT has_table_privilege(current_user,:table,:privilege)'),
             {'table':'public.'+table,'privilege':privilege}).scalar_one()) for table in TABLES]
+    company_index = TABLES.index('companies')
+    result['companies_update_scope'] = 'table'
+    if not permissions['UPDATE'][company_index]:
+        inspect_company_update_columns(connection)
+        result['companies_update_scope'] = 'columns'
+        # Preserve the existing proof key: all required CRUD operations remain
+        # covered, with this one explicitly reported column-level exception.
+        permissions['UPDATE'][company_index] = True
     result['crud_all_tables'] = all(all(permissions[p]) for p in ('SELECT','INSERT','UPDATE','DELETE'))
     result['extra_table_privileges'] = any(any(permissions[p]) for p in ('TRUNCATE','TRIGGER','REFERENCES'))
     result['schema_create'] = connection.execute(text("SELECT has_schema_privilege(current_user,'public','CREATE')")).scalar_one()
@@ -406,15 +443,21 @@ def b2b_receipt(directory, stage, plan, **values):
     return receipt
 
 
-def b2b_pgtool(config, name, arguments):
+def b2b_pgtool(config, name, arguments, *, role='migrator', allow_client_17_12=False):
+    if role not in ('migrator', 'admin'):
+        raise ValueError('Explicit backup/recovery SQL authority required')
+    if type(allow_client_17_12) is not bool:
+        raise ValueError('Explicit local backup client policy required')
     executable = shutil.which(name)
     if not executable:
-        raise ValueError('PostgreSQL 17.10 client tool missing')
+        raise ValueError('Approved PostgreSQL client tool missing')
     version = subprocess.run([executable, '--version'], capture_output=True, text=True, check=True).stdout
-    if not re.search(r'\b17\.10\b', version):
+    accepted = ('17.10', '17.12') if allow_client_17_12 else ('17.10',)
+    match = re.fullmatch(re.escape(name) + r' \(PostgreSQL\) ([0-9]+\.[0-9]+)(?:[ \t]+\([^\r\n]*\))?', version.strip())
+    if match is None or match.group(1) not in accepted:
         raise ValueError('PostgreSQL client version mismatch')
     transport = b2b.transport(config)
-    url = db_url(config, 'migrator')
+    url = db_url(config, role)
     # Password exists only in this child's environment, never argv/stdout.
     environment = {k: v for k, v in os.environ.items() if not k.upper().startswith('PG')}
     environment.update(PGPASSWORD=url.password, PGSSLMODE=transport['sslmode'],
@@ -422,13 +465,29 @@ def b2b_pgtool(config, name, arguments):
                        PGOPTIONS='-c search_path=public -c timezone=UTC')
     try:
         result = subprocess.run([executable, '--host=127.0.0.1', '--port=5434',
-                                 '--username=ui47_migrator', '--no-password', *arguments],
+                                 '--username=ui47_' + role, '--no-password', *arguments],
                                 env=environment, capture_output=True, timeout=1800)
         if result.returncode:
             raise ValueError('PostgreSQL client failed; no automatic retry')
         return result.stdout
     finally:
         environment.pop('PGPASSWORD', None)
+
+
+class _BackupClient17_12Manager:
+    """Opt-in client policy for the unqualified pre-install backup only."""
+
+    def __init__(self, manager):
+        self._manager = manager
+
+    def __getattr__(self, name):
+        return getattr(self._manager, name)
+
+    def b2b_pgtool(self, config, name, arguments, *, role='migrator'):
+        if name not in ('pg_dump', 'pg_restore'):
+            raise ValueError('Backup client adapter requires dump/archive tools')
+        return self._manager.b2b_pgtool(config, name, arguments, role=role,
+                                       allow_client_17_12=True)
 
 
 def b2b_backup(config, directory, target):
@@ -785,7 +844,7 @@ def prepare_auth_only_app(config, *, professional_dashboard=False):
     try:
         def inspect(connection):
             proof = inspect_runtime_connection(connection, config)
-            proof.update(inspect_runtime_schema(connection, profile=activation.CANDIDATE))
+            proof.update(inspect_runtime_schema(connection, profile=activation.CANDIDATE, optional_local_auth=True))
             inspect_runtime_rights(connection, proof)
             return {**proof, 'runtime_mode': mode, 'business_routes_enabled': professional_dashboard}
 
@@ -809,12 +868,88 @@ def prepare_auth_only_app(config, *, professional_dashboard=False):
         raise
 
 
+
+def load_local_auth_settings(config):
+    """Explicit private local-only profile. No Google settings/secret are read."""
+    directory = Path(config['_directory']).resolve(strict=True)
+    approved = Path(b2b.policy()['profile']).resolve()
+    if Path(config['_path']).resolve() != approved or directory != approved.parent or directory.is_relative_to(REPO):
+        raise ValueError('Unapproved local auth private directory')
+    settings_path = directory / 'local-auth.json'
+    if settings_path.resolve(strict=True) != settings_path or not settings_path.is_file():
+        raise ValueError('Local auth settings must be a private regular file')
+    def unique(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError('Duplicate local auth configuration field')
+            result[key] = value
+        return result
+    settings = json.loads(settings_path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    if (type(settings) is not dict or set(settings) != {'profile', 'origin', 'google_enabled', 'certificate_file', 'private_key_file'}
+            or settings['profile'] != PROFESSIONAL_LOCAL or settings['origin'] != 'https://127.0.0.1:4443'
+            or settings['google_enabled'] is not False):
+        raise ValueError('Explicit local-only professional configuration required')
+    for field in ('certificate_file', 'private_key_file'):
+        if type(settings[field]) is not str:
+            raise ValueError('Existing private HTTPS file required')
+        path = Path(settings[field])
+        if (not path.is_absolute() or path.resolve(strict=True) != path or not path.is_file()
+                or path.is_relative_to(REPO)):
+            raise ValueError('HTTPS files must be existing regular files outside Git')
+    return settings
+
+
+def prepare_local_auth_app(config):
+    """Same DEV SQL runtime, exact additive contract, existing professional UI."""
+    activation.require_preparation(config)
+    runtime_connect_args(config)
+    settings = load_local_auth_settings(config)
+    engine = runtime_engine(config)
+    try:
+        def inspect(connection):
+            proof = inspect_runtime_connection(connection, config)
+            proof.update(inspect_runtime_schema(connection, profile=activation.CANDIDATE, local_auth=True))
+            inspect_runtime_rights(connection, proof)
+            return {**proof, 'runtime_mode': PROFESSIONAL_LOCAL, 'business_routes_enabled': True}
+        app = _runtime_app(config, engine, mode=PROFESSIONAL_LOCAL, inspector=inspect)
+        sql = app.state.sql_runtime
+        def guard(candidate):
+            if candidate is not sql or app.state.sql_runtime is not sql or candidate.engine is not engine or sql._closed:
+                raise ValueError('Local professional SQL runtime identity mismatch')
+            # Re-read explicit settings and all target/TLS/schema/ACL/lock proofs.
+            if load_local_auth_settings(config) != settings:
+                raise ValueError('Local professional configuration drift')
+            app.state.development_identity()
+        sys.path.insert(0, str(REPO/'backend'))
+        from app.core.b2b_browser import BrowserAuthProfile
+        from app.local_auth_runtime import install_local_professional
+        install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
+            build=REPO/'frontend/dist/industrial-predict-ui-local-auth/browser')
+        return app, settings
+    except Exception:
+        engine.dispose()
+        raise
+
+
 def api(config, *, profile=RUNTIME_MODE):
     activation.require_preparation(config)
-    if profile not in (RUNTIME_MODE, AUTH_ONLY, PROFESSIONAL_DASHBOARD):
+    if profile not in (RUNTIME_MODE, AUTH_ONLY, PROFESSIONAL_DASHBOARD, PROFESSIONAL_LOCAL):
         raise ValueError('Unknown API runtime profile')
     if profile == RUNTIME_MODE:
         inspect_db(config)
+    if profile == PROFESSIONAL_LOCAL:
+        # Reuse existing HTTPS credentials, directly serve the SAME Angular app.
+        # No Nginx edit, certificate generation or forwarded-header trust.
+        free_port(4443)
+        app, settings = prepare_local_auth_app(config)
+        try:
+            import uvicorn
+            uvicorn.run(app, host='127.0.0.1', port=4443, log_level='warning', access_log=False,
+                proxy_headers=False, ssl_certfile=settings['certificate_file'], ssl_keyfile=settings['private_key_file'])
+        finally:
+            app.state.sql_runtime.dispose()
+        return
     free_port(config['api_port'])
     import uvicorn
     app = (prepare_auth_only_app(config, professional_dashboard=True) if profile == PROFESSIONAL_DASHBOARD
@@ -850,9 +985,12 @@ def main():
     parser.add_argument('--role', default='ui47_migrator')
     parser.add_argument('--bundle')
     parser.add_argument('--qualification-campaign')
-    parser.add_argument('--runtime-profile', choices=(activation.PREPARATION, activation.CANDIDATE, AUTH_ONLY, PROFESSIONAL_DASHBOARD),
+    parser.add_argument('--allow-backup-client-17-12', action='store_true')
+    parser.add_argument('--runtime-profile', choices=(activation.PREPARATION, activation.CANDIDATE, AUTH_ONLY, PROFESSIONAL_DASHBOARD, PROFESSIONAL_LOCAL),
                         default=activation.PREPARATION)
     args = parser.parse_args()
+    if args.allow_backup_client_17_12 and (args.action != 'b2b-locks-backup' or args.qualification_campaign is not None):
+        parser.error('Client 17.12 opt-in requires b2b-locks-backup without a qualification campaign')
     if args.qualification_campaign is not None and not args.action.startswith('b2b-locks-'):
         parser.error('Qualification is available only for explicit lock qualification operations')
     if args.action == 'b2b-auth-plan':
@@ -870,7 +1008,7 @@ def main():
         report['plan_sha256'] = b2b.digest(b2b.canonical(report))
         print(json.dumps(report))
         return
-    if args.runtime_profile in (AUTH_ONLY, PROFESSIONAL_DASHBOARD):
+    if args.runtime_profile in (AUTH_ONLY, PROFESSIONAL_DASHBOARD, PROFESSIONAL_LOCAL):
         if (args.action != 'api' or args.role != activation.ROLE or args.bundle
                 or args.qualification_campaign or args.current_revision is not None or args.target != RUNTIME_REVISION):
             parser.error('Professional runtime requires explicit api/ui47_app and no migration/qualification options')
@@ -899,6 +1037,8 @@ def main():
         if args.target != RUNTIME_REVISION or args.current_revision not in (None, RUNTIME_REVISION) or args.role != 'ui47_migrator' or not args.bundle:
             parser.error('Lock deployment requires installed revision, default role selector and explicit private bundle')
         import b2b_deployment
+        if args.allow_backup_client_17_12:
+            manager = _BackupClient17_12Manager(manager)
         deployment = b2b_deployment.Deployment(manager, config, qualification=qualification) if qualification else b2b_deployment.Deployment(manager, config)
         operation = args.action.removeprefix('b2b-locks-')
         result = (getattr(deployment, operation)(args.bundle) if operation in ('backup', 'rehearse')

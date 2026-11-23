@@ -1,14 +1,15 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PageHeaderComponent } from './page-header.component';
+import { ProfessionalAuthService } from '../../../features/auth/professional-auth.service';
 
 @Component({
   standalone: true,
   imports: [PageHeaderComponent],
   template: `
     <main>
-      <app-page-header [title]="title" [description]="description">
-        <button type="button" (click)="activations = activations + 1">Ajouter un équipement</button>
+      <app-page-header [title]="title" [description]="description" [writeActions]="true">
+        <button data-write-action type="button" (click)="activations = activations + 1">Ajouter un équipement</button>
         <a href="#filters">Afficher les filtres</a>
       </app-page-header>
     </main>
@@ -19,6 +20,37 @@ class TestPageComponent {
   description: string | undefined = 'Inventaire des actifs industriels';
   activations = 0;
 }
+
+describe('Professional page actions preserve the original presentation', () => {
+  beforeEach(() => TestBed.configureTestingModule({ imports: [PageHeaderComponent, TestPageComponent],
+    providers: [{ provide: ProfessionalAuthService, useValue: { localEnabled: () => true } }] }));
+
+  it('keeps projected actions visible with an explicit restriction and inert interaction', () => {
+    const page = TestBed.createComponent(TestPageComponent);
+    page.detectChanges();
+    const root: HTMLElement = page.nativeElement;
+    const actions = root.querySelector<HTMLElement>('.page-header-actions')!;
+    expect(actions.hidden).toBe(false);
+    expect(actions.hasAttribute('inert')).toBe(false);
+    expect(actions.querySelector('.page-write-actions')?.hasAttribute('inert')).toBe(true);
+    expect(actions.querySelector('.page-write-actions')?.getAttribute('aria-disabled')).toBe('true');
+    expect(actions.querySelector('a')?.closest('[inert]')).toBeNull();
+    expect(actions.querySelector('button')?.textContent).toBe('Ajouter un équipement');
+    expect(actions.querySelector('a')?.getAttribute('href')).toBe('#filters');
+    expect(root.querySelector('[role="note"]')?.textContent).toContain('modification');
+  });
+
+  it('leaves authorized read actions available with their original markup', () => {
+    const page = TestBed.createComponent(PageHeaderComponent);
+    page.componentRef.setInput('title', 'Dashboard');
+    page.componentRef.setInput('readActions', true);
+    page.detectChanges();
+    const root: HTMLElement = page.nativeElement;
+    expect(root.querySelector('.page-header-actions')?.hasAttribute('inert')).toBe(false);
+    expect(root.querySelector('.page-header-actions')?.hasAttribute('aria-disabled')).toBe(false);
+    expect(root.querySelector('[role="note"]')).toBeNull();
+  });
+});
 
 describe('PageHeaderComponent', () => {
   let fixture: ComponentFixture<PageHeaderComponent>;

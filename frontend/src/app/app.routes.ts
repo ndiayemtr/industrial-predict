@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { NAVIGATION_ITEMS } from './layout/navigation/navigation.config';
 import { NavigableNavigationItem } from './layout/navigation/navigation-item.model';
-import { preparationOnlyGuard } from './features/auth/preparation-only.guard';
+import { professionalWorkspaceGuard, professionalHomeGuard } from './features/auth/professional-workspace.guard';
 import { professionalDashboardGuard } from './features/auth/professional-dashboard.guard';
 
 const availableItems = NAVIGATION_ITEMS.filter(
@@ -55,8 +55,7 @@ export const routes: Routes = [
   }
 ];
 
-// Preserve the validated business configuration for isolated feature tests.
-// The application bootstraps only this closed preparation configuration.
+// The professional session uses the original shell and existing feature routes.
 export const PREPARATION_ROUTES: Routes = [
   {
     path: 'connexion', pathMatch: 'full',
@@ -65,11 +64,25 @@ export const PREPARATION_ROUTES: Routes = [
       .then(m => m.ProfessionalLoginComponent),
   },
   {
-    path: 'entreprises/:companyId/dashboard', pathMatch: 'full',
-    title: 'Dashboard professionnel | Industrial Predict AI',
-    canActivate: [professionalDashboardGuard],
-    loadComponent: () => import('./features/dashboard/pages/professional-dashboard.component')
-      .then(m => m.ProfessionalDashboardComponent),
+    path: '',
+    loadComponent: routes[0].loadComponent,
+    canActivateChild: [professionalWorkspaceGuard],
+    children: [
+      {
+        path: 'entreprises/:companyId/dashboard', pathMatch: 'full',
+        title: 'Dashboard | Industrial Predict AI', data: { pageTitle: 'Dashboard' },
+        canActivate: [professionalDashboardGuard],
+        loadComponent: () => import('./features/dashboard/pages/dashboard/dashboard.component')
+          .then(m => m.DashboardComponent),
+      },
+      ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance'].includes(route.path ?? ''))
+        .map(route => ({ ...route, runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const })),
+      { path: 'dashboard', canActivate: [professionalHomeGuard], children: [] },
+      { path: '', pathMatch: 'full', canActivate: [professionalHomeGuard], children: [] },
+      { path: 'acces-refuse', title: 'Accès refusé | Industrial Predict AI',
+        data: { pageTitle: 'Accès refusé', accessDenied: true },
+        loadComponent: () => import('./shared/pages/not-found/not-found.component').then(m => m.NotFoundComponent) },
+      routes[0].children!.find(route => route.path === '**')!,
+    ],
   },
-  ...routes.map(route => ({ ...route, canMatch: [preparationOnlyGuard] })),
 ];

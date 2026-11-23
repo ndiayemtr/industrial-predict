@@ -1,0 +1,91 @@
+"""Explicit local-only assembly over the professional session/authorization runtime.
+
+No Google client, secret loader, transaction store, registration or engine is
+created. The shared /me/logout/Dashboard routers are unchanged.
+"""
+from pathlib import Path
+import json
+import re
+
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.routes.b2b_auth import create_b2b_auth_router
+from app.api.routes.b2b_dashboard import create_b2b_dashboard_router
+from app.api.routes.b2b_login import HEADERS
+from app.api.routes.local_auth import install_local_auth
+from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
+from app.api.routes.professional_business import BUSINESS_PATH, create_professional_business_router
+from app.b2b_runtime import create_route_runtime
+from app.core.b2b_browser import BrowserAuthProfile, DIAGNOSTIC_PATHS
+from app.core.b2b_dashboard import DASHBOARD_PATH
+from app.core.caller_session import CallerProviderUnavailable
+from app.local_auth import LocalPasswordLogin
+
+
+def install_local_professional(app, *, sql, profile, build, locking='b2b'):
+    if (type(profile) is not BrowserAuthProfile or getattr(app.state, 'sql_runtime', None) is not sql
+            or getattr(app.state, 'b2b_auth_runtime', None) is not None
+            or getattr(app.state, 'b2b_runtime', None) is not None
+            or any(getattr(route, 'path', None) not in DIAGNOSTIC_PATHS for route in app.routes)):
+        raise ValueError('EXPLICIT_LOCAL_PROFESSIONAL_RUNTIME_REQUIRED')
+    profile.check(sql)
+    build = Path(build).resolve(strict=True)
+    marker = json.loads((build / 'local-auth-profile.json').read_text(encoding='utf-8'))
+    if marker != {'profile': 'local-auth', 'origin': profile.origin} or not (build / 'index.html').is_file():
+        raise ValueError('LOCAL_PROFESSIONAL_BUILD_REQUIRED')
+    runtime = create_route_runtime(sql=sql, locking=locking)
+
+    def google_disabled():
+        # Used only by the old Google-readiness endpoint: never a fake secret.
+        raise CallerProviderUnavailable()
+
+    app.state.b2b_auth_runtime = runtime
+    app.include_router(create_b2b_auth_router(runtime=runtime, profile=profile,
+        client_secret_loader=google_disabled, dashboard_guard=profile.qualification_guard))
+    app.include_router(create_b2b_dashboard_router(runtime=runtime, profile=profile,
+        qualification_guard=profile.qualification_guard))
+    app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
+    login = LocalPasswordLogin(runtime=runtime, qualification_guard=profile.qualification_guard, enabled=True)
+    install_local_auth(app, login=login, profile=profile)
+    allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
+
+    @app.middleware('http')
+    async def local_surface(request, call_next):
+        if (request.url.scheme + '://' + request.url.netloc != profile.origin
+                or getattr(app.state, 'b2b_auth_runtime', None) is not runtime
+                or getattr(app.state, 'sql_runtime', None) is not sql
+                or getattr(app.state, 'local_auth_runtime', None) is not runtime
+                or getattr(app.state, 'b2b_runtime', None) is not None):
+            return JSONResponse({'detail': 'LOCAL_RUNTIME_UNAVAILABLE'}, status_code=503, headers=HEADERS)
+        path = request.url.path
+        business = BUSINESS_PATH.fullmatch(path) is not None
+        company_update = (request.method == 'PATCH'
+                          and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
+        if business and request.method != 'GET' and not company_update:
+            return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
+        if not business and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+            return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
+        response = await call_next(request)
+        response.headers.update(HEADERS)
+        if not path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')):
+            # The existing API CSP intentionally denies scripts. Angular needs
+            # its own self-hosted assets and dynamically inserted theme styles.
+            response.headers['Content-Security-Policy'] = (
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+                "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+        return response
+
+    @app.get('/connexion', include_in_schema=False)
+    @app.get('/entreprises/{company_id}/dashboard', include_in_schema=False)
+    @app.get('/', include_in_schema=False)
+    def angular_page():
+        return FileResponse(build / 'index.html')
+
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance'):
+        app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
+        app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
+
+    app.mount('/', StaticFiles(directory=build, follow_symlink=False))
+    return runtime

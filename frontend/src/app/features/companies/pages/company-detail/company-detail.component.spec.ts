@@ -7,6 +7,7 @@ import { CompanyRead } from '../../../../core/models/reference-data.model';
 import { COMPANY_ROUTES } from '../../companies.routes';
 import { CompaniesListComponent } from '../companies-list/companies-list.component';
 import { CompanyDetailComponent } from './company-detail.component';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 const company: CompanyRead = { id: 7, name: 'Entreprise test', code: 'TEST-7', description: null,
   created_at: '2026-10-01T12:00:00', updated_at: '2026-10-02T13:00:00' };
@@ -22,6 +23,7 @@ describe('Company detail page', () => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
       provideRouter([{ path: 'companies', children: COMPANY_ROUTES }])] });
     http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(ProfessionalAuthService), 'canUpdateCompany').mockReturnValue(true);
   });
   afterEach(() => http.verify());
 
@@ -37,6 +39,15 @@ describe('Company detail page', () => {
     component = await harness.navigateByUrl(url, CompanyDetailComponent);
     harness.fixture.detectChanges();
   }
+
+  it('keeps Modifier visible and disabled with an explanation without the explicit grant', async () => {
+    vi.mocked(TestBed.inject(ProfessionalAuthService).canUpdateCompany).mockReturnValue(false);
+    await open(); read().flush(company); await settle();
+    const action = root().querySelector<HTMLButtonElement>('button.company-edit');
+    expect(action?.disabled).toBe(true);
+    expect(root().querySelector('a.company-edit')).toBeNull();
+    expect(root().textContent).toContain('companies:update');
+  });
 
   it('loads one GET and formats timestamps without changing timezone-free hours', async () => {
     await open();

@@ -4,7 +4,7 @@ import { catchError, defer, map, Observable, throwError, timeout } from 'rxjs';
 import { authExactKeys, authJsonRecord, B2B_BROWSER_BRIDGE, PROFESSIONAL_AUTH_WINDOW } from './professional-auth.model';
 import { PROFESSIONAL_AUTH_HTTP } from './fastapi-professional-auth.service';
 import type { ProfessionalAuthConfiguration, ProfessionalAuthReadinessVerifier } from './fastapi-professional-auth.service';
-import { dashboardDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
+import { dashboardDeployment, localAuthDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
 
 export const AUTH_READINESS_PATH = '/api/v1/auth/readiness';
 
@@ -16,13 +16,21 @@ export class FastApiAuthReadinessVerifier implements ProfessionalAuthReadinessVe
   private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
 
   verify(configuration: Readonly<ProfessionalAuthConfiguration>): Observable<void> {
+    return this.verifyProfile(configuration, localAuthDeployment(this.deployment, this.browser?.location.origin ?? null));
+  }
+
+  verifyGoogle(configuration: Readonly<ProfessionalAuthConfiguration>): Observable<void> {
+    return this.verifyProfile(configuration, false);
+  }
+
+  private verifyProfile(configuration: Readonly<ProfessionalAuthConfiguration>, local: boolean): Observable<void> {
     return defer(() => {
       if (!authJsonRecord(configuration) || !authExactKeys(configuration, ['origin', 'bridgeVersion'])
         || configuration.bridgeVersion !== B2B_BROWSER_BRIDGE || !this.browser) throw new TypeError();
       const origin = new URL(configuration.origin);
       if (origin.protocol !== 'https:' || origin.origin !== configuration.origin
         || origin.origin !== this.browser.location.origin) throw new TypeError();
-      const url = new URL(AUTH_READINESS_PATH, origin).href;
+      const url = new URL(local ? '/api/v1/auth/local/readiness' : AUTH_READINESS_PATH, origin).href;
       return this.http.get<unknown>(url, {
         observe: 'response', headers: { Accept: 'application/json' }, credentials: 'omit', mode: 'same-origin',
         redirect: 'error', cache: 'no-store', transferCache: false,
@@ -33,7 +41,7 @@ export class FastApiAuthReadinessVerifier implements ProfessionalAuthReadinessVe
           || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
           || !response.headers.get('Cache-Control')?.split(',').some(item => item.trim().toLowerCase() === 'no-store')
           || !authJsonRecord(body) || !authExactKeys(body, ['status', 'profile', 'bridgeVersion'])
-          || body['status'] !== 'ready' || body['profile'] !== (dashboardDeployment(this.deployment, origin.origin)
+          || body['status'] !== 'ready' || body['profile'] !== (local ? 'local-auth' : dashboardDeployment(this.deployment, origin.origin)
             ? 'professional-dashboard' : 'auth-only') || body['bridgeVersion'] !== B2B_BROWSER_BRIDGE) {
           throw new TypeError();
         }

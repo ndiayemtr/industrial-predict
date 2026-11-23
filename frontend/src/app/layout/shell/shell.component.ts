@@ -1,10 +1,11 @@
 import { DOCUMENT } from '@angular/common';
-import { AfterRenderRef, Component, DestroyRef, ElementRef, HostListener, Injector, Renderer2, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { AfterRenderRef, Component, DestroyRef, ElementRef, HostListener, Injector, Renderer2, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { NbLayoutModule, NbSidebarComponent, NbSidebarModule, NbSidebarState } from '@nebular/theme';
 import { SidebarComponent } from '../sidebar/sidebar.component';
+import { ProfessionalAuthService } from '../../features/auth/professional-auth.service';
 import { HeaderComponent } from '../header/header.component';
 
 @Component({
@@ -36,6 +37,10 @@ export class ShellComponent {
   private navigation?: { previousPath: string; focused: Element | null; revision: number };
 
   constructor() {
+    const auth = inject(ProfessionalAuthService);
+    effect(() => {
+      if (auth.localEnabled() && !auth.authenticated()) void this.router.navigate(['/connexion']);
+    });
     const unlisten = this.renderer.listen('window', 'resize', () => {
       const mobile = (this.document.defaultView?.innerWidth ?? 1024) < 1024;
       if (mobile === this.mobile()) return;

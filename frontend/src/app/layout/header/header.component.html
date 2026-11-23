@@ -13,13 +13,20 @@
     <span class="header-description">Industrial Predict AI</span>
   </div>
 </div>
-<div class="header-actions" aria-label="Fonctionnalités à venir">
+<div class="header-actions" aria-label="Session et notifications" [class.has-session]="auth.localEnabled() && auth.authenticated()">
   <span class="header-placeholder">
     <app-icon name="notifications" />
     <span>Notifications <span class="unavailable-label">· À venir</span></span>
   </span>
   <span class="header-placeholder">
     <app-icon name="profile" />
-    <span>Profil utilisateur <span class="unavailable-label">· À venir</span></span>
+    @if (auth.localEnabled() && auth.authenticated()) {
+      <span>{{ auth.activeCompany()?.displayName || ('Entreprise nº' + auth.activeCompany()?.companyId) }}</span>
+    } @else {
+      <span>Profil utilisateur <span class="unavailable-label">· À venir</span></span>
+    }
   </span>
+  @if (auth.localEnabled() && auth.authenticated()) {
+    <button type="button" (click)="auth.logout()">Se déconnecter</button>
+  }
 </div>

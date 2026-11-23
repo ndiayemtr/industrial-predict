@@ -1,11 +1,13 @@
-<app-page-header title="Détail du site" description="Informations du site industriel en lecture seule.">
+<app-page-header [writeActions]="true" title="Détail du site" description="Informations du site industriel en lecture seule.">
   <a class="site-back" routerLink="/sites" [queryParams]="listQuery()">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5 M12 5l-7 7 7 7" /></svg>
     <span>Retour à la liste des sites</span>
   </a>
   @let loaded = state();
   @if (loaded.status === 'success') {
-    <a class="site-back site-edit" [routerLink]="['/sites', loaded.data.id, 'edit']" [queryParams]="listQuery()">Modifier</a>
+    <a data-write-action class="site-back site-edit" [routerLink]="['/sites', loaded.data.id, 'edit']" [queryParams]="listQuery()">Modifier</a>
+  }
+  @if (loaded.status === 'success') {
     <a class="site-back site-equipments" routerLink="/equipments" [queryParams]="{ company_id: loaded.data.company_id, site_id: loaded.data.id, page: 1, page_size: 20 }">Voir les équipements</a>
   }
 </app-page-header>

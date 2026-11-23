@@ -13,6 +13,7 @@ import { EMPTY, Subject, catchError, distinctUntilChanged, map, startWith, switc
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { LoadingStateComponent } from '../../../../shared/components/loading-state/loading-state.component';
 import { ErrorStateComponent } from '../../../../shared/components/error-state/error-state.component';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 type SaveState = 'loading' | 'load-error' | 'idle' | 'saving' | 'success' | 'error';
 
@@ -23,6 +24,10 @@ type SaveState = 'loading' | 'load-error' | 'idle' | 'saving' | 'success' | 'err
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CompanyFormPageComponent {
+  readonly auth = inject(ProfessionalAuthService);
+  canSave(): boolean {
+    return this.editMode ? this.auth.canUpdateCompany(this.original()?.id ?? 0) : !this.auth.localEnabled();
+  }
   readonly formatDateTime = formatAdministrativeDateTime;
   private readonly api = inject(CompaniesApiService);
   private readonly toastr = inject(NbToastrService);
@@ -86,6 +91,11 @@ export class CompanyFormPageComponent {
   }
 
   save(body: CompanyCreate): void {
+    if (!this.canSave()) {
+      this.message.set('Accès refusé : la permission companies:update sur l’entreprise active est nécessaire. Contactez votre administrateur.');
+      this.state.set('error');
+      return;
+    }
     if (this.state() === 'saving' || this.state() === 'success' || this.uncertain()) return;
     const original = this.original();
     if (this.editMode && (!original || this.state() === 'loading' || this.state() === 'load-error')) return;
@@ -128,6 +138,8 @@ export class CompanyFormPageComponent {
         const uncertain = status === 0 || status >= 500;
         this.uncertain.set(uncertain);
         this.message.set(this.editMode && status === 404 ? 'Cette entreprise n’existe plus. Vos saisies sont conservées ; revenez à la liste. Aucune recréation automatique ne sera effectuée.'
+          : status === 403 ? 'Accès refusé : vous ne disposez pas de la permission de modifier cette entreprise. Contactez votre administrateur.'
+          : status === 401 ? 'Votre session a expiré ou a été révoquée. Reconnectez-vous avant de réessayer.'
           : status === 409 ? 'Le serveur signale un conflit de code. Vérifiez le champ Code.'
           : status === 422 ? 'Le serveur a refusé les données. Vérifiez les champs signalés ; une autre contrainte de validation peut aussi être en cause.'
           : uncertain ? `L’enregistrement n’a pas pu être confirmé (${status === 0 ? 'erreur réseau' : 'erreur serveur'}). L’entreprise peut avoir été ${this.editMode ? 'modifiée' : 'créée'}. Vérifiez ${this.editMode ? 'la fiche' : 'la liste'} avant toute nouvelle soumission.`

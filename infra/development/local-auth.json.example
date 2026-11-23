@@ -1,0 +1,7 @@
+{
+  "profile": "professional-local",
+  "origin": "https://127.0.0.1:4443",
+  "google_enabled": false,
+  "certificate_file": "D:/integration/industrial-predict/development/tls/server.crt",
+  "private_key_file": "D:/integration/industrial-predict/development/tls/server.key"
+}
