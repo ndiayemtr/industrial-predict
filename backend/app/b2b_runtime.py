@@ -12,7 +12,7 @@ import httpx
 from sqlalchemy import event, select, text
 
 from app.application_session_store import PostgresApplicationSessionStore, SessionStoreRejected, SessionStoreUnavailable
-from app.core.authorization import AccountState, Permission, AuthorizationEffect, decide_authorization
+from app.core.authorization import AccountState, MembershipState, Permission, AuthorizationEffect, decide_authorization
 from app.core.caller_session import (
     CallerUnauthenticated, CallerForbidden, CallerProviderUnavailable, Reason,
     IdentityEvidence, IdentityAssurance, admit_caller,
@@ -127,6 +127,22 @@ class B2BRouteRuntime:
     def browser_profile(self, *, reference):
         from app.core.b2b_browser import browser_profile
         return browser_profile(self.current_caller(reference=reference, now=self.clock()))
+
+    def access_overview(self, *, reference, company_id):
+        """Self-service view of a fresh membership, never a role-derived grant."""
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db, reference, self.clock())
+            member = next((m for m in caller.memberships if m.company_id == company_id
+                           and m.state is MembershipState.ACTIVE), None)
+            if member is None:
+                raise CallerForbidden()
+            permissions = sorted(p.value for p in member.permissions
+                if self._allowed(caller, company_id, (p,)))
+            # The current membership schema has no site assignment information.
+            return {'userId': caller.identity.user_id, 'companyId': member.company_id,
+                    'role': member.role.value, 'permissions': permissions,
+                    'scope': {'companyId': member.company_id, 'siteIds': None}}
 
     def logout(self, *, reference):
         # Revoke this bearer only. No membership permission is required to end

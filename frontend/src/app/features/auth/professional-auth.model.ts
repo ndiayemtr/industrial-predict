@@ -54,6 +54,7 @@ export interface ProfessionalAuthBackend {
   readonly localReady?: Signal<boolean>;
   readonly googleReady?: Signal<boolean>;
   loginLocal?(email: string, password: string): Observable<unknown>;
+  loadAccess?(sessionToken: string, companyId: number): Observable<unknown>;
   readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;
   updateCompany?(sessionToken: string, companyId: number, body: unknown): Observable<HttpResponse<unknown>>;
   loadProfile(sessionToken: string): Observable<unknown>;

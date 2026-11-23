@@ -8,6 +8,12 @@
 
 <nav aria-label="Navigation principale">
   <ul class="navigation-list">
+    @if (auth.localEnabled() && auth.authenticated()) {
+      <li><a class="navigation-item navigation-link" routerLink="/mes-acces"
+        routerLinkActive="is-active" [routerLinkActiveOptions]="exactMatch" [ariaCurrentWhenActive]="true">
+        <app-icon name="profile" /><span class="navigation-label">Mes accès</span>
+      </a></li>
+    }
     @for (item of items(); track item.id) {
       <li>
         @if (item.status === 'available') {

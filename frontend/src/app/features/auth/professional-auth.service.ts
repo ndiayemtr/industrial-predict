@@ -9,6 +9,7 @@ import {
 import { dashboardDeployment, ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.model';
+import { ProfessionalAccess, parseProfessionalAccess } from './professional-access.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -50,6 +51,39 @@ export class ProfessionalAuthService {
     if (!this.dashboardCompanies().some(c => c.companyId === companyId)) return false;
     this.selectedCompany.set(companyId);
     return true;
+  }
+  readonly accessCompany = computed(() => {
+    const companies = this.profile()?.companies ?? [];
+    return companies.find(c => c.companyId === this.selectedCompany()) ?? this.activeCompany() ?? companies.at(0) ?? null;
+  });
+  selectAccessCompany(companyId: number): boolean {
+    if (!this.profile()?.companies.some(c => c.companyId === companyId)) return false;
+    this.selectedCompany.set(companyId);
+    return true;
+  }
+  loadAccess(): Observable<ProfessionalAccess> {
+    return defer(() => {
+      const company = this.accessCompany(), profile = this.profile();
+      const token = this.token, generation = this.generation;
+      if (!this.localEnabled() || !this.backendReady() || !this.backend?.loadAccess) {
+        return throwError(() => new HttpErrorResponse({ status: 503 }));
+      }
+      if (!this.authenticated() || Date.now() >= this.expiresAt || !profile || !token) {
+        return throwError(() => new HttpErrorResponse({ status: 401 }));
+      }
+      if (!company) return throwError(() => new HttpErrorResponse({ status: 403 }));
+      return this.backend.loadAccess(token, company.companyId).pipe(map(value => {
+        if (generation !== this.generation || this.accessCompany()?.companyId !== company.companyId) {
+          throw new HttpErrorResponse({ status: 403 });
+        }
+        return parseProfessionalAccess(value, profile.userId, company.companyId);
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) {
+          this.fail({ status: 'expired' });
+        }
+        return throwError(() => error);
+      }));
+    });
   }
   canUpdateCompany(companyId: number): boolean {
     const company = this.activeCompany();

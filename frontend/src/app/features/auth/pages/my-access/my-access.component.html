@@ -1,0 +1,76 @@
+<app-page-header title="Mes accès" description="Vos autorisations actuelles, confirmées par le serveur.">
+  <button class="refresh-button" type="button" (click)="refresh()">Actualiser</button>
+</app-page-header>
+@let result = state();
+<div class="access-overview" [attr.aria-busy]="result.status === 'loading'">
+  <div class="identity-grid">
+    <section class="access-card" aria-labelledby="access-identity-title">
+      <h2 id="access-identity-title">Identité de l’utilisateur</h2>
+      <p class="summary-value">{{ auth.profile()?.displayName || ('Utilisateur nº ' + auth.profile()?.userId) }}</p>
+      <p class="supporting-text">Compte professionnel connecté</p>
+    </section>
+    <section class="access-card" aria-labelledby="access-company-title">
+      <h2 id="access-company-title">Entreprise courante</h2>
+      <label for="access-company">Entreprise autorisée à consulter</label>
+      <select id="access-company" [value]="auth.accessCompany()?.companyId" (change)="selectCompany($event)">
+        @for (company of auth.profile()?.companies ?? []; track company.companyId) {
+          <option [value]="company.companyId">{{ company.displayName || ('Entreprise nº ' + company.companyId) }}</option>
+        }
+      </select>
+      <p class="supporting-text">Seules les entreprises de votre profil sont proposées.</p>
+    </section>
+    <section class="access-card" aria-labelledby="access-role-title">
+      <h2 id="access-role-title">Rôle enregistré</h2>
+      @if (result.status === 'ready') {
+        <p class="summary-value">{{ roleLabel(result.data.role) }}</p>
+        <code class="technical-code" data-role-code>{{ result.data.role }}</code>
+        <p class="supporting-text">Le rôle seul n’accorde aucune permission.</p>
+      } @else {
+        <p class="supporting-text">Rôle à confirmer par le serveur.</p>
+      }
+    </section>
+  </div>
+  @if (result.status === 'loading') {
+    <app-loading-state message="Chargement de vos accès…" />
+  } @else if (result.status === 'error') {
+    <app-error-state title="Accès non disponibles" [message]="result.message" [retryable]="true" (retry)="refresh()" />
+  } @else {
+    <section class="access-card permissions-card" aria-labelledby="access-permissions-title">
+      <div class="section-heading">
+        <h2 id="access-permissions-title">Permissions accordées</h2>
+        <span class="permission-count">{{ result.data.permissions.length }} permission(s)</span>
+      </div>
+      <p class="supporting-text">Cette liste reprend uniquement les octrois effectifs renvoyés par le serveur.</p>
+      @if (result.data.permissions.length) {
+        <ul class="permission-list">
+          @for (permission of result.data.permissions; track permission) {
+            <li>
+              @if (permissionLabel(permission); as label) {
+                <span class="permission-label">{{ label }}</span>
+                <code class="technical-code" data-permission-code>{{ permission }}</code>
+              } @else {
+                <code class="permission-label" data-permission-code>{{ permission }}</code>
+                <span class="supporting-text">Libellé non disponible</span>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state title="Aucune permission accordée" message="Votre rôle ne vous attribue aucun droit implicite." />
+      }
+    </section>
+    <div class="scope-grid">
+      <section class="access-card" aria-labelledby="access-company-scope-title">
+        <h2 id="access-company-scope-title">Périmètre entreprise</h2>
+        <p class="summary-value">Entreprise nº {{ result.data.scope.companyId }} uniquement</p>
+        <p class="supporting-text">Les permissions affichées s’appliquent à cette entreprise, pas aux autres.</p>
+      </section>
+      <section class="access-card" aria-labelledby="access-site-scope-title">
+        <h2 id="access-site-scope-title">Périmètre site</h2>
+        <p class="summary-value">Affectations de site non disponibles</p>
+        <p class="supporting-text">Le modèle actuel ne fournit pas ces affectations. Aucun accès à tous les sites n’est déduit.</p>
+      </section>
+    </div>
+    <p class="access-note">Ces informations sont consultatives. Chaque opération reste contrôlée par FastAPI.</p>
+  }
+</div>

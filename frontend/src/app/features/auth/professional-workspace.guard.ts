@@ -16,6 +16,14 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
   if (!segments.length || segments[0] === 'dashboard') return true;
   if (route.data?.['isNotFound'] || route.data?.['accessDenied']) return true;
   if (segments[0] === 'entreprises') return true; // The Dashboard guard validates and selects its company.
+  if (segments[0] === 'mes-acces' && segments.length === 1) {
+    const companies = tree.queryParamMap.getAll('company_id');
+    if (companies.length > 1 || (companies.length === 1 && (!/^[1-9]\d*$/.test(companies[0])
+      || !Number.isSafeInteger(Number(companies[0])) || !auth.selectAccessCompany(Number(companies[0]))))) {
+      return router.createUrlTree(['/acces-refuse']);
+    }
+    return auth.accessCompany() ? true : router.createUrlTree(['/acces-refuse']);
+  }
   const requested = tree.queryParamMap.getAll('company_id');
   if (requested.length > 1 || (requested.length === 1 && (!/^[1-9]\d*$/.test(requested[0])
       || !Number.isSafeInteger(Number(requested[0])) || !auth.selectCompany(Number(requested[0]))))) {
