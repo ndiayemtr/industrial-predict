@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 
 from app.api.routes.professional_access import ACCESS_PATH, create_professional_access_router
+from app.api.routes.company_users import COMPANY_USERS_PATH, create_company_users_router
 from app.api.routes.professional_business import create_professional_business_router
 from core.test_local_auth import case, authenticate
 
@@ -12,6 +13,7 @@ from core.test_local_auth import case, authenticate
 @pytest.fixture
 def access(case):
     case.app.include_router(create_professional_access_router(runtime=case.runtime, profile=case.profile))
+    case.app.include_router(create_company_users_router(runtime=case.runtime, profile=case.profile))
     case.app.include_router(create_professional_business_router(runtime=case.runtime, profile=case.profile))
     return case
 
@@ -59,6 +61,25 @@ def test_admin_role_has_no_implicit_grants_and_empty_permissions_are_visible(acc
     access.h.permissions[:] = [p for p in access.h.permissions if p['membership_id'] != 51]
     result = access.request('GET', ACCESS_PATH, token=token, headers={'X-Company-ID': '101'})
     assert result.status_code == 200 and result.json()['permissions'] == []
+
+
+@pytest.mark.parametrize('role', ['reader', 'company_admin'])
+def test_active_member_can_login_and_read_own_access_without_business_grants(access, role):
+    access.h.memberships[0]['role'] = role
+    access.h.permissions[:] = [p for p in access.h.permissions if p['membership_id'] != 51]
+    before = deepcopy((access.h.memberships, access.h.permissions, access.h.credentials))
+    response = authenticate(access)
+    assert response.status_code == 200
+    token = response.json()['session_token']
+    me = access.request('GET', '/api/v1/auth/me', token=token)
+    assert me.status_code == 200
+    assert me.json()['companies'] == [{'companyId': 101, 'displayName': None, 'permissions': []}]
+    result = access.request('GET', ACCESS_PATH, token=token, headers={'X-Company-ID': '101'})
+    assert result.status_code == 200 and result.json()['role'] == role and result.json()['permissions'] == []
+    for path in ['/api/v1/equipments', '/api/v1/measurements', COMPANY_USERS_PATH + '?page=1']:
+        assert access.request('GET', path, token=token, headers={'X-Company-ID': '101'}).status_code == 403
+    assert access.request('GET', ACCESS_PATH, token=token, headers={'X-Company-ID': '102'}).status_code == 403
+    assert (access.h.memberships, access.h.permissions, access.h.credentials) == before
 
 
 def test_inactive_membership_or_suspended_account_is_refused(access):

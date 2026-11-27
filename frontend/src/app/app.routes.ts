@@ -57,6 +57,9 @@ export const routes: Routes = [
 
 // The professional session uses the original shell and existing feature routes.
 export const PREPARATION_ROUTES: Routes = [
+  { path: 'invitation', pathMatch: 'full', title: 'Accepter une invitation | Industrial Predict AI',
+    loadComponent: () => import('./features/auth/pages/invitation-acceptance/invitation-acceptance.component')
+      .then(m => m.InvitationAcceptanceComponent) },
   {
     path: 'connexion', pathMatch: 'full',
     title: 'Connexion professionnelle | Industrial Predict AI',

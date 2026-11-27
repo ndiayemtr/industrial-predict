@@ -135,7 +135,7 @@ def test_profile_matches_angular_and_contains_only_explicit_authorized_companies
     assert 'commit' not in case.h.events and 'update' not in case.h.events
     # Read again after permission removal; no cached tenant/role inference.
     case.h.permissions.clear()
-    assert request(case).status_code == 403
+    assert request(case).json()['companies'] == [{'companyId': 101, 'displayName': None, 'permissions': []}]
 
 
 @pytest.mark.parametrize('header', [None, 'Bearer invalid', 'Bearer header.payload.signature'])
@@ -170,14 +170,12 @@ def test_expired_or_revoked_session_refused(case, fault):
     assert case.issued.secret not in response.text
 
 
-@pytest.mark.parametrize('fault', ['inactive', 'absent', 'no_grants'])
-def test_no_active_authorized_membership_returns_403(case, fault):
+@pytest.mark.parametrize('fault', ['inactive', 'absent'])
+def test_no_active_membership_returns_403(case, fault):
     if fault == 'inactive':
         case.h.memberships[0]['state'] = 'inactive'
     elif fault == 'absent':
         case.h.memberships.clear()
-    else:
-        case.h.permissions.clear()
     assert request(case).status_code == 403
 
 
@@ -305,6 +303,14 @@ def test_callback_requires_provisioned_identity_and_explicit_active_company_befo
     else:
         case.h.permissions.clear()
     response = callback(case)
+    if fault == 'no_grants':
+        assert response.status_code == 200
+        token = payload(response)['session_token']
+        me = request(case, headers={'Authorization': 'Bearer ' + token})
+        assert me.status_code == 200
+        assert me.json()['companies'] == [{'companyId': 101, 'displayName': None, 'permissions': []}]
+        assert not case.h.permissions
+        return
     assert response.status_code == 403
     assert payload(response)['error'] == 'denied' and 'session_token' not in response.text
     assert case.h.rows == before

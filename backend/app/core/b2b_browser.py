@@ -88,8 +88,9 @@ def browser_profile(caller):
             permissions = sorted(p.value for p in Permission if decide_authorization(
                 identity=caller.identity, memberships=caller.memberships, company_id=member.company_id,
                 permission=p).effect is AuthorizationEffect.ALLOW)
-            if permissions:
-                companies.append({'companyId': member.company_id, 'displayName': None, 'permissions': permissions})
+            # Active membership admits the profile; explicit grants alone admit
+            # business resources. An empty grant list must remain empty.
+            companies.append({'companyId': member.company_id, 'displayName': None, 'permissions': permissions})
     except Exception:
         raise CallerProviderUnavailable() from None
     if not companies:

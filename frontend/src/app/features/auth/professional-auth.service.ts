@@ -11,6 +11,7 @@ import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.model';
 import { ProfessionalAccess, parseProfessionalAccess } from './professional-access.model';
 import { CompanyUsersPage, parseCompanyUsers } from './company-users.model';
+import { InvitationOperation, parseInvitationResponse } from './company-invitations.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -89,6 +90,28 @@ export class ProfessionalAuthService {
       }));
     });
   }
+  invitation(operation: InvitationOperation, data?: Record<string, unknown>): Observable<Record<string, unknown>> {
+    return defer(() => {
+      const company = this.accessCompany(), token = this.token, generation = this.generation;
+      if (!this.localEnabled() || !this.backendReady()) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      if (!this.authenticated() || !token || Date.now() >= this.expiresAt) {
+        return throwError(() => new HttpErrorResponse({ status: 401 }));
+      }
+      if (!company || !this.canViewCompanyUsers()) return throwError(() => new HttpErrorResponse({ status: 403 }));
+      if (!this.backend?.invitation) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      return this.backend.invitation(token, company.companyId, operation, data).pipe(map(value => {
+        if (generation !== this.generation || this.accessCompany()?.companyId !== company.companyId
+          || !this.canViewCompanyUsers()) throw new HttpErrorResponse({ status: 403 });
+        const result = parseInvitationResponse(value, company.companyId, operation);
+        if (operation === 'list' && result['page'] !== (data?.['page'] ?? 1)) throw new TypeError('Invalid invitation page');
+        return result;
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+        return throwError(() => error);
+      }));
+    });
+  }
+
   loadAccess(): Observable<ProfessionalAccess> {
     return defer(() => {
       const company = this.accessCompany(), profile = this.profile();

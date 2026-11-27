@@ -56,6 +56,8 @@ export interface ProfessionalAuthBackend {
   loginLocal?(email: string, password: string): Observable<unknown>;
   loadAccess?(sessionToken: string, companyId: number): Observable<unknown>;
   loadCompanyUsers?(sessionToken: string, companyId: number, page: number): Observable<unknown>;
+  invitation?(sessionToken: string, companyId: number, operation: import('./company-invitations.model').InvitationOperation,
+    data?: Record<string, unknown>): Observable<unknown>;
   readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;
   updateCompany?(sessionToken: string, companyId: number, body: unknown): Observable<HttpResponse<unknown>>;
   loadProfile(sessionToken: string): Observable<unknown>;

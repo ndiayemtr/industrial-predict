@@ -15,6 +15,7 @@ import { professionalWorkspaceGuard } from './professional-workspace.guard';
 import { MyAccessComponent } from './pages/my-access/my-access.component';
 import { SidebarComponent } from '../../layout/sidebar/sidebar.component';
 import { parseProfessionalAccess } from './professional-access.model';
+import { captureRbac03Preview } from './testing/rbac03-ui-preview';
 
 const ORIGIN = 'https://127.0.0.1:4443';
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
@@ -103,6 +104,21 @@ describe('Mes accès in the existing professional application', () => {
     expect(guard('/mes-acces?company_id=102') instanceof UrlTree).toBe(true);
     expect(guard('/mes-acces?company_id=101&company_id=101') instanceof UrlTree).toBe(true);
     http.expectNone(ORIGIN + '/api/v1/auth/access');
+  });
+  it('renders Mes accès for a session whose company has no grants', () => {
+    login([]);
+    expect(auth.authenticated()).toBe(true);
+    expect(guard()).toBe(true);
+    const fixture = TestBed.createComponent(MyAccessComponent); fixture.detectChanges();
+    http.expectOne(ORIGIN + '/api/v1/auth/access')
+      .flush({ ...ACCESS, role: 'reader', permissions: [] }, { headers: HEADERS });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('reader');
+    expect(fixture.nativeElement.querySelectorAll('[data-permission-code]')).toHaveLength(0);
+    expect(guard('/equipments') instanceof UrlTree).toBe(true);
+    expect(guard('/measurements') instanceof UrlTree).toBe(true);
+    expect(guard('/utilisateurs') instanceof UrlTree).toBe(true);
+    captureRbac03Preview('my-access-zero-permissions', fixture.nativeElement, true);
   });
   it('reuses the protected shell and exposes the Mes accès sidebar link', async () => {
     login();

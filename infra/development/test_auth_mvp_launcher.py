@@ -190,3 +190,34 @@ def test_company_update_profile_refuses_invalid_acl_before_mount(monkeypatch):
         launcher.prepare_app({}, companies_update=True)
     install.assert_not_called()
     engine.dispose.assert_called_once()
+
+
+@pytest.mark.parametrize('failure', [None, 'revision', 'schema', 'acl'])
+def test_rbac03_revision_requires_full_contract_before_mount_without_default_activation(monkeypatch, failure):
+    from app import local_auth_runtime, invitation_activation
+    engine, connection = MagicMock(), MagicMock()
+    monkeypatch.setattr(launcher.manage,'load_local_auth_settings',lambda _: {'origin':'https://127.0.0.1:4443'})
+    monkeypatch.setattr(launcher,'engine',lambda *args:engine)
+    identity = Mock(return_value={})
+    if failure == 'revision':identity.side_effect=ValueError('Unknown or wrong revision')
+    monkeypatch.setattr(launcher,'identity',identity)
+    schema = Mock(side_effect=ValueError('Incomplete schema') if failure=='schema' else None)
+    rights = Mock(side_effect=ValueError('Incomplete ACL') if failure=='acl' else None)
+    monkeypatch.setattr(policy,'check_schema',schema);monkeypatch.setattr(policy,'check_rights',rights)
+    post = Mock();monkeypatch.setattr(invitation_activation,'after',post)
+    app = SimpleNamespace(state=SimpleNamespace(sql_runtime=SimpleNamespace(_closed=False,engine=engine)))
+    def runtime(*args,**kwargs):
+        kwargs['inspector'](connection)
+        return app
+    monkeypatch.setattr(launcher.manage,'_runtime_app',runtime)
+    mount = Mock();monkeypatch.setattr(local_auth_runtime,'install_local_professional',mount)
+    if failure:
+        with pytest.raises(ValueError):launcher.prepare_app({},companies_update=True,invitations_storage=True)
+        mount.assert_not_called();engine.dispose.assert_called_once()
+    else:
+        launcher.prepare_app({},companies_update=True,invitations_storage=True)
+        schema.assert_called_once_with(connection,invitation_support=True)
+        rights.assert_called_once_with(connection,invitation_support=True)
+        post.assert_called_once_with(connection)
+        assert mount.call_args.kwargs['invitations'] is None
+    assert identity.call_args.kwargs['revision'] == invitation_activation.REVISION

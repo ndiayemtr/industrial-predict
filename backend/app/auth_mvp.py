@@ -92,9 +92,29 @@ def grant_statements():
             yield f'GRANT {privilege}{column_sql} ON TABLE public.{table} TO ui47_app'
 
 
-def check_schema(connection, *, include_local=True):
+def invitation_contract():
+    """Additive, opt-in storage/ACL contract; never changes historical defaults."""
+    from app.models.company_invitation import CompanyInvitationRecord
+    from app.models.invitation_identity import InvitationIdentityRecord
+    extra = (CompanyInvitationRecord.__table__, InvitationIdentityRecord.__table__)
+    rights = {name: dict(value) for name, value in RIGHTS.items()}
+    rights['company_memberships']['INSERT'] = ('user_id', 'company_id', 'state', 'role')
+    rights['local_users']['INSERT'] = ('state',)
+    rights['external_identities']['INSERT'] = ('user_id', 'issuer', 'subject')
+    rights['local_credentials']['INSERT'] = ('user_id', 'credential_id', 'external_identity_id', 'email', 'password_hash')
+    for table in extra:
+        rights[table.name] = {'SELECT': tuple(table.columns.keys()), 'INSERT': tuple(table.columns.keys()),
+            'UPDATE': ('state', 'accepted_at', 'accepted_by', 'membership_id', 'delivery_state',
+                       'delivery_requested_at', 'transport_accepted_at', 'delivery_channel_id', 'email_verified_at')
+                      if table.name == 'company_invitations' else ('used_at',)}
+    return TABLES + extra, rights
+
+
+def check_schema(connection, *, include_local=True, invitation_support=False):
+    require(type(invitation_support) is bool and (not invitation_support or include_local))
+    tables = invitation_contract()[0] if invitation_support else TABLES
     inspector = inspect(connection)
-    for table in TABLES if include_local else TABLES[:-2]:
+    for table in tables if include_local else tables[:-2]:
         columns = inspector.get_columns(table.name, schema='public')
         require([(c['name'], c['nullable']) for c in columns] == [(c.name, c.nullable) for c in table.columns])
         require([str(c['type'].compile(dialect=connection.dialect)) for c in columns]
@@ -120,7 +140,9 @@ def check_schema(connection, *, include_local=True):
         check_identifier_protection(connection)
 
 
-def check_rights(connection):
+def check_rights(connection, *, invitation_support=False):
+    require(type(invitation_support) is bool)
+    tables, expected_rights = invitation_contract() if invitation_support else (TABLES, RIGHTS)
     safe = connection.exec_driver_sql("""SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_roles
         WHERE rolname='ui47_app' AND rolcanlogin
           AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls))
@@ -130,7 +152,7 @@ def check_rights(connection):
             LATERAL aclexplode(COALESCE(n.nspacl,acldefault('n',n.nspowner))) x
             WHERE n.nspname='public' AND x.grantee=0 AND x.privilege_type='CREATE')""").scalar_one()
     require(safe is True)
-    for table, rights in RIGHTS.items():
+    for table, rights in expected_rights.items():
         params = {'role': 'ui47_app', 'name': 'public.' + table}
         rows = list(connection.execute(text("""SELECT privilege,
             has_table_privilege(:role,:name,privilege) AS allowed,
@@ -147,7 +169,7 @@ def check_rights(connection):
             FROM pg_catalog.pg_attribute a CROSS JOIN
               (VALUES ('SELECT'),('INSERT'),('UPDATE'),('REFERENCES')) p(privilege)
             WHERE a.attrelid=to_regclass(:name) AND a.attnum>0 AND NOT a.attisdropped"""), params).mappings())
-        require(len(rows) == 4 * len(next(t for t in TABLES if t.name == table).columns))
+        require(len(rows) == 4 * len(next(t for t in tables if t.name == table).columns))
         for row in rows:
             require(row['allowed'] is (row['attname'] in rights.get(row['privilege'], ()))
                     and row['delegated'] is False)

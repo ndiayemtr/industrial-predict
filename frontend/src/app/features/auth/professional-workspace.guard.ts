@@ -49,6 +49,7 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
 export const professionalHomeGuard: CanActivateFn = () => {
   const auth = inject(ProfessionalAuthService);
   const company = auth.activeCompany();
-  return inject(Router).createUrlTree(auth.authenticated() && company
-    ? ['/entreprises', company.companyId, 'dashboard'] : ['/connexion']);
+  return inject(Router).createUrlTree(!auth.authenticated() ? ['/connexion']
+    : company ? ['/entreprises', company.companyId, 'dashboard']
+    : auth.accessCompany() ? ['/mes-acces'] : ['/connexion']);
 };

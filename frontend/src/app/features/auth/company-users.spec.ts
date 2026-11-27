@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
 import { vi } from 'vitest';
+import { defer, of } from 'rxjs';
 import { appConfig } from '../../app.config';
 import { PREPARATION_ROUTES } from '../../app.routes';
 import { AUTH_DEPLOYMENT } from './auth-deployment.local';
@@ -36,6 +37,11 @@ describe('Company users in the existing professional shell', () => {
     ] });
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     http = TestBed.inject(HttpTestingController); auth = TestBed.inject(ProfessionalAuthService); auth.initialize();
+    // RBAC-02 cases keep invitation capability closed; dedicated invitation
+    // tests exercise its transport, form and state changes separately.
+    vi.spyOn(auth, 'invitation').mockImplementation(() => defer(() => of({
+      companyId: auth.accessCompany()?.companyId ?? 101, available: false, roles: [],
+    })));
     http.expectOne(ORIGIN + '/api/v1/auth/readiness').flush({}, { status: 503, statusText: 'Unavailable' });
     http.expectOne(ORIGIN + '/api/v1/auth/local/readiness').flush({ status: 'ready', profile: 'local-auth',
       bridgeVersion: B2B_BROWSER_BRIDGE }, { headers: HEADERS }); TestBed.tick();
@@ -72,6 +78,15 @@ describe('Company users in the existing professional shell', () => {
     http.expectOne(URL).flush({ ...PAGE, items: [], total: 0, pages: 0 }, { headers: HEADERS }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Aucun utilisateur');
   });
+  it('keeps invitations unavailable without a qualified backend and offers no false creation action', () => {
+    login(); const fixture = TestBed.createComponent(CompanyUsersComponent); fixture.detectChanges();
+    http.expectOne(URL).flush(PAGE, { headers: HEADERS }); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="invitations-unavailable"]').textContent)
+      .toContain('Invitations indisponibles');
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Inviter un collaborateur');
+    expect(fixture.nativeElement.textContent).not.toContain('Invitation envoyée');
+  });
   it('keeps all table fields and keyboard scrolling available at a mobile viewport', () => {
     vi.stubGlobal('innerWidth', 375);
     login(); const fixture = TestBed.createComponent(CompanyUsersComponent); fixture.detectChanges();
@@ -95,6 +110,9 @@ describe('Company users in the existing professional shell', () => {
     const fixture = TestBed.createComponent(SidebarComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('a[href="/utilisateurs"]')).toBeNull();
     let status = 0; auth.loadCompanyUsers().subscribe({ error: e => status = e.status }); expect(status).toBe(403); http.expectNone(URL);
+    auth.invitation('readiness').subscribe({ error: e => status = e.status });
+    expect(status).toBe(403);
+    http.expectNone(ORIGIN + '/api/v1/professional/invitations/readiness');
     auth.refreshProfile(); profile(); fixture.detectChanges();
     expect(guard()).toBe(true); expect(fixture.nativeElement.querySelector('a[href="/utilisateurs"]')?.textContent).toContain('Utilisateurs');
     expect(guard('/utilisateurs?company_id=999') instanceof UrlTree).toBe(true);

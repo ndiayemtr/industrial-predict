@@ -18,6 +18,8 @@ from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
 from app.api.routes.professional_business import BUSINESS_PATH, create_professional_business_router
 from app.api.routes.professional_access import ACCESS_PATH, create_professional_access_router
 from app.api.routes.company_users import COMPANY_USERS_PATH, create_company_users_router
+from app.api.routes.company_invitations import (INVITATION_PATH, ACCEPT_PATH, ACCEPT_READINESS, IDENTITY_PATH, REGISTER_PATH,
+    create_company_invitations_router)
 from app.b2b_runtime import create_route_runtime
 from app.core.b2b_browser import BrowserAuthProfile, DIAGNOSTIC_PATHS
 from app.core.b2b_dashboard import DASHBOARD_PATH
@@ -25,7 +27,7 @@ from app.core.caller_session import CallerProviderUnavailable
 from app.local_auth import LocalPasswordLogin
 
 
-def install_local_professional(app, *, sql, profile, build, locking='b2b'):
+def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None):
     if (type(profile) is not BrowserAuthProfile or getattr(app.state, 'sql_runtime', None) is not sql
             or getattr(app.state, 'b2b_auth_runtime', None) is not None
             or getattr(app.state, 'b2b_runtime', None) is not None
@@ -49,10 +51,14 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b'):
         qualification_guard=profile.qualification_guard))
     app.include_router(create_professional_access_router(runtime=runtime, profile=profile))
     app.include_router(create_company_users_router(runtime=runtime, profile=profile))
-    app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
+    if invitations is not None and not callable(invitations):
+        raise ValueError('INVITATION_SERVER_FACTORY_REQUIRED')
     login = LocalPasswordLogin(runtime=runtime, qualification_guard=profile.qualification_guard, enabled=True)
+    invitation_binding = invitations(runtime, login) if invitations is not None else None
+    app.include_router(create_company_invitations_router(runtime=runtime, profile=profile, binding=invitation_binding))
+    app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
     install_local_auth(app, login=login, profile=profile)
-    allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {COMPANY_USERS_PATH, ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
+    allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {REGISTER_PATH, IDENTITY_PATH, ACCEPT_PATH, ACCEPT_READINESS, COMPANY_USERS_PATH, ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
 
     @app.middleware('http')
     async def local_surface(request, call_next):
@@ -68,7 +74,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b'):
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not business and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
@@ -84,6 +90,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b'):
     @app.get('/connexion', include_in_schema=False)
     @app.get('/mes-acces', include_in_schema=False)
     @app.get('/utilisateurs', include_in_schema=False)
+    @app.get('/invitation', include_in_schema=False)
     @app.get('/entreprises/{company_id}/dashboard', include_in_schema=False)
     @app.get('/', include_in_schema=False)
     def angular_page():

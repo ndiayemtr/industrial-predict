@@ -1,6 +1,72 @@
-<app-page-header title="Utilisateurs" description="Collaborateurs rattachés à l’entreprise courante. Consultation uniquement.">
-  <button class="refresh-button" type="button" (click)="refresh()">Actualiser</button>
+<app-page-header title="Utilisateurs" description="Collaborateurs et invitations de l’entreprise courante.">
+  <button class="secondary-button" type="button" [disabled]="state().status === 'loading'" (click)="refresh()">Actualiser les collaborateurs</button>
 </app-page-header>
+@if (auth.canViewCompanyUsers()) {
+  <section class="users-panel" aria-labelledby="invitations-title" [attr.aria-busy]="invitationLoading() || invitationBusy()">
+    <div class="section-heading">
+      <div><h2 id="invitations-title">Invitations</h2><p class="supporting-text">Invitez un collaborateur à rejoindre votre entreprise.</p></div>
+      @if (invitationsAvailable()) {
+        <div class="section-actions">
+          <button class="secondary-button" type="button" [disabled]="invitationLoading() || invitationBusy()" (click)="refreshInvitations()">Actualiser les invitations</button>
+          <button #inviteToggle class="primary-button primary" type="button" [disabled]="invitationLoading() || invitationBusy()"
+            [attr.aria-expanded]="showInviteForm()" aria-controls="invitation-form" (click)="showInviteForm.set(!showInviteForm())">Inviter un collaborateur</button>
+        </div>
+      }
+    </div>
+    <p class="feedback" [class.feedback-error]="invitationFeedback() === 'error'" [class.feedback-success]="invitationFeedback() === 'success'"
+      [attr.role]="invitationFeedback() === 'error' ? 'alert' : 'status'" [attr.data-testid]="invitationsAvailable() ? null : 'invitations-unavailable'">
+      {{ invitationLoading() ? 'Chargement des invitations…' : invitationBusy() ? 'Traitement de votre demande…' : invitationMessage() }}
+    </p>
+    @if (invitationsAvailable()) {
+      @if (showInviteForm()) {
+        <form id="invitation-form" class="invitation-form" [formGroup]="inviteForm" (ngSubmit)="submitInvitation()" aria-labelledby="invitation-form-title">
+          <h3 id="invitation-form-title">Nouveau collaborateur</h3>
+          <div class="form-field">
+          <label for="invitation-email">Adresse professionnelle</label>
+          <input id="invitation-email" type="email" autocomplete="email" maxlength="254" formControlName="email" required [readOnly]="invitationBusy()"
+            aria-describedby="invitation-email-help invitation-email-error" [attr.aria-invalid]="inviteForm.controls.email.touched && inviteForm.controls.email.invalid ? 'true' : null" />
+          <p id="invitation-email-help" class="supporting-text">L’invitation sera destinée uniquement à cette adresse.</p>
+          @if (inviteForm.controls.email.touched && inviteForm.invalid) { <p id="invitation-email-error" class="field-error" role="alert">Saisissez une adresse professionnelle valide.</p> }
+          </div>
+          <div class="form-field">
+            <label for="invitation-role">Rôle proposé</label>
+            <select id="invitation-role" aria-describedby="invitation-role-help" [disabled]="invitationBusy()"><option value="reader">Lecteur (reader)</option></select>
+            <p id="invitation-role-help" class="supporting-text">Aucune permission attribuée automatiquement. Les accès métier nécessitent un octroi explicite.</p>
+          </div>
+          <div class="form-actions">
+            <button class="primary-button primary" type="submit" [disabled]="inviteForm.invalid || invitationBusy()" [attr.aria-busy]="invitationBusy()">{{ invitationBusy() ? 'Création en cours…' : 'Créer l’invitation' }}</button>
+            <button class="secondary-button" type="button" [disabled]="invitationBusy()" (click)="cancelInvitation()">Annuler</button>
+          </div>
+        </form>
+      }
+      @if (invitationLoading()) { <app-loading-state message="Consultation des invitations…" />
+      } @else if (invitations().length) {
+        <div class="table-scroll" role="region" aria-label="Tableau des invitations" tabindex="0">
+          <table class="invitation-table"><caption>Invitations de cette entreprise · dates affichées dans votre fuseau horaire</caption>
+            <thead><tr><th scope="col">Adresse professionnelle</th><th scope="col">Rôle candidat</th><th scope="col">Statut</th><th scope="col">Expiration</th><th scope="col">Envoi et vérification</th><th scope="col">Action</th></tr></thead>
+            <tbody>@for (invitation of invitations(); track invitation.id) {
+              <tr><th scope="row" class="recipient-address">{{ invitation.email }}</th>
+                <td>{{ invitation.requestedRole === 'reader' ? 'Lecteur' : 'À confirmer' }}<code>{{ invitation.requestedRole }}</code></td>
+                <td><span class="status-badge" [class.status-current]="invitation.state === 'pending'">{{ invitationLabel(invitation.state) }}</span></td>
+                <td><time [attr.datetime]="invitation.expiresAt">{{ invitation.expiresAt | date:'dd/MM/yyyy à HH:mm' }}</time></td>
+                <td>{{ deliveryLabel(invitation.deliveryState) }}
+                  @if (invitation.emailVerifiedAt) { <p class="supporting-text">Adresse vérifiée le <time [attr.datetime]="invitation.emailVerifiedAt">{{ invitation.emailVerifiedAt | date:'dd/MM/yyyy à HH:mm' }}</time></p> }
+                </td>
+                <td>@if (invitation.state === 'pending') {
+                  <button type="button" class="secondary-button" [disabled]="invitationBusy()" [attr.aria-label]="'Révoquer l’invitation de ' + invitation.email" (click)="revokeInvitation(invitation)">Révoquer</button>
+                } @else { <span class="supporting-text">Aucune action</span> }</td></tr>
+            }</tbody>
+          </table>
+        </div>
+      } @else { <app-empty-state title="Aucune invitation" message="Aucune invitation sur cette page. Aucun accès n’est accordé avant acceptation." /> }
+      <nav class="pagination" aria-label="Pagination des invitations">
+        <button type="button" [disabled]="invitationPage() <= 1 || invitationLoading() || invitationBusy()" (click)="changeInvitationPage(-1)">Précédent</button>
+        <span aria-live="polite">Page {{ invitationPage() }}</span>
+        <button type="button" [disabled]="!moreInvitations() || invitationLoading() || invitationBusy()" (click)="changeInvitationPage(1)">Suivant</button>
+      </nav>
+    }
+  </section>
+}
 <section class="users-panel" aria-label="Collaborateurs de l’entreprise" [attr.aria-busy]="state().status === 'loading'">
   <h2>{{ auth.accessCompany()?.displayName || ('Entreprise nº ' + auth.accessCompany()?.companyId) }}</h2>
   @let result = state();
@@ -19,8 +85,8 @@
           <tbody>@for (user of result.data.items; track user.userId) {
             <tr><th scope="row">Utilisateur nº {{ user.userId }}</th>
               <td>{{ roleLabel(user.role) }}<code>{{ user.role }}</code></td>
-              <td>{{ user.accountState === 'active' ? 'Actif' : 'Suspendu' }}</td>
-              <td>{{ user.membershipState === 'active' ? 'Active' : 'Inactive' }}</td></tr>
+              <td><span class="status-badge" [class.status-current]="user.accountState === 'active'">{{ user.accountState === 'active' ? 'Actif' : 'Suspendu' }}</span></td>
+              <td><span class="status-badge" [class.status-current]="user.membershipState === 'active'">{{ user.membershipState === 'active' ? 'Active' : 'Inactive' }}</span></td></tr>
           }</tbody>
         </table>
       </div>

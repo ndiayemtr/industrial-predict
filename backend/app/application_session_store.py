@@ -277,7 +277,16 @@ class PostgresApplicationSessionStore:
                     contract_version=CONTRACT_VERSION)
 
     def create(self, *, require_company_access: bool = False) -> IssuedSession:
+        return self._create(require_company_access=require_company_access)
+
+    def _create(self, *, require_company_access=False, reference_factory=session_reference, prepare=None):
+        """Server-only composition hook; HTTP callers cannot select dependencies.
+
+        Restricted attestation issuance uses another digest domain and atomically
+        persists its scope before delivery. Ordinary create() keeps its contract.
+        """
         _require(type(require_company_access) is bool)
+        _require(callable(reference_factory) and (prepare is None or callable(prepare)))
         def operation(db):
             admission = self._admission.admit()
             _require(type(admission) is AdmissionDecision and type(admission.outcome) is Outcome)
@@ -300,7 +309,7 @@ class PostgresApplicationSessionStore:
             external = self._external(db, user_id=identity.user_id, identity=identity)
             now = max(self._times(db))
             secret, csrf = _generate()
-            record = SessionRecord(session_reference(secret), identity, now, now, now,
+            record = SessionRecord(reference_factory(secret), identity, now, now, now,
                                    now + self._policy.absolute_timeout, self._policy)
             db.execute(insert(_TABLE).values(**self._values(record, external_id=external["id"], csrf_digest=csrf_fingerprint(csrf))))
             if require_company_access:
@@ -315,6 +324,8 @@ class PostgresApplicationSessionStore:
                     raise SessionStoreRejected() from None
                 except CallerProviderUnavailable:
                     raise SessionStoreIncoherent() from None
+            if prepare is not None:
+                _require(prepare(db, record) is None)
             return IssuedSession(secret, csrf, record)
         return self._run(operation)
 

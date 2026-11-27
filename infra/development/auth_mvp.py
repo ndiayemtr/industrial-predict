@@ -51,6 +51,71 @@ def migration_sql():
     return output.getvalue()
 
 
+def invitation_sql():
+    from alembic import op
+    from app.invitation_activation import SOURCE_REVISION, REVISION, grants
+    cfg = alembic_config()
+    cfg.attributes['rbac03_schema_explicit'] = True
+    def render_only(connection):
+        policy.require(op.get_context().as_sql is True)
+    cfg.attributes['rbac03_schema_identity_guard'] = render_only
+    output = io.StringIO()
+    cfg.output_buffer = output
+    with redirect_stdout(output):
+        command.upgrade(cfg, SOURCE_REVISION + ':' + REVISION, sql=True)
+    # Rendering only. The persistent path below uses Alembic + the same grants
+    # in a controlled transaction; no review ROLLBACK file is rewritten.
+    rendered = output.getvalue().replace('\r\n', '\n').rstrip()
+    policy.require(rendered.startswith('BEGIN;') and rendered.endswith('COMMIT;'))
+    return (rendered[:-len('COMMIT;')] + '\n-- Separately approved column/sequence ACL delta:\n'
+            + ';\n'.join(grants()) + ';\n\nROLLBACK;\n')
+
+
+def migrate_invitations(config):
+    from app import invitation_activation as invitation
+    sql = invitation_sql()
+    reviewed_paths = ('backend/auth_mvp_migrations/versions/inv_0001_company_invitations.py',
+        'backend/auth_mvp_migrations/env.py', 'backend/app/models/company_invitation.py',
+        'backend/app/models/invitation_identity.py', 'backend/app/invitation_activation.py',
+        'backend/app/auth_mvp.py', 'backend/app/company_permission_plan.py', 'infra/development/auth_mvp.py')
+    def sources():
+        return {path: manage.b2b.digest((manage.REPO / path).read_bytes()) for path in reviewed_paths}
+    reviewed_sources = sources()
+    plan = {'operation': 'rbac03-invitations', 'destination': manage.b2b.policy()['destination'],
+            'from': invitation.SOURCE_REVISION, 'to': invitation.REVISION,
+            'sql_sha256': manage.b2b.digest(sql.encode()), 'source_sha256': reviewed_sources}
+    print(sql)
+    print(json.dumps(plan))
+    confirm('MIGRATE-RBAC03', plan)
+    policy.require(sources() == reviewed_sources)
+    owner = engine(config, 'migrator')
+    try:
+        with owner.begin() as c:
+            def guard(connection):
+                identity(connection, config, 'migrator', revision=invitation.SOURCE_REVISION)
+                invitation.before(connection)
+            guard(c)
+            cfg = alembic_config()
+            cfg.attributes.update(connection=c, auth_mvp_dev_config=config,
+                rbac03_schema_explicit=True, rbac03_schema_identity_guard=guard)
+            policy.require(sources() == reviewed_sources)
+            command.upgrade(cfg, invitation.REVISION)
+            for statement in invitation.grants():
+                c.execute(text(statement))
+            identity(c, config, 'migrator', revision=invitation.REVISION)
+            invitation.after(c)
+            for table in invitation.NEW_TABLES:
+                policy.require(c.exec_driver_sql('SELECT count(*) FROM public.' + table).scalar_one() == 0)
+        # Independent read-only inspection. Failure never triggers an apply retry.
+        with owner.connect() as c:
+            c.exec_driver_sql('SET TRANSACTION READ ONLY')
+            identity(c, config, 'migrator', revision=invitation.REVISION)
+            invitation.after(c)
+        return {'revision': invitation.REVISION, 'committed': True, 'independently_verified': True}
+    finally:
+        owner.dispose()
+
+
 def identity(connection, config, role, *, revision):
     proof = manage.inspect_connection(connection, config, role, expected_revision=revision)
     cluster = connection.exec_driver_sql('SELECT system_identifier::text FROM pg_catalog.pg_control_system()').scalar_one()
@@ -133,18 +198,23 @@ def bootstrap(config, args):
         owner.dispose()
 
 
-def prepare_app(config, *, companies_update=False):
+def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None):
     policy.require(type(companies_update) is bool)
+    policy.require(type(invitations_storage) is bool and (not invitations_storage or companies_update))
+    policy.require(invitation_factory is None or (invitations_storage and callable(invitation_factory)))
+    from app import invitation_activation as invitation
     from app.company_permission_plan import REVISION as companies_revision, postcondition_sql
-    expected_revision = companies_revision if companies_update else policy.REVISION
+    expected_revision = invitation.REVISION if invitations_storage else companies_revision if companies_update else policy.REVISION
     settings = manage.load_local_auth_settings(config)  # same professional-local HTTPS settings
     sql_engine = engine(config, 'app')
     try:
         def qualify(c):
             proof = identity(c, config, 'app', revision=expected_revision)
-            policy.check_schema(c)
-            policy.check_rights(c)
-            if companies_update:
+            policy.check_schema(c, invitation_support=invitations_storage)
+            policy.check_rights(c, invitation_support=invitations_storage)
+            if invitations_storage:
+                invitation.after(c)
+            elif companies_update:
                 c.execute(text(postcondition_sql()))
             return {**proof, 'runtime_mode': manage.PROFESSIONAL_LOCAL, 'business_routes_enabled': True}
         app = manage._runtime_app(config, sql_engine, mode=manage.PROFESSIONAL_LOCAL, inspector=qualify)
@@ -156,7 +226,7 @@ def prepare_app(config, *, companies_update=False):
         from app.core.b2b_browser import BrowserAuthProfile
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
-            build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql')
+            build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory)
         return app, settings
     except Exception:
         sql_engine.dispose()
@@ -165,10 +235,14 @@ def prepare_app(config, *, companies_update=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('plan', 'migrate', 'bootstrap', 'serve'))
+    parser.add_argument('action', choices=('plan', 'migrate', 'bootstrap', 'serve', 'plan-invitations', 'migrate-invitations'))
     parser.add_argument('--config', required=True)
     parser.add_argument('--companies-update', action='store_true',
                         help='Serve only the separately migrated AUTH-PERM-02 revision and exact company ACL')
+    parser.add_argument('--invitations-storage', action='store_true',
+                        help='Qualify the approved invitation schema/ACL only; no issuer, delivery or delegation activation')
+    parser.add_argument('--invitations-enabled', action='store_true',
+                        help='Explicit approved reader invitation/registration binding with private SMTP')
     parser.add_argument('--company-id', type=int)
     parser.add_argument('--company-name')
     parser.add_argument('--company-code')
@@ -179,20 +253,43 @@ def main():
     args = parser.parse_args()
     if args.companies_update and args.action != 'serve':
         parser.error('--companies-update is available only for serve; it never applies a migration or grant')
+    if args.invitations_storage and (args.action != 'serve' or not args.companies_update):
+        parser.error('--invitations-storage requires serve --companies-update; it never applies SQL or enables invitations')
+    if args.invitations_enabled and (args.action != 'serve' or not args.invitations_storage or not args.companies_update):
+        parser.error('--invitations-enabled requires serve --companies-update --invitations-storage')
     if args.action != 'bootstrap' and any((args.company_id is not None, args.company_name,
                                         args.company_code, args.email, args.role, args.permission)):
         parser.error('Bootstrap arguments are available only for bootstrap')
     config = manage.load_config(args.config)
     if args.action == 'plan':
         print(migration_sql())
+    elif args.action == 'plan-invitations':
+        print(invitation_sql())
+    elif args.action == 'migrate-invitations':
+        print(json.dumps(migrate_invitations(config)))
     elif args.action == 'migrate':
         print(json.dumps(migrate(config)))
     elif args.action == 'bootstrap':
         print(json.dumps(bootstrap(config, args)))
     else:
         import uvicorn
+        invitation_factory = None
+        if args.invitations_enabled:
+            from app.invitation_activation import REVISION, after
+            confirm('SERVE-RBAC03', {'operation': 'reader-invitations-registration', 'revision': REVISION,
+                'sql_sha256': manage.b2b.digest(invitation_sql().encode())})
+            def invitation_factory(runtime, login):
+                from app.api.routes.company_invitations import bind_smtp_invitations
+                from app.smtp_private import load_smtp_config
+                def storage_guard(db):
+                    connection = db.connection()
+                    identity(connection, config, 'app', revision=REVISION)
+                    after(connection)
+                return bind_smtp_invitations(runtime, login, storage_guard=storage_guard,
+                    smtp_config=load_smtp_config(), expected_origin='https://127.0.0.1:4443', enabled=True)
         manage.free_port(4443)
-        app, settings = prepare_app(config, companies_update=args.companies_update)
+        app, settings = prepare_app(config, companies_update=args.companies_update,
+            invitations_storage=args.invitations_storage, invitation_factory=invitation_factory)
         try:
             uvicorn.run(app, host='127.0.0.1', port=4443, log_level='warning', access_log=False,
                         ssl_certfile=settings['certificate_file'], ssl_keyfile=settings['private_key_file'])

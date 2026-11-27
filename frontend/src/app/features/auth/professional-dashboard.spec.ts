@@ -80,7 +80,7 @@ describe('Professional Dashboard, synthetic OIDC delivery and server profile onl
     profile.next({ userId: 17, displayName: null, companies: [{ companyId: 2, displayName: null,
       permissions: [...DASHBOARD_PERMISSIONS] }] });
     TestBed.tick();
-    expect(navigation).toHaveBeenCalledExactlyOnceWith(['/entreprises', 2, 'dashboard']);
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(['/entreprises', 2, 'dashboard'], { replaceUrl: true });
   });
   it('requires every stored read grant and refuses foreign companies', () => {
     authenticated();

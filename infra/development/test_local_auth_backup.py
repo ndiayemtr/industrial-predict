@@ -45,6 +45,62 @@ def test_backup_requires_confirmation_before_any_connection_or_bundle(operation)
     op.engine.assert_not_called()
 
 
+@pytest.fixture
+def mvp_operation(operation, monkeypatch):
+    op, calls, path = operation
+    op.__class__ = module.AuthMvpBackup
+    op.config.update(database_oid=42,cluster_identifier='synthetic-cluster',instance_id='synthetic-instance')
+    op.plan['revision'] = 'perm_0001_companies_update'
+    op.tables = ('companies','local_users','local_credentials','local_login_buckets','alembic_version')
+    op.m = SimpleNamespace(BUSINESS_SEQUENCES={'companies_id_seq'},B2B_SEQUENCES={'local_users_id_seq'})
+    op.clients = Mock(return_value={'pg_dump':'pg_dump (PostgreSQL) 17.12','pg_restore':'pg_restore (PostgreSQL) 17.12'})
+    op.protect_directory = Mock()
+    connection = op.engine.return_value.connect.return_value.execution_options.return_value.__enter__.return_value
+    connection.exec_driver_sql.side_effect = lambda sql: SimpleNamespace(scalar_one=lambda: 1024 if 'pg_database_size' in sql else 'synthetic-snapshot')
+    toc = ''.join(f'1; 0 0 TABLE public {name} ui47_migrator\n2; 0 0 TABLE DATA public {name} ui47_migrator\n' for name in op.tables)
+    toc += ''.join(f'3; 0 0 SEQUENCE SET public {name} ui47_migrator\n' for name in op.m.BUSINESS_SEQUENCES | op.m.B2B_SEQUENCES)
+    def tool(config,name,arguments,**kwargs):
+        calls.append((config,name,arguments,kwargs))
+        if name == 'pg_dump':
+            archive = next(a[7:] for a in arguments if a.startswith('--file='))
+            Path(archive).write_bytes(b'synthetic-complete-archive')
+        return toc.encode() if '--list' in arguments else b''
+    monkeypatch.setattr(module,'backup_pgtool',tool)
+    return op,calls,path
+
+
+def test_mvp_complete_backup_includes_local_tables_and_reads_all_blocks_privately(mvp_operation):
+    op,calls,path = mvp_operation
+    receipt = op.backup(path)
+    assert set(receipt['coverage']['tables']) == set(op.tables)
+    assert 'local_credentials' in receipt['coverage']['table_data']
+    assert 'local_login_buckets' in receipt['coverage']['table_data']
+    assert receipt['full_archive_readback'] is True and receipt['restoration_verified'] is False
+    assert any('--file='+module.os.devnull in call[2] for call in calls)
+    assert not (path/'archive-readback.sql').exists()
+    op.protect_directory.assert_called_once_with(path)
+
+
+@pytest.mark.parametrize('fault',['confirmation','identity','space','toc','snapshot'])
+def test_mvp_backup_failure_never_marks_complete_or_retries(mvp_operation,monkeypatch,fault):
+    op,calls,path=mvp_operation
+    if fault=='confirmation':op.confirm.side_effect=ValueError('denied')
+    if fault=='identity':op.identity.side_effect=ValueError('wrong source')
+    if fault=='space':monkeypatch.setattr(module.shutil,'disk_usage',lambda path:SimpleNamespace(free=0))
+    if fault=='toc':op.validate_toc=Mock(side_effect=ValueError('missing local credentials'))
+    if fault=='snapshot':op.snapshot.side_effect=[{'before':True},{'after':True}]
+    with pytest.raises(ValueError):op.backup(path)
+    assert not (path/'backup.json').exists()
+    assert sum(call[1]=='pg_dump' for call in calls)<=1
+    if fault in ('confirmation','identity','space'):assert not path.exists()
+
+
+def test_mvp_archive_manifest_refuses_a_missing_local_table(mvp_operation):
+    op,_,_=mvp_operation
+    with pytest.raises(ValueError):op.validate_toc('1; 0 0 TABLE public companies ui47_migrator\n')
+    with pytest.raises(ValueError):op.rehearse('never-used')
+
+
 def test_backup_of_granted_state_preserves_existing_snapshot_and_integrity(operation):
     op, calls, path = operation
     receipt = op.backup(path)

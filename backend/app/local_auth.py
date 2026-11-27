@@ -64,12 +64,17 @@ def reserve_attempt(sql, *, email, peer):
     Count all attempts, including successes; no reset-based guessing bypass.
     No forwarded-header trust. Global/IP checks precede per-account allocation.
     """
+    return reserve_limits(sql, [('global', '', 60, 60), ('ip', peer, 30, 900), ('email', email, 5, 900)])
+
+
+def reserve_limits(sql, limits):
+    """Existing shared atomic buckets, distinct server-selected purpose labels."""
     limited = False
     with sql.session() as db:
         db.execute(text("SET LOCAL lock_timeout = '5s'"))
         db.execute(text("SET LOCAL statement_timeout = '5s'"))
         db.execute(text("DELETE FROM public.local_login_buckets WHERE window_started < clock_timestamp() - interval '1 day'"))
-        for label, value, limit, seconds in [('global', '', 60, 60), ('ip', peer, 30, 900), ('email', email, 5, 900)]:
+        for label, value, limit, seconds in limits:
             bucket = hashlib.sha256((label + '\0' + value).encode('utf-8')).hexdigest()
             count = db.execute(text('''INSERT INTO public.local_login_buckets AS b (bucket, window_started, attempts)
                 VALUES (:bucket, clock_timestamp(), 1)
@@ -85,6 +90,21 @@ def reserve_attempt(sql, *, email, peer):
         db.commit()
     if limited:
         raise LoginLimited()
+
+
+def verify_locked_local_credential(db, *, user_id, email, password, dummy_hash):
+    """AUTH-MVP password/link proof; caller MUST already retain the user lock."""
+    row = db.execute(select(LocalCredentialRecord, ExternalIdentityRecord).join(ExternalIdentityRecord,
+        (ExternalIdentityRecord.id == LocalCredentialRecord.external_identity_id)
+        & (ExternalIdentityRecord.user_id == LocalCredentialRecord.user_id)).where(
+            LocalCredentialRecord.user_id == user_id, LocalCredentialRecord.email == email)).one_or_none()
+    valid = row is not None and verify_password(row[0].password_hash, password)
+    if row is None:
+        verify_password(dummy_hash, password)
+    if (not valid or row[1].issuer != LOCAL_ISSUER
+            or str(row[0].credential_id) != row[1].subject):
+        raise SessionStoreRejected()
+    return row
 
 
 class LocalPasswordLogin:
@@ -131,15 +151,8 @@ class LocalPasswordLogin:
             return AdmissionDecision(Outcome.READY, Reason.VALID, identity)
 
         def validate_locked(db, identity):
-            row = db.execute(select(LocalCredentialRecord, ExternalIdentityRecord).join(ExternalIdentityRecord,
-                (ExternalIdentityRecord.id == LocalCredentialRecord.external_identity_id)
-                & (ExternalIdentityRecord.user_id == LocalCredentialRecord.user_id)).where(
-                    LocalCredentialRecord.user_id == user_id, LocalCredentialRecord.email == email)).one_or_none()
-            valid = row is not None and verify_password(row[0].password_hash, password)
-            if row is None:
-                verify_password(self._dummy, password)
-            if (not valid or row[1].issuer != LOCAL_ISSUER or row[1].subject != identity.subject
-                    or str(row[0].credential_id) != identity.subject):
+            row = verify_locked_local_credential(db, user_id=user_id, email=email, password=password, dummy_hash=self._dummy)
+            if row[1].subject != identity.subject:
                 raise SessionStoreRejected()
 
         store = PostgresApplicationSessionStore(self.runtime.sql,

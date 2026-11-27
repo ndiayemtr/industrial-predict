@@ -1,0 +1,79 @@
+<main class="login-page" aria-label="Invitation professionnelle Industrial Predict AI">
+  <div class="login-layout">
+    <section class="brand-panel" aria-labelledby="invitation-product-name">
+      <div class="product-identity"><span class="product-mark" aria-hidden="true">IP</span><p id="invitation-product-name">Industrial Predict <span>AI</span></p></div>
+      <div class="brand-copy">
+        <p class="eyebrow">Votre invitation professionnelle</p>
+        <p class="brand-title">Rejoignez votre équipe.<br>Gardez le contrôle de vos accès.</p>
+        <p class="brand-description">Créez votre identité si nécessaire, puis confirmez votre invitation pour rejoindre votre entreprise.</p>
+      </div>
+      <p class="brand-footer">Industrial Predict AI · Espace professionnel</p>
+    </section>
+    <section class="connection-panel" aria-label="Identification du collaborateur invité" [attr.aria-busy]="busy()">
+      <nb-card><nb-card-body>
+        <p class="availability"><span aria-hidden="true"></span>{{ accepted() ? 'Appartenance confirmée' : 'Invitation professionnelle' }}</p>
+        <app-page-header [title]="accepted() ? 'Bienvenue dans votre entreprise' : registering() ? 'Créer mon compte invité' : 'Accepter une invitation'"
+          description="Identification professionnelle et code confidentiel requis." />
+        <p class="invitation-feedback" [class.feedback-error]="feedback() === 'error'" [class.feedback-success]="feedback() === 'success'"
+          [attr.role]="feedback() === 'error' ? 'alert' : 'status'" aria-atomic="true">
+          {{ busy() ? (registering() ? 'Vérification du code et création de votre identité…' : 'Vérification de votre identité et de votre invitation…') : message() }}
+        </p>
+        @if (flow?.ready() && hasTarget && !accepted()) {
+          <form class="recipient-form" [formGroup]="credentials" (ngSubmit)="submit()" aria-label="Identification sur invitation">
+            <fieldset [disabled]="busy()">
+              <legend class="visually-hidden">{{ registering() ? 'Création de compte sur invitation' : 'Vérification et acceptation' }}</legend>
+              <div class="form-field">
+                <label for="recipient-email">Adresse professionnelle invitée</label>
+                <input id="recipient-email" type="email" autocomplete="username" maxlength="254" required [readOnly]="registrationDone()" formControlName="email"
+                  aria-describedby="recipient-email-help recipient-email-error" [attr.aria-invalid]="credentials.controls.email.touched && credentials.controls.email.invalid ? 'true' : null" />
+                <p id="recipient-email-help" class="field-help">Utilisez l’adresse à laquelle l’invitation a été envoyée.</p>
+                @if (credentials.controls.email.touched && credentials.controls.email.invalid) {
+                  <p id="recipient-email-error" class="field-error" role="alert">Saisissez votre adresse professionnelle complète.</p>
+                }
+              </div>
+              <div class="form-field">
+                <label for="recipient-password">{{ registering() ? 'Nouveau mot de passe' : 'Mot de passe professionnel existant' }}</label>
+                <input id="recipient-password" type="password" [attr.autocomplete]="registering() ? 'new-password' : 'current-password'" formControlName="password" maxlength="128" required
+                  aria-describedby="recipient-password-help recipient-password-error" [attr.aria-invalid]="credentials.controls.password.touched && (credentials.controls.password.invalid || (registering() && credentials.controls.password.value.length < 15)) ? 'true' : null" />
+                <p id="recipient-password-help" class="field-help">{{ registering() ? 'Choisissez un mot de passe de 15 à 128 caractères.' : 'Saisissez le mot de passe de votre compte Industrial Predict AI.' }}</p>
+                @if (credentials.controls.password.touched && (credentials.controls.password.invalid || (registering() && credentials.controls.password.value.length < 15))) {
+                  <p id="recipient-password-error" class="field-error" role="alert">{{ registering() ? 'Le mot de passe doit contenir de 15 à 128 caractères.' : 'Saisissez votre mot de passe professionnel.' }}</p>
+                }
+              </div>
+              @if (registering()) {
+                <div class="form-field">
+                  <label for="recipient-confirmation">Confirmer le mot de passe</label>
+                  <input id="recipient-confirmation" type="password" autocomplete="new-password" [formControl]="confirmation" maxlength="128" required
+                    aria-describedby="recipient-confirmation-error" [attr.aria-invalid]="confirmation.touched && !validRegistration() ? 'true' : null" />
+                  @if (confirmation.touched && !validRegistration()) { <p id="recipient-confirmation-error" class="field-error" role="alert">Les deux mots de passe doivent être identiques.</p> }
+                </div>
+              }
+              <div class="form-field">
+                <label for="recipient-code">Code confidentiel d’invitation</label>
+                <input id="recipient-code" type="password" autocomplete="off" spellcheck="false" maxlength="43" formControlName="code" required
+                  aria-describedby="recipient-code-help recipient-code-error" [attr.aria-invalid]="credentials.controls.code.touched && credentials.controls.code.invalid ? 'true' : null" />
+                <p id="recipient-code-help" class="field-help">Copiez les 43 caractères du code reçu par e-mail. Ne partagez pas ce code.</p>
+                @if (credentials.controls.code.touched && credentials.controls.code.invalid) { <p id="recipient-code-error" class="field-error" role="alert">Le format du code est invalide. Copiez le code complet, sans espace.</p> }
+              </div>
+              <button class="recipient-primary" type="submit" [disabled]="credentials.invalid || busy() || (registering() && !validRegistration())" [attr.aria-busy]="busy()">
+                {{ busy() ? 'Vérification en cours…' : registering() ? 'Vérifier le code et créer mon identité' : 'Vérifier mon identité, mon adresse et accepter' }}
+              </button>
+            </fieldset>
+          </form>
+          @if (flow?.registrationReady?.()) {
+            <div class="mode-switch"><p>{{ registering() ? 'Vous disposez déjà d’un compte ?' : 'Vous n’avez pas encore de compte ?' }}</p>
+              <button class="recipient-secondary" type="button" [disabled]="busy()" (click)="switchMode()">{{ registering() ? 'J’ai déjà un compte' : 'Créer mon compte invité' }}</button>
+            </div>
+          }
+          <details class="invitation-help"><summary>Mon invitation est refusée : que vérifier ?</summary>
+            <ul><li>Code invalide : recopiez le code complet de l’e-mail.</li><li>Invitation expirée : demandez une nouvelle invitation à votre administrateur.</li>
+              <li>Invitation révoquée : contactez votre administrateur.</li><li>Invitation déjà utilisée : revenez à la connexion professionnelle.</li></ul>
+            <p>Si le problème persiste, contactez l’administrateur de votre entreprise.</p>
+          </details>
+        }
+        <p class="security-note">Le lien seul ne prouve pas votre identité. Aucune permission métier n’est attribuée automatiquement.</p>
+        <a class="return-link" routerLink="/connexion">{{ accepted() ? 'Se connecter à mon espace professionnel' : 'Revenir à la connexion existante' }}</a>
+      </nb-card-body></nb-card>
+    </section>
+  </div>
+</main>

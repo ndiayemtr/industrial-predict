@@ -13,7 +13,7 @@
       <p class="brand-footer">Industrial Predict AI · Espace professionnel</p>
     </section>
 
-    <section class="connection-panel" aria-labelledby="login-title" [attr.aria-busy]="auth.busy()">
+    <section class="connection-panel" aria-labelledby="login-title" [attr.aria-busy]="loginBusy()">
       <nb-card>
         <nb-card-body>
           @if (identityTest.enabled()) {
@@ -33,23 +33,29 @@
           <p class="availability"><span aria-hidden="true"></span>{{ availabilityLabel() }}</p>
           <h1 id="login-title">Connexion professionnelle</h1>
           <p class="intro">{{ auth.backendReady() ? 'Accédez à votre session Industrial Predict AI avec votre compte professionnel.' : 'Retrouvez prochainement votre espace Industrial Predict AI avec votre compte professionnel.' }}</p>
-          @if (!auth.authenticated()) {
+          @if (!auth.authenticated() || redirecting()) {
             @if (auth.localEnabled()) {
               <form class="local-login" (submit)="submitLocal($event)" aria-label="Connexion e-mail et mot de passe">
                 <label for="local-email">E-mail professionnel</label>
-                <input id="local-email" type="email" autocomplete="username" [formControl]="email" maxlength="254" required />
+                <input id="local-email" type="email" autocomplete="username" [formControl]="email" maxlength="254" required aria-describedby="local-email-error"
+                  [readOnly]="loginBusy()" [attr.aria-invalid]="email.touched && email.invalid ? 'true' : null" />
+                @if (email.touched && email.invalid) { <p id="local-email-error" class="field-error" role="alert">Saisissez une adresse professionnelle valide.</p> }
                 <label for="local-password">Mot de passe</label>
-                <input id="local-password" type="password" autocomplete="current-password" [formControl]="password" maxlength="128" required />
-                <button class="google-button" type="submit" [disabled]="!auth.canStartLocal() || email.invalid || password.invalid">Se connecter</button>
-                <p>Votre compte est créé par l’administrateur de votre entreprise.</p>
+                <input id="local-password" type="password" autocomplete="current-password" [formControl]="password" maxlength="128" required aria-describedby="local-password-error"
+                  [readOnly]="loginBusy()" [attr.aria-invalid]="password.touched && password.invalid ? 'true' : null" />
+                @if (password.touched && password.invalid) { <p id="local-password-error" class="field-error" role="alert">Saisissez votre mot de passe professionnel.</p> }
+                <button class="google-button" type="submit" [disabled]="loginBusy() || !auth.canStartLocal() || email.invalid || password.invalid" [attr.aria-busy]="loginBusy()">{{ loginBusy() ? 'Connexion en cours…' : 'Se connecter' }}</button>
+                <p class="invited-account-help">Vous avez reçu une invitation ? Ouvrez le lien de l’e-mail pour créer votre compte invité ou rejoindre votre entreprise avec votre compte existant.</p>
               </form>
             }
-            <button class="google-button" type="button" [disabled]="!auth.canStart()" aria-describedby="login-availability" (click)="auth.login()">
+            <button class="google-button" type="button" [disabled]="loginBusy() || !auth.canStart()" aria-describedby="login-availability" (click)="auth.login()">
               <span class="provider-mark" aria-hidden="true">G</span>
-              {{ auth.state().status === 'connecting' ? 'Connexion en cours…' : auth.state().status === 'signing-out' ? 'Déconnexion en cours…' : 'Continuer avec Google' }}
+              {{ loginBusy() && auth.state().status !== 'signing-out' ? 'Connexion en cours…' : auth.state().status === 'signing-out' ? 'Déconnexion en cours…' : 'Continuer avec Google' }}
             </button>
           }
-          <p id="login-availability" class="availability-description" role="status" aria-live="polite" aria-atomic="true">{{ auth.message() }}</p>
+          <p id="login-availability" class="availability-description" [class.login-error]="navigationFailed() || auth.state().status === 'denied' || auth.state().status === 'error'"
+            [attr.role]="navigationFailed() || auth.state().status === 'denied' || auth.state().status === 'error' ? 'alert' : 'status'" aria-live="polite" aria-atomic="true">{{ redirecting() ? 'Ouverture de votre espace autorisé…' : navigationFailed() && auth.authenticated() ? 'La navigation n’a pas abouti. Vous pouvez gérer votre session ou réessayer un accès autorisé.' : auth.message() }}</p>
+          @if (!redirecting()) {
           @if (auth.profile(); as profile) {
             <div class="session-status">
               <app-icon name="profile" />
@@ -78,7 +84,8 @@
           @if (auth.state().status === 'connecting' || auth.state().status === 'loading-profile') {
             <button class="session-action cancel-login" type="button" (click)="auth.cancelLogin()">Annuler la connexion</button>
           }
-          <p class="preparation-note">{{ auth.dashboardEnabled() ? 'Accès limité aux Dashboards explicitement autorisés.' : 'Les espaces métier restent fermés pendant cette préparation.' }}</p>
+          }
+          <p class="preparation-note">{{ auth.dashboardEnabled() ? 'Chaque espace métier reste soumis à vos permissions explicites.' : 'Les espaces métier restent fermés pendant cette préparation.' }}</p>
           }
         </nb-card-body>
       </nb-card>

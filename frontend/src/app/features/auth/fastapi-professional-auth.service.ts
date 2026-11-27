@@ -195,6 +195,32 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       })), true);
   }
 
+  invitation(sessionToken: string, companyId: number,
+    operation: import('./company-invitations.model').InvitationOperation, data: Record<string, unknown> = {}): Observable<unknown> {
+    let path = '/api/v1/professional/invitations';
+    if (!Number.isSafeInteger(companyId) || companyId <= 0) return throwError(() => this.failure(403));
+    if (operation === 'readiness') path += '/readiness';
+    else if (operation === 'list') {
+      const page = data['page'] ?? 1;
+      if (!Number.isSafeInteger(page) || (page as number) < 1) return throwError(() => this.failure(403));
+      path += '?page=' + page;
+    } else if (operation === 'revoke') {
+      if (typeof data['id'] !== 'string' || !/^[0-9a-f-]{36}$/.test(data['id'])) return throwError(() => this.failure(403));
+      path += '/' + data['id'] + '/revoke';
+    } else if (operation !== 'create') return throwError(() => this.failure(403));
+    const write = operation === 'create' || operation === 'revoke';
+    return this.request(sessionToken, path, (url, headers) => this.http.request<unknown>(write ? 'POST' : 'GET', url, {
+      headers: headers.set('X-Company-ID', String(companyId)),
+      body: operation === 'create' ? { email: data['email'], role: 'reader' } : undefined,
+      observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+    }).pipe(map(response => {
+      this.response(response, url, operation === 'create' ? 201 : 200);
+      if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+      return response.body;
+    })), true, true);
+  }
+
   private response(response: HttpResponse<unknown>, url: string, status: number): void {
     if (response.status !== status || response.redirected || (response.url !== null && response.url !== url)
       || !response.headers.get('Cache-Control')?.split(',').some(item => item.trim().toLowerCase() === 'no-store')) {
@@ -218,7 +244,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   }
 
   private request<T>(sessionToken: string, path: string,
-      operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false): Observable<T> {
+      operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false, optionalFeature = false): Observable<T> {
     return defer(() => {
       const config = this.configuration();
       if (!this.ready() || !config) return throwError(() => this.failure(503));
@@ -228,7 +254,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       const headers = new HttpHeaders({ Authorization: 'Bearer ' + sessionToken, Accept: 'application/json' });
       return operation(url, headers).pipe(timeout(8_000), catchError(error => {
         const status = error instanceof HttpErrorResponse ? error.status : 503;
-        if (status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
+        if (!optionalFeature && status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.
         return throwError(() => this.failure(status, businessRead));

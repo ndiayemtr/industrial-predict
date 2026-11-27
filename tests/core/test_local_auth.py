@@ -232,10 +232,31 @@ def test_permissions_revocation_expiry_anonymous_and_dev_token(case):
     assert case.request('GET', '/api/v1/auth/me', token=token).status_code == 401
 
 
-def test_missing_grants_and_uncertain_commit_never_deliver_a_token(case):
+def test_company_admin_login_preserves_only_existing_explicit_grants(case):
+    case.h.memberships[0]['role'] = 'company_admin'
+    for grant in case.h.permissions:
+        if grant['membership_id'] == 51:
+            grant['role'] = 'company_admin'
+    before = deepcopy(case.h.permissions)
+    response = authenticate(case)
+    assert response.status_code == 200
+    profile = case.request('GET', '/api/v1/auth/me', token=response.json()['session_token'])
+    assert profile.status_code == 200
+    assert profile.json()['companies'][0]['permissions'] == ['assets:read', 'companies:read', 'measurements:read']
+    assert case.h.permissions == before
+
+
+def test_zero_grants_allow_membership_login_without_inventing_permissions(case):
     case.h.permissions = []
-    assert authenticate(case).status_code == 401
-    assert not case.h.rows
+    response = authenticate(case)
+    assert response.status_code == 200
+    profile = case.request('GET', '/api/v1/auth/me', token=response.json()['session_token'])
+    assert profile.status_code == 200
+    assert profile.json()['companies'] == [{'companyId': 101, 'displayName': None, 'permissions': []}]
+    assert not case.h.permissions
+
+
+def test_unknown_identity_and_uncertain_commit_never_deliver_a_token(case):
     case.h.failure = 'commit_after'
     assert authenticate(case, email='unknown@example.invalid').status_code == 503
 

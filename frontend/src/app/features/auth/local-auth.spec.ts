@@ -1,10 +1,13 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
+import { Location } from '@angular/common';
+import { provideLocationMocks } from '@angular/common/testing';
 import { NbToastrService } from '@nebular/theme';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Router, UrlTree, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
-import { inject } from '@angular/core';
-import { professionalWorkspaceGuard } from './professional-workspace.guard';
+import { Router, UrlTree, ActivatedRouteSnapshot, RouterStateSnapshot, NavigationEnd } from '@angular/router';
+import { filter, firstValueFrom } from 'rxjs';
+import { Component, inject } from '@angular/core';
+import { professionalHomeGuard, professionalWorkspaceGuard } from './professional-workspace.guard';
 import { professionalDashboardGuard } from './professional-dashboard.guard';
 import { PREPARATION_ROUTES, routes } from '../../app.routes';
 import { ShellComponent } from '../../layout/shell/shell.component';
@@ -23,12 +26,16 @@ import { PROFESSIONAL_AUTH_HTTP } from './fastapi-professional-auth.service';
 import { B2B_BROWSER_BRIDGE, PROFESSIONAL_AUTH_WINDOW } from './professional-auth.model';
 import { ProfessionalAuthService } from './professional-auth.service';
 import { ProfessionalLoginComponent } from './pages/professional-login/professional-login.component';
+import { captureRbac03Preview } from './testing/rbac03-ui-preview';
 
 const ORIGIN = 'https://127.0.0.1:4443';
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
 const PROFILE = { userId: 17, displayName: null, companies: [
   { companyId: 101, displayName: null, permissions: ['companies:read', 'assets:read', 'measurements:read'] },
 ] };
+
+@Component({ template: 'Espace autorisé' })
+class LoginDestinationStub {}
 
 describe('Local password in the existing professional Angular application', () => {
   let http: HttpTestingController;
@@ -45,7 +52,7 @@ describe('Local password in the existing professional Angular application', () =
       setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
       setInterval: window.setInterval.bind(window), clearInterval: window.clearInterval.bind(window),
     } as unknown as Window;
-    TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting(),
+    TestBed.configureTestingModule({ providers: [...appConfig.providers, provideHttpClientTesting(), provideLocationMocks(),
       { provide: PROFESSIONAL_AUTH_HTTP, useFactory: () => new HttpClient(inject(HttpBackend)) },
       { provide: PROFESSIONAL_AUTH_WINDOW, useValue: browser },
       { provide: ISOLATED_AUTH_DEPLOYMENT, useValue: AUTH_DEPLOYMENT },
@@ -79,6 +86,50 @@ describe('Local password in the existing professional Angular application', () =
     expect(req.request.headers.get('Authorization')).toBe('Bearer ' + token);
     req.flush(profile, { headers: HEADERS }); TestBed.tick();
   }
+  it('keeps brand paragraphs readable under the actual Nebular typography rule', () => {
+    const previousClass = document.body.className;
+    const typography = document.createElement('style');
+    // The emitted industrial-predict theme assigns this color directly to p.
+    typography.textContent = '.nb-theme-industrial-predict p { color: #17253b; }';
+    document.head.append(typography); document.body.classList.add('nb-theme-industrial-predict');
+    try {
+      const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+      fixture.detectChanges(); ready(); fixture.detectChanges();
+      for (const selector of ['.product-identity p', '.brand-title', '.product-mark']) {
+        expect(getComputedStyle(fixture.nativeElement.querySelector(selector)).color).toBe('rgb(255, 255, 255)');
+      }
+      for (const selector of ['.eyebrow', '.brand-description', '.brand-footer']) {
+        expect(getComputedStyle(fixture.nativeElement.querySelector(selector)).color).toBe('rgb(186, 199, 220)');
+      }
+      fixture.destroy();
+    } finally { typography.remove(); document.body.className = previousClass; }
+  });
+  it('opens Mes accès after a zero-grant login while keeping business and administration closed', () => {
+    const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+    fixture.detectChanges(); ready();
+    auth.loginLocal('pilot@example.invalid', password); issued();
+    me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], permissions: [] }] });
+    expect(auth.authenticated()).toBe(true);
+    expect(auth.profile()?.companies[0].permissions).toEqual([]);
+    expect(auth.activeCompany()).toBeNull();
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(['/mes-acces'], { replaceUrl: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.session-actions')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Ouverture de votre espace autorisé');
+    const home = TestBed.runInInjectionContext(() => professionalHomeGuard({} as ActivatedRouteSnapshot,
+      {} as RouterStateSnapshot));
+    expect(TestBed.inject(Router).serializeUrl(home as UrlTree)).toBe('/mes-acces');
+    expect(workspace('/mes-acces')).toBe(true);
+    for (const url of ['/equipments', '/measurements', '/utilisateurs', '/mes-acces?company_id=102']) {
+      expect(workspace(url) instanceof UrlTree).toBe(true);
+    }
+    expect(auth.canViewCompanyUsers()).toBe(false);
+    let status = 0;
+    auth.loadCompanyUsers().subscribe({ error: error => status = error.status });
+    expect(status).toBe(403);
+    http.expectNone(ORIGIN + '/api/v1/professional/users?page=1');
+    fixture.destroy();
+  });
   it('requires the explicit grant and scopes PATCH transport to the active company', () => {
     ready(); auth.loginLocal('pilot@example.invalid', password); issued(); me();
     expect(auth.canUpdateCompany(101)).toBe(false);
@@ -122,6 +173,8 @@ describe('Local password in the existing professional Angular application', () =
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('#local-password')?.getAttribute('autocomplete')).toBe('current-password');
     expect(root.textContent).toContain('Continuer avec Google');
+    expect(root.textContent).toContain('Ouvrez le lien de l’e-mail');
+    captureRbac03Preview('professional-login', root);
     fixture.componentInstance.email.setValue('pilot@example.invalid');
     fixture.componentInstance.password.setValue(password); fixture.detectChanges();
     root.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
@@ -129,7 +182,7 @@ describe('Local password in the existing professional Angular application', () =
     expect(fixture.componentInstance.password.value).toBe('');
     issued(); expect(auth.authenticated()).toBe(false); me();
     expect(auth.profile()?.companies[0].companyId).toBe(101);
-    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/entreprises', 101, 'dashboard']);
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(['/entreprises', 101, 'dashboard'], { replaceUrl: true });
     expect(browser.open).not.toHaveBeenCalled(); expect(writes).not.toHaveBeenCalled();
     auth.logout(); expect(auth.profile()).toBeNull();
     const logout = http.expectOne(ORIGIN + '/api/v1/auth/logout');
@@ -139,13 +192,132 @@ describe('Local password in the existing professional Angular application', () =
     fixture.destroy();
   });
   it.each([401, 403, 429, 503])('keeps the session closed on login refusal %s', status => {
-    ready(); auth.loginLocal('pilot@example.invalid', password);
+    const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+    fixture.detectChanges(); ready(); auth.loginLocal('pilot@example.invalid', password);
     http.expectOne(ORIGIN + '/api/v1/auth/local/login').flush({ privateDetail: password }, { status, statusText: 'Denied' });
     expect(auth.authenticated()).toBe(false); expect(auth.profile()).toBeNull();
     expect(auth.message()).not.toContain(password);
     expect(auth.state().status).toBe(status === 429 || status === 503 ? 'error' : 'denied');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.connection-panel').getAttribute('aria-busy')).toBe('false');
+    expect(fixture.nativeElement.querySelector('#login-availability').getAttribute('role')).toBe('alert');
+    expect(fixture.nativeElement.querySelector('form')).not.toBeNull();
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
     http.expectNone(ORIGIN + '/api/v1/auth/me');
+    fixture.destroy();
   });
+
+  it('keeps the form loading from /me until navigation finishes, without a session flash or duplicate', async () => {
+    let finish!: (success: boolean) => void;
+    const navigation = vi.mocked(TestBed.inject(Router).navigate);
+    navigation.mockImplementation(() => new Promise<boolean>(resolve => finish = resolve));
+    const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+    fixture.detectChanges(); ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.loginBusy()).toBe(true);
+    http.expectOne(ORIGIN + '/api/v1/auth/me').flush(PROFILE, { headers: HEADERS });
+    // Even before the navigation effect is flushed, the authenticated view stays hidden.
+    expect(fixture.componentInstance.redirecting()).toBe(true);
+    fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.connection-panel')?.getAttribute('aria-busy')).toBe('true');
+    expect(root.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    expect(root.querySelector('form')).not.toBeNull();
+    expect(root.textContent).not.toContain('Votre session professionnelle est ouverte');
+    expect(root.querySelector('.session-status, .session-actions')).toBeNull();
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(['/entreprises', 101, 'dashboard'], { replaceUrl: true });
+    finish(true); await Promise.resolve(); TestBed.tick(); fixture.detectChanges();
+    expect(fixture.componentInstance.redirecting()).toBe(true);
+    expect(navigation).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+    expect(auth.authenticated()).toBe(true);
+  });
+
+  it('preserves management of an existing session and only opens an explicitly selected authorized Dashboard', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued(); me();
+    const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+    fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
+    const navigation = TestBed.inject(Router).navigate;
+    expect(navigation).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Votre session professionnelle est ouverte');
+    expect(fixture.nativeElement.textContent).toContain('Vérifier la session');
+    expect(fixture.nativeElement.textContent).toContain('Se déconnecter');
+    fixture.componentInstance.openDashboard(102);
+    expect(navigation).not.toHaveBeenCalled();
+    auth.refreshProfile(); me(); fixture.detectChanges();
+    expect(navigation).not.toHaveBeenCalled();
+    fixture.componentInstance.openDashboard(101); fixture.detectChanges();
+    expect(navigation).toHaveBeenCalledExactlyOnceWith(['/entreprises', 101, 'dashboard'], { replaceUrl: true });
+    fixture.destroy();
+  });
+
+  it.each(['cancelled', 'rejected', 'returned-to-login'])('releases loading after navigation is %s without retrying in a loop', async outcome => {
+    const router = TestBed.inject(Router);
+    const navigation = vi.mocked(router.navigate);
+    if (outcome === 'rejected') navigation.mockRejectedValue(new Error('synthetic navigation failure'));
+    else navigation.mockResolvedValue(outcome === 'returned-to-login');
+    if (outcome === 'returned-to-login') vi.spyOn(router, 'url', 'get').mockReturnValue('/connexion');
+    const fixture = TestBed.createComponent(ProfessionalLoginComponent);
+    fixture.detectChanges(); ready(); auth.loginLocal('pilot@example.invalid', password); issued(); me();
+    await Promise.resolve(); await Promise.resolve();
+    TestBed.tick(); fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
+    expect(navigation).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.loginBusy()).toBe(false);
+    expect(fixture.nativeElement.querySelector('#login-availability').getAttribute('role')).toBe('alert');
+    expect(fixture.nativeElement.textContent).toContain('La navigation n’a pas abouti');
+    expect(fixture.nativeElement.querySelector('.session-actions')).not.toBeNull();
+    expect(auth.authenticated()).toBe(true);
+    fixture.destroy();
+  });
+
+  it.each([false, true])('uses real guards and replaces Connexion in history (zero grants: %s)', async zeroGrants => {
+    vi.useRealTimers();
+    const router = TestBed.inject(Router);
+    vi.mocked(router.navigate).mockRestore();
+    router.resetConfig([
+      { path: 'avant', component: LoginDestinationStub },
+      { path: 'connexion', component: ProfessionalLoginComponent },
+      { path: '', canActivateChild: [professionalWorkspaceGuard], children: [
+        { path: 'entreprises/:companyId/dashboard', component: LoginDestinationStub, canActivate: [professionalDashboardGuard] },
+        { path: 'mes-acces', component: LoginDestinationStub },
+      ] },
+    ]);
+    const harness = await RouterTestingHarness.create('/avant');
+    // The harness navigates directly; install the browser-history listener normally set at bootstrap.
+    router.initialNavigation();
+    await harness.navigateByUrl('/connexion'); ready();
+    auth.loginLocal('pilot@example.invalid', password); issued();
+    me(zeroGrants ? { ...PROFILE, companies: [{ ...PROFILE.companies[0], permissions: [] }] } : PROFILE);
+    harness.detectChanges(); await harness.fixture.whenStable();
+    expect(router.url).toBe(zeroGrants ? '/mes-acces' : '/entreprises/101/dashboard');
+    expect(harness.routeNativeElement?.textContent).toContain('Espace autorisé');
+    expect(auth.authenticated()).toBe(true);
+    const backNavigation = firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
+    TestBed.inject(Location).back(); await backNavigation; await harness.fixture.whenStable();
+    expect(router.url).toBe('/avant');
+    expect(auth.authenticated()).toBe(true);
+  }, 15_000);
+
+  it('keeps session management available when a real destination guard refuses navigation', async () => {
+    vi.useRealTimers();
+    const router = TestBed.inject(Router);
+    vi.mocked(router.navigate).mockRestore();
+    router.resetConfig([
+      { path: 'connexion', component: ProfessionalLoginComponent },
+      { path: 'entreprises/:companyId/dashboard', component: LoginDestinationStub,
+        canActivate: [professionalDashboardGuard, () => false] },
+    ]);
+    const harness = await RouterTestingHarness.create('/connexion'); ready();
+    const navigation = vi.spyOn(router, 'navigate');
+    auth.loginLocal('pilot@example.invalid', password); issued(); me();
+    harness.detectChanges(); await harness.fixture.whenStable(); harness.detectChanges();
+    expect(router.url).toBe('/connexion');
+    expect(navigation).toHaveBeenCalledTimes(1);
+    expect(harness.routeNativeElement?.textContent).toContain('La navigation n’a pas abouti');
+    expect(harness.routeNativeElement?.querySelector('.session-actions')).not.toBeNull();
+    expect(harness.routeNativeElement?.textContent).not.toContain('Espace autorisé');
+    expect(auth.authenticated()).toBe(true);
+  }, 15_000);
   it('rejects a DEV credential instead of passing it to professional /me', () => {
     ready(); auth.loginLocal('pilot@example.invalid', password);
     issued({ token_type: 'Bearer', session_token: 'dev-users-v1.' + token,
@@ -181,7 +353,7 @@ describe('Local password in the existing professional Angular application', () =
 
   it('reuses the original shell and feature route objects around the authenticated Dashboard', async () => {
     ready();
-    const shell = PREPARATION_ROUTES[1];
+    const shell = PREPARATION_ROUTES.find(route => route.path === '' && route.children)!;
     expect(await (shell.loadComponent! as () => Promise<unknown>)()).toBe(ShellComponent);
     for (const path of ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance']) {
       expect(shell.children!.find(r => r.path === path)?.loadChildren).toBe(routes[0].children!.find(r => r.path === path)?.loadChildren);

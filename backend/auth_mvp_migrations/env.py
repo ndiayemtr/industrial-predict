@@ -23,7 +23,15 @@ else:
     import manage
     from auth_mvp import identity
     manage.runtime_connect_args(dev_config)
-    if cfg.attributes.get('auth_perm_02_explicit') is True:
+    if cfg.attributes.get('rbac03_schema_explicit') is True:
+        from app.invitation_activation import SOURCE_REVISION, REVISION
+        if context.get_revision_argument() != REVISION:
+            raise RuntimeError('INVITATION_EXACT_TARGET_REQUIRED')
+        identity(connection, dev_config, 'migrator', revision=SOURCE_REVISION)
+        guard = cfg.attributes.get('rbac03_schema_identity_guard')
+        if not callable(guard) or guard(connection) is not None:
+            raise RuntimeError('INVITATION_SCHEMA_IDENTITY_REQUIRED')
+    elif cfg.attributes.get('auth_perm_02_explicit') is True:
         from app.company_permission_plan import SOURCE_REVISION, REVISION
         if context.get_revision_argument() != REVISION:
             raise RuntimeError('AUTH_PERM_EXACT_TARGET_REQUIRED')
