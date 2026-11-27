@@ -24,6 +24,10 @@ CONTAINER = 'industrial-predict-b2b-deploy-qual-4h3-20261114'
 VOLUME = CONTAINER + '-data'
 DATABASE = 'b2b_deploy_qual_4h3'
 RESTORE = 'b2b_deploy_restore_4h3'
+RESTORE_CYCLES = {
+    'cycle-01': RESTORE,
+    'cycle-02': 'b2b_deploy_restore_4h3_cycle02',
+}
 CLUSTER = 'industrial-predict-b2b-qual-4h3'
 IMAGE = 'sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317'
 PORT = 55443
@@ -43,7 +47,10 @@ def require(value, message='Qualification rejected'):
 
 
 class Qualification:
-    restore_database = RESTORE
+    @property
+    def restore_database(self):
+        self.validate()
+        return self.config['restore_database']
 
     @classmethod
     def load(cls, filename, campaign):
@@ -70,11 +77,16 @@ class Qualification:
                  'mode': 'isolated-qualification', 'runtime_profile': activation.PREPARATION,
                  'db_host': '127.0.0.1', 'db_port': PORT, 'database': DATABASE,
                  'cluster_name': CLUSTER, 'container': CONTAINER, 'volume': VOLUME, 'image_id': IMAGE}
-        dynamic = {'database_oid', 'restore_database_oid', 'instance_id', 'restore_instance_id',
+        dynamic = {'qualification_cycle', 'restore_database',
+                   'database_oid', 'restore_database_oid', 'instance_id', 'restore_instance_id',
                    'cluster_identifier', 'container_id', 'volume_created_at', 'run_id',
                    'ca_sha256', 'server_certificate_sha256', '_path', '_directory'}
         require(set(c) == set(fixed) | dynamic, 'Unexpected qualification configuration')
         require(all(type(c[k]) is type(v) and c[k] == v for k, v in fixed.items()), 'Qualification destination mismatch')
+        cycle, destination = c['qualification_cycle'], c['restore_database']
+        require(type(cycle) is str and cycle in RESTORE_CYCLES
+                and type(destination) is str and destination == RESTORE_CYCLES[cycle],
+                'Explicit approved cycle/restore destination required')
         require(self.path.name == 'qualification.json' and self.path.parent.name == CONTAINER
                 and not self.path.is_relative_to(DEV_ROOT) and not self.path.is_relative_to(REPO), 'Forbidden qualification directory')
         require(c['_path'] == str(self.path) and c['_directory'] == str(self.path.parent), 'Qualification path mismatch')
@@ -170,11 +182,32 @@ class Qualification:
 
     def restore_inventory(self):
         self.validate()
-        return {**self.config, 'database': RESTORE, 'database_oid': self.config['restore_database_oid'],
+        return {**self.config, 'database': self.restore_database, 'database_oid': self.config['restore_database_oid'],
                 'instance_id': self.config['restore_instance_id']}
 
+    @staticmethod
+    def require_restore_absent(cycle, destination, existing_databases):
+        """Provisioning precheck only; caller must use an authoritative catalog.
+
+        No connection/creation here. CREATE DATABASE must separately reject a
+        concurrent creation; the restore command later requires an existing,
+        attested EMPTY database, not this pre-creation condition.
+        """
+        # OID/marker are attested only AFTER creation; never invent placeholders
+        # merely to run this pre-creation guard.
+        require(type(cycle) is str and cycle in RESTORE_CYCLES
+                and type(destination) is str and destination == RESTORE_CYCLES[cycle],
+                'Explicit approved cycle/restore destination required')
+        require(type(existing_databases) in (list, tuple, set)
+                and all(type(name) is str for name in existing_databases), 'Invalid database inventory')
+        require(destination not in existing_databases, 'Restore destination already exists')
+
     def plan(self):
+        self.validate()
         return {'operation': 'isolated-b2b-locks-qualification-v1', 'campaign': CAMPAIGN,
+                'qualification_cycle': self.config['qualification_cycle'],
+                'restore_destination': {k: self.restore_inventory()[k] for k in
+                    ('database', 'database_oid', 'instance_id', 'cluster_identifier')},
                 'campaign_identity': {k: self.config[k] for k in ('run_id', 'container_id', 'volume', 'volume_created_at', 'image_id', 'ca_sha256', 'server_certificate_sha256', 'restore_database_oid', 'restore_instance_id')},
                 'qualification_sources': {p.name: policy.file_digest(p) for p in
                     (Path(__file__), Path(__file__).with_name('b2b_qualification_relay.py'))}}
@@ -255,7 +288,7 @@ class Manager:
     def b2b_pgtool(self, config, name, arguments):
         require(config == self.q.config and name in ('pg_dump', 'pg_restore'), 'Unexpected qualification tool')
         require(type(arguments) is list and all(type(a) is str for a in arguments), 'Unexpected client arguments')
-        expected_db = DATABASE if name == 'pg_dump' else RESTORE
+        expected_db = DATABASE if name == 'pg_dump' else self.q.restore_database
         databases = [a for a in arguments if a.startswith('--dbname=')]
         require(databases in ([], ['--dbname=' + expected_db]) and (name != 'pg_dump' or bool(databases)), 'Forbidden client database')
         allowed = ('--format=custom', '--list', '--single-transaction', '--exit-on-error')

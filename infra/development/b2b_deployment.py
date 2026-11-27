@@ -260,6 +260,8 @@ class Deployment:
 
     def directory(self, directory, *, existing=True):
         value = policy.private_directory(self.config, directory, existing=existing)
+        if self.qualification is not None:
+            require(value.name == self.config['qualification_cycle'], 'Evidence cycle/destination mismatch')
         require(not value.is_relative_to(self.m.REPO), 'Evidence cannot be in Git')
         require(value.parent.is_dir(), 'Private evidence parent must already exist')
         return value

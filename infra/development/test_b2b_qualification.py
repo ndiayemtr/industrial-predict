@@ -43,6 +43,7 @@ class QualificationTests(unittest.TestCase):
         self.root.mkdir()
         self.path = self.root / 'qualification.json'
         self.raw = {'format': 'b2b-isolated-qualification-v1', 'enabled': True,
+            'qualification_cycle': 'cycle-01', 'restore_database': q.RESTORE,
             'qualification_campaign': q.CAMPAIGN, 'synthetic_only': True,
             'mode': 'isolated-qualification', 'runtime_profile': 'b2b-preparation',
             'db_host': '127.0.0.1', 'db_port': 55443, 'database': q.DATABASE,

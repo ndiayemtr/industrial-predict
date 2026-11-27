@@ -130,6 +130,8 @@ pas été contrôlé et approuvé. Ne pas inventer d'OID, d'ID Docker ou d'empre
   "synthetic_only": true,
   "mode": "isolated-qualification",
   "runtime_profile": "b2b-preparation",
+  "qualification_cycle": "cycle-01",
+  "restore_database": "b2b_deploy_restore_4h3",
   "db_host": "127.0.0.1",
   "db_port": 55443,
   "database": "b2b_deploy_qual_4h3",
@@ -186,6 +188,38 @@ et ne lit aucun secret. Un changement d'identité arrête le relais sans reconne
 L'image doit déjà contenir /bin/bash et cat ; leur absence provoquera l'arrêt,
 sans installation ou téléchargement. Le relais ne peut pas compenser un moteur
 Docker ou un administrateur Windows compromis.
+
+## Sélection explicite du cycle de restauration
+
+Le profil de qualification exige les deux champs `qualification_cycle` et
+`restore_database`, sans valeur par défaut. Seuls ces couples sont autorisés :
+
+| Cycle | Destination |
+|---|---|
+| `cycle-01` | `b2b_deploy_restore_4h3` |
+| `cycle-02` | `b2b_deploy_restore_4h3_cycle02` |
+
+Un ancien profil sans ces champs est refusé jusqu'à sa préparation explicite
+par l'opérateur. Aucun profil privé ni ancien reçu n'est réécrit automatiquement.
+La destination choisie est utilisée par l'inventaire et le garde `pg_restore`.
+Cycle, nom, OID et marqueur de destination sont liés au plan, à ses empreintes et
+aux confirmations de chaque opération. Le dossier de preuves doit porter le nom
+du cycle : pour cycle-02, `evidence\cycle-02`, sans réutiliser cycle-01.
+
+Après autorisation distincte du provisioning seulement : relever les noms des
+bases dans le catalogue du cluster isolé et appeler le garde hors connexion
+`Qualification.require_restore_absent(cycle, destination, existing_databases)`.
+Il refuse toute destination déjà présente, même vide. Ce garde ne crée rien et
+ne remplace pas le refus atomique d'un nom concurrent par `CREATE DATABASE` ;
+ne pas adopter une base préexistante, réessayer ou la nettoyer. Après création
+autorisée, relever l'OID réel et attribuer/vérifier un nouveau marqueur approuvé
+avant de finaliser le profil. Ne pas inventer d'OID pour préparer ce profil.
+La restauration exige ensuite cette destination existante, attestée et vide ;
+les contrôles de tables, relations, routines et types résiduels restent actifs.
+
+Conserver intégralement cycle-01 et sa base remplie. Une nouvelle sauvegarde et
+des confirmations distinctes sont nécessaires sous le nouveau plan. Ni ce texte
+ni la sélection d'un cycle n'autorisent création, restauration ou activation.
 
 ## Commandes futures exactes, non exécutées
 
