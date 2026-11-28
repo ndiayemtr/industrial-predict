@@ -93,7 +93,7 @@ describe('Company users in the existing professional shell', () => {
     http.expectOne(URL).flush(PAGE, { headers: HEADERS }); fixture.detectChanges();
     const region = fixture.nativeElement.querySelector('[role="region"]');
     expect(region.getAttribute('tabindex')).toBe('0');
-    expect(fixture.nativeElement.querySelectorAll('thead th')).toHaveLength(4);
+    expect(fixture.nativeElement.querySelectorAll('thead th')).toHaveLength(5);
     expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(fixture.nativeElement.querySelector('caption').textContent).toContain('101');
   });

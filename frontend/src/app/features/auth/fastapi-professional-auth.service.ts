@@ -197,6 +197,21 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     })));
   }
 
+  loadCompanyUserAccess(sessionToken: string, companyId: number, userId: number): Observable<unknown> {
+    if (![companyId, userId].every(id => Number.isSafeInteger(id) && id > 0 && id <= 2147483647)) {
+      return throwError(() => this.failure(403));
+    }
+    return this.request(sessionToken, `/api/v1/professional/users/${userId}/access`, (url, headers) =>
+      this.http.get<unknown>(url, { headers: headers.set('X-Company-ID', String(companyId)),
+        observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+        referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(map(response => {
+        this.response(response, url, 200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+        return response.body;
+      })), true, true);
+  }
+
   loadCompanyUsers(sessionToken: string, companyId: number, page: number): Observable<unknown> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0 || !Number.isSafeInteger(page) || page <= 0) {
       return throwError(() => this.failure(403));

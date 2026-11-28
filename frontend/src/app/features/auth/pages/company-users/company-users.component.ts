@@ -11,15 +11,17 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Subscription } from 'rxjs';
 import { InvitationRow } from '../../company-invitations.model';
 import { DatePipe } from '@angular/common';
+import { CompanyUserAccessComponent } from '../../components/company-user-access/company-user-access.component';
 
 type UsersState = { status: 'loading' } | { status: 'ready'; data: CompanyUsersPage }
   | { status: 'error'; message: string };
 
 @Component({ standalone: true,
-  imports: [PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent, ReactiveFormsModule, DatePipe],
+  imports: [PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent, ReactiveFormsModule, DatePipe, CompanyUserAccessComponent],
   templateUrl: './company-users.component.html', styleUrl: './company-users.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class CompanyUsersComponent {
+  readonly selectedUserId = signal<number | null>(null);
   readonly auth = inject(ProfessionalAuthService);
   readonly state = signal<UsersState>({ status: 'loading' });
   readonly invitationsAvailable = signal(false);
@@ -70,6 +72,7 @@ export class CompanyUsersComponent {
     });
     effect(onCleanup => {
       this.auth.accessCompany(); const page = this.page(); this.reload();
+      this.selectedUserId.set(null);
       this.state.set({ status: 'loading' });
       const request = this.auth.loadCompanyUsers(page).subscribe({
         next: data => this.state.set({ status: 'ready', data }),

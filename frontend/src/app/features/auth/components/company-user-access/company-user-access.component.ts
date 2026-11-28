@@ -1,0 +1,62 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ProfessionalAuthService } from '../../professional-auth.service';
+import { ACCESS_PERMISSION_LABELS, PERSISTED_ROLE_LABELS } from '../../professional-access.model';
+import { CompanyUserAccess } from '../../company-user-access.model';
+
+type AccessState = { status: 'idle' | 'loading' } | { status: 'ready'; data: CompanyUserAccess } | { status: 'error'; message: string };
+@Component({ selector: 'app-company-user-access', standalone: true,
+  templateUrl: './company-user-access.component.html', styleUrl: './company-user-access.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush })
+export class CompanyUserAccessComponent {
+  readonly userId = input<number | null>(null);
+  private readonly auth = inject(ProfessionalAuthService);
+  readonly state = signal<AccessState>({ status: 'idle' });
+  private readonly reload = signal(0);
+  readonly moduleLabels: Record<string, string> = { dashboard: 'Dashboard', companies: 'Entreprises', sites: 'Sites',
+    equipments: 'Équipements', sensors: 'Capteurs', assets: 'Cycle de vie du parc', measurements: 'Mesures', predictions: 'Prédictions',
+    recommendations: 'Recommandations de maintenance', maintenance: 'Interventions de maintenance', users: 'Utilisateurs',
+    invitations: 'Invitations', permissions: 'Gestion des permissions', notifications: 'Notifications', reports: 'Rapports et exports', settings: 'Paramètres' };
+  readonly statusLabels: Record<string, string> = { AUTHORIZED: 'Autorisé — accès général', FORBIDDEN: 'Interdit',
+    UNAVAILABLE: 'Indisponible', PRECONDITION_REQUIRED: 'Condition métier requise' };
+  readonly availabilityLabels: Record<string, string> = { ACTIVE: 'Parcours activé', INACTIVE: 'Non activé dans AUTH-MVP', FUTURE: 'Fonctionnalité future' };
+  readonly reasonLabels: Record<string, string> = {
+    GENERAL_ACCESS_ALLOWED: 'Permission et accès général disponibles. Les ressources restent à vérifier.',
+    MISSING_PERMISSION: 'Une permission requise n’est pas attribuée.', ROLE_INCOMPATIBLE: 'Le rôle technique ne permet pas cette permission.',
+    ACCOUNT_INACTIVE: 'Le compte est suspendu.', MEMBERSHIP_INACTIVE: 'L’appartenance est inactive.',
+    FEATURE_NOT_ACTIVE: 'Le parcours n’est pas activé dans AUTH-MVP.', FEATURE_FUTURE: 'Le parcours n’est pas encore développé.',
+    P101_DATA_AND_PROVENANCE_REQUIRED: 'Des mesures recevables et une provenance vérifiée sont nécessaires. Aucun calcul n’est garanti.',
+    INVITATION_POLICY_REQUIRED: 'La politique d’invitation, le destinataire et les préconditions serveur restent à vérifier.',
+    RECIPIENT_IDENTITY_REQUIRED: 'Une invitation valide et une identification du destinataire sont nécessaires.',
+    INCOHERENT_PERMISSION_SNAPSHOT: 'Les permissions enregistrées sont incompatibles ; aucun accès effectif n’est déduit.',
+  };
+  readonly groups = computed(() => {
+    const state = this.state();
+    if (state.status !== 'ready') return [];
+    return [...new Set(state.data.capabilities.map(c => c.module))].map(module => ({ module,
+      label: this.moduleLabels[module], actions: state.data.capabilities.filter(c => c.module === module) }));
+  });
+  constructor() {
+    effect(onCleanup => {
+      const userId = this.userId(), company = this.auth.accessCompany()?.companyId;
+      const allowed = this.auth.canViewCompanyUsers(); this.reload();
+      if (!userId || !company || !allowed) { this.state.set({ status: 'idle' }); return; }
+      this.state.set({ status: 'loading' });
+      const request = this.auth.loadCompanyUserAccess(userId).subscribe({
+        next: data => this.state.set({ status: 'ready', data }),
+        error: error => this.state.set({ status: 'error', message: error instanceof HttpErrorResponse && error.status === 404
+          ? 'Collaborateur indisponible dans cette entreprise.'
+          : error instanceof HttpErrorResponse && error.status === 401 ? 'Session expirée. Reconnectez-vous.'
+          : error instanceof HttpErrorResponse && error.status === 403 ? 'Consultation refusée pour cette entreprise.'
+          : 'Le détail des accès est indisponible. Aucun droit n’est affiché.' }),
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+  }
+  refresh(): void { this.reload.update(n => n + 1); }
+  roleLabel(role: string): string { return PERSISTED_ROLE_LABELS[role as keyof typeof PERSISTED_ROLE_LABELS] ?? 'Rôle non référencé'; }
+  permissionLabel(permission: string): string {
+    if (permission === 'predictions:analyze') return 'Exécuter une analyse statistique P101';
+    return ACCESS_PERMISSION_LABELS[permission as keyof typeof ACCESS_PERMISSION_LABELS] ?? 'Permission non référencée';
+  }
+}

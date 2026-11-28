@@ -1,0 +1,51 @@
+@let result = state();
+@if (result.status !== 'idle') {
+  <section id="collaborator-access-panel" aria-labelledby="collaborator-access-title" [attr.aria-busy]="result.status === 'loading'">
+    <h2 id="collaborator-access-title">Détail des accès — utilisateur nº {{ userId() }}</h2>
+    <p>Consultation uniquement. Cette page n’attribue ni ne retire de permissions.</p>
+    @if (result.status === 'loading') { <p role="status">Chargement du détail des accès…</p> }
+    @else if (result.status === 'error') {
+      <p role="alert">{{ result.message }}</p><button type="button" (click)="refresh()">Réessayer</button>
+    } @else if (result.status === 'ready') {
+      <dl>
+        <dt>Rôle technique</dt><dd>{{ roleLabel(result.data.role) }} — <code>{{ result.data.role }}</code></dd>
+        <dt>Compte</dt><dd>{{ result.data.accountState === 'active' ? 'Actif' : 'Suspendu' }}</dd>
+        <dt>Appartenance</dt><dd>{{ result.data.membershipState === 'active' ? 'Active' : 'Inactive' }}</dd>
+        <dt>Périmètre</dt><dd>Entreprise entière nº {{ result.data.companyId }}. Aucune restriction individuelle par site ou équipement n’est configurée dans ce modèle.</dd>
+      </dl>
+      <p>L’autorisation sur une ressource précise n’a pas été évaluée. Une permission ne garantit ni l’accès à tout objet demandé, ni la disponibilité des données ou des préconditions métier.</p>
+      <h3>Permissions attribuées</h3>
+      <ul>@for (permission of result.data.assignedPermissions; track permission) {
+        <li>{{ permissionLabel(permission) }} — <code>{{ permission }}</code></li>
+      } @empty { <li>Aucune permission attribuée.</li> }</ul>
+      <h3>Permissions effectives dans cette entreprise</h3>
+      <ul>@for (permission of result.data.effectivePermissions; track permission) { <li><code>{{ permission }}</code></li> }
+      @empty { <li>Aucune permission effective.</li> }</ul>
+      @if (result.data.incompatibilities.length) {
+        <p role="alert">Incompatibilités détectées : {{ result.data.incompatibilities.join(', ') }}. Aucun droit incompatible n’est considéré comme effectif.</p>
+      }
+      <h3>Modules et actions</h3>
+      <p>« Autorisé » décrit l’accès général. « Interdit » indique un droit absent ou incompatible. « Indisponible » indique un parcours non activé. « Condition métier requise » impose une vérification supplémentaire.</p>
+      @for (group of groups(); track group.module) {
+        <h4>{{ group.label }}</h4>
+        <div class="table-scroll" role="region" [attr.aria-label]="'Capacités — ' + group.label" tabindex="0">
+          <table><caption>Actions — {{ group.label }}</caption>
+            <thead><tr><th scope="col">Action</th><th scope="col">Permissions requises</th><th scope="col">État</th><th scope="col">Disponibilité et explication</th></tr></thead>
+            <tbody>@for (action of group.actions; track action.action) {
+              <tr><th scope="row">{{ action.label }}</th>
+                <td>@for (permission of action.requiredPermissions; track permission) { <code>{{ permission }}</code> }
+                  @empty { {{ action.permissionStatus === 'NOT_DEFINED' ? 'Contrat d’autorisation non défini' : 'Session et appartenance actives' }} }
+                  @if (action.roleCompatible === false) { <p>Incompatible avec ce rôle.</p> }
+                </td>
+                <td>{{ statusLabels[action.status] }}<code>{{ action.status }}</code></td>
+                <td>{{ availabilityLabels[action.availability] }}<p>{{ reasonLabels[action.reason] || action.reason }}</p></td>
+              </tr>
+            }</tbody>
+          </table>
+        </div>
+      }
+      <p>Catalogue {{ result.data.catalogVersion }}. Les états concernent AUTH-MVP, pas les routes historiques.</p>
+      <button type="button" (click)="refresh()">Actualiser le détail des accès</button>
+    }
+  </section>
+}

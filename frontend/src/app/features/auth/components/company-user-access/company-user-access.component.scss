@@ -1,0 +1,10 @@
+:host { display: block; }
+section { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border-basic-color-3, #ccc); border-radius: .5rem; }
+dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 3fr; gap: .65rem; }
+dd { margin: 0; }
+code { display: block; overflow-wrap: anywhere; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; min-width: 40rem; border-collapse: collapse; }
+th, td { padding: .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-basic-color-3, #ccc); }
+caption { text-align: left; padding: .5rem; }
+@media (max-width: 40rem) { dl { grid-template-columns: 1fr; } }

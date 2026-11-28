@@ -19,6 +19,7 @@ from app.api.routes.professional_business import BUSINESS_PATH, create_professio
 from app.api.routes.professional_predictions import create_professional_predictions_router
 from app.api.routes.professional_access import ACCESS_PATH, create_professional_access_router
 from app.api.routes.company_users import COMPANY_USERS_PATH, create_company_users_router
+from app.api.routes.company_user_access import USER_ACCESS_PATH, create_company_user_access_router
 from app.api.routes.company_invitations import (INVITATION_PATH, ACCEPT_PATH, ACCEPT_READINESS, IDENTITY_PATH, REGISTER_PATH,
     create_company_invitations_router)
 from app.b2b_runtime import create_route_runtime
@@ -58,6 +59,8 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     login = LocalPasswordLogin(runtime=runtime, qualification_guard=profile.qualification_guard, enabled=True)
     invitation_binding = invitations(runtime, login) if invitations is not None else None
     app.include_router(create_company_invitations_router(runtime=runtime, profile=profile, binding=invitation_binding))
+    app.include_router(create_company_user_access_router(runtime=runtime, profile=profile,
+        invitations_installed=invitation_binding is not None))
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
     app.include_router(create_professional_predictions_router(runtime=runtime, profile=profile))
     install_local_auth(app, login=login, profile=profile)
@@ -73,13 +76,14 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
             return JSONResponse({'detail': 'LOCAL_RUNTIME_UNAVAILABLE'}, status_code=503, headers=HEADERS)
         path = request.url.path
         business = BUSINESS_PATH.fullmatch(path) is not None
+        user_access_read = request.method == 'GET' and USER_ACCESS_PATH.fullmatch(path) is not None
         prediction_read = request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/predictions', path) is not None
         p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not business and not user_access_read and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
