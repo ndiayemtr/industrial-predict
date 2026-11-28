@@ -1,15 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ProfessionalAuthService } from '../../professional-auth.service';
 import { ACCESS_PERMISSION_LABELS, PERSISTED_ROLE_LABELS } from '../../professional-access.model';
 import { CompanyUserAccess } from '../../company-user-access.model';
 
 type AccessState = { status: 'idle' | 'loading' } | { status: 'ready'; data: CompanyUserAccess } | { status: 'error'; message: string };
-@Component({ selector: 'app-company-user-access', standalone: true,
+@Component({ selector: 'app-company-user-access', standalone: true, imports: [CdkTrapFocus],
   templateUrl: './company-user-access.component.html', styleUrl: './company-user-access.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class CompanyUserAccessComponent {
   readonly userId = input<number | null>(null);
+  readonly closed = output<void>();
+  readonly openModules = signal<ReadonlySet<string>>(new Set());
   private readonly auth = inject(ProfessionalAuthService);
   readonly state = signal<AccessState>({ status: 'idle' });
   private readonly reload = signal(0);
@@ -17,8 +20,8 @@ export class CompanyUserAccessComponent {
     equipments: 'Équipements', sensors: 'Capteurs', assets: 'Cycle de vie du parc', measurements: 'Mesures', predictions: 'Prédictions',
     recommendations: 'Recommandations de maintenance', maintenance: 'Interventions de maintenance', users: 'Utilisateurs',
     invitations: 'Invitations', permissions: 'Gestion des permissions', notifications: 'Notifications', reports: 'Rapports et exports', settings: 'Paramètres' };
-  readonly statusLabels: Record<string, string> = { AUTHORIZED: 'Autorisé — accès général', FORBIDDEN: 'Interdit',
-    UNAVAILABLE: 'Indisponible', PRECONDITION_REQUIRED: 'Condition métier requise' };
+  readonly statusLabels: Record<string, string> = { AUTHORIZED: 'Autorisé', FORBIDDEN: 'Interdit',
+    UNAVAILABLE: 'Non disponible', PRECONDITION_REQUIRED: 'Condition requise' };
   readonly availabilityLabels: Record<string, string> = { ACTIVE: 'Parcours activé', INACTIVE: 'Non activé dans AUTH-MVP', FUTURE: 'Fonctionnalité future' };
   readonly reasonLabels: Record<string, string> = {
     GENERAL_ACCESS_ALLOWED: 'Permission et accès général disponibles. Les ressources restent à vérifier.',
@@ -33,17 +36,25 @@ export class CompanyUserAccessComponent {
   readonly groups = computed(() => {
     const state = this.state();
     if (state.status !== 'ready') return [];
-    return [...new Set(state.data.capabilities.map(c => c.module))].map(module => ({ module,
-      label: this.moduleLabels[module], actions: state.data.capabilities.filter(c => c.module === module) }));
+    return [...new Set(state.data.capabilities.map(c => c.module))].map(module => {
+      const actions = state.data.capabilities.filter(c => c.module === module);
+      return { module, label: this.moduleLabels[module] ?? module, actions,
+        counts: Object.keys(this.statusLabels).map(status => ({ status, count: actions.filter(c => c.status === status).length }))
+          .filter(item => item.count > 0) };
+    });
   });
   constructor() {
     effect(onCleanup => {
       const userId = this.userId(), company = this.auth.accessCompany()?.companyId;
       const allowed = this.auth.canViewCompanyUsers(); this.reload();
+      this.openModules.set(new Set());
       if (!userId || !company || !allowed) { this.state.set({ status: 'idle' }); return; }
       this.state.set({ status: 'loading' });
       const request = this.auth.loadCompanyUserAccess(userId).subscribe({
-        next: data => this.state.set({ status: 'ready', data }),
+        next: data => {
+          this.openModules.set(new Set(data.capabilities.some(c => c.module === 'predictions') ? ['predictions'] : []));
+          this.state.set({ status: 'ready', data });
+        },
         error: error => this.state.set({ status: 'error', message: error instanceof HttpErrorResponse && error.status === 404
           ? 'Collaborateur indisponible dans cette entreprise.'
           : error instanceof HttpErrorResponse && error.status === 401 ? 'Session expirée. Reconnectez-vous.'
@@ -51,6 +62,15 @@ export class CompanyUserAccessComponent {
           : 'Le détail des accès est indisponible. Aucun droit n’est affiché.' }),
       });
       onCleanup(() => request.unsubscribe());
+    });
+  }
+  toggleModule(module: string, event: Event): void {
+    const open = (event.target as HTMLDetailsElement).open;
+    if (this.openModules().has(module) === open) return;
+    this.openModules.update(current => {
+      const next = new Set(current);
+      if (open) next.add(module); else next.delete(module);
+      return next;
     });
   }
   refresh(): void { this.reload.update(n => n + 1); }

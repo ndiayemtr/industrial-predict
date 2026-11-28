@@ -101,4 +101,4 @@
     </nav>
   }
 </section>
-@if (selectedUserId(); as userId) { <app-company-user-access [userId]="userId" /> }
+@if (selectedUserId(); as userId) { <app-company-user-access [userId]="userId" (closed)="selectedUserId.set(null)" /> }

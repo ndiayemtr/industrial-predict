@@ -1,10 +1,53 @@
-:host { display: block; }
-section { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border-basic-color-3, #ccc); border-radius: .5rem; }
-dl { display: grid; grid-template-columns: minmax(8rem, 1fr) 3fr; gap: .65rem; }
-dd { margin: 0; }
-code { display: block; overflow-wrap: anywhere; }
-.table-scroll { overflow-x: auto; }
-table { width: 100%; min-width: 40rem; border-collapse: collapse; }
-th, td { padding: .65rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border-basic-color-3, #ccc); }
-caption { text-align: left; padding: .5rem; }
-@media (max-width: 40rem) { dl { grid-template-columns: 1fr; } }
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+
+:host { display: block; color: tokens.$text-primary; overflow-wrap: anywhere; }
+.panel-backdrop { position: fixed; inset: 0; background: rgb(20 36 61 / 40%); z-index: 1100; }
+section {
+  position: fixed; inset: 0 0 0 auto; z-index: 1101;
+  width: min(54rem, 100%); box-sizing: border-box; min-width: 0;
+  display: flex; flex-direction: column; background: tokens.$surface-background;
+  box-shadow: -0.5rem 0 2rem rgb(20 36 61 / 18%);
+}
+.panel-header { display: flex; align-items: start; justify-content: space-between; gap: tokens.$space-md;
+  padding: tokens.$space-lg; border-bottom: 1px solid tokens.$border-color; flex-shrink: 0; }
+h2 { margin: 0; font-size: tokens.$font-size-title; }
+.panel-header p { margin: tokens.$space-xs 0 0; color: tokens.$text-secondary; }
+.secondary-button { @include actions.navigation-action(); }
+.panel-content { overflow-y: auto; overscroll-behavior: contain; padding: tokens.$space-lg; min-height: 0; }
+.notice { margin-top: 0; padding: tokens.$space-md; border-radius: tokens.$border-radius; background: tokens.$content-background; }
+.resource-notice, footer { color: tokens.$text-secondary; font-size: tokens.$font-size-small; }
+dl, dd { margin: 0; }
+dt { font-weight: 600; margin-bottom: tokens.$space-xs; }
+.collaborator-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: tokens.$space-md; }
+.scope { grid-column: 1 / -1; }
+code { display: block; overflow-wrap: anywhere; font-size: tokens.$font-size-small; }
+details { border: 1px solid tokens.$border-color; border-radius: tokens.$border-radius; margin-block: tokens.$space-sm; }
+summary { padding: tokens.$space-md; cursor: pointer; }
+summary:focus-visible { outline: 2px solid tokens.$navigation-active; outline-offset: 2px; }
+details[open] > summary { border-bottom: 1px solid tokens.$border-color; }
+.permission-details > :not(summary) { margin-inline: tokens.$space-md; }
+.group-heading { display: inline; }
+.group-name { font-weight: 600; }
+.action-count { margin-left: tokens.$space-sm; color: tokens.$text-secondary; font-size: tokens.$font-size-small; white-space: nowrap; }
+.status-summary { display: flex; flex-wrap: wrap; gap: tokens.$space-xs; margin-top: tokens.$space-sm; }
+.status-badge { display: inline-block; padding: tokens.$space-xs tokens.$space-sm; border-radius: tokens.$border-radius;
+  background: tokens.$content-background; color: tokens.$text-secondary; font-size: tokens.$font-size-small; }
+.status-badge[data-status='AUTHORIZED'] { background: #edf6f0; color: #24583a; }
+.status-badge[data-status='FORBIDDEN'] { background: #fbefef; color: #873838; }
+.status-badge[data-status='PRECONDITION_REQUIRED'] { background: #fff5df; color: #795408; }
+.action-list { list-style: none; margin: 0; padding: tokens.$space-md; display: grid; gap: tokens.$space-md; }
+.action-card { min-width: 0; padding-bottom: tokens.$space-md; border-bottom: 1px solid tokens.$border-color; }
+.action-card:last-child { padding-bottom: 0; border-bottom: 0; }
+.action-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: tokens.$space-sm; }
+h4 { margin: 0; }
+.technical-status { color: tokens.$text-secondary; margin-block: tokens.$space-xs tokens.$space-md; }
+.action-detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: tokens.$space-md; font-size: tokens.$font-size-small; }
+.action-detail p { margin: tokens.$space-xs 0 0; }
+footer { margin-top: tokens.$space-lg; }
+@media (max-width: 40rem) {
+  .panel-header, .panel-content { padding: tokens.$space-md; }
+  .panel-header { flex-wrap: wrap; }
+  .collaborator-summary, .action-detail { grid-template-columns: minmax(0, 1fr); }
+  h2 { font-size: 1.5rem; }
+}
