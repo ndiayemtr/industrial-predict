@@ -21,18 +21,17 @@ import { predictionPresentation } from '../../utils/prediction-display';
 import { predictionNavigationParams } from '../../utils/prediction-navigation';
 import { P101SimulationComponent } from '../../components/p101-simulation/p101-simulation.component';
 import { SimulationEquipment } from '../../models/p101-simulation.model';
-import { P101_REAL_ANALYSIS_UNAVAILABLE } from '../../models/p101-analysis.model';
+import { P101AnalysisComponent } from '../../components/p101-analysis/p101-analysis.component';
 
 type ScopeKey = 'company_id' | 'site_id' | 'equipment_id';
 
 @Component({
   selector: 'app-predictions-list', standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, PageHeaderComponent, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent, PredictionDetailsComponent, P101SimulationComponent],
+  imports: [RouterLink, ReactiveFormsModule, PageHeaderComponent, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent, PredictionDetailsComponent, P101SimulationComponent, P101AnalysisComponent],
   providers: [PredictionsListFacade], changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './predictions-list.component.html', styleUrl: './predictions-list.component.scss'
 })
 export class PredictionsListComponent {
-  readonly realAnalysis = P101_REAL_ANALYSIS_UNAVAILABLE;
   readonly facade = inject(PredictionsListFacade);
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);

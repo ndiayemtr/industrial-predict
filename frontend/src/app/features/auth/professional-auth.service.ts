@@ -12,6 +12,7 @@ import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.m
 import { ProfessionalAccess, parseProfessionalAccess } from './professional-access.model';
 import { CompanyUsersPage, parseCompanyUsers } from './company-users.model';
 import { InvitationOperation, parseInvitationResponse } from './company-invitations.model';
+import { P101AnalysisRequest, P101AnalysisResponse, parseP101Response, validateP101Request } from '../predictions/models/p101-analysis.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -24,6 +25,7 @@ export class ProfessionalAuthService {
   private token: string | null = null;
   private expiresAt = 0;
   private generation = 0;
+  private companyGeneration = 0;
   private pending: Subscription | null = null;
   private popup: Window | null = null;
   private messageListener: ((event: MessageEvent<unknown>) => void) | null = null;
@@ -51,6 +53,7 @@ export class ProfessionalAuthService {
   });
   selectCompany(companyId: number): boolean {
     if (!this.dashboardCompanies().some(c => c.companyId === companyId)) return false;
+    if (this.selectedCompany() !== companyId) this.companyGeneration++;
     this.selectedCompany.set(companyId);
     return true;
   }
@@ -60,6 +63,7 @@ export class ProfessionalAuthService {
   });
   selectAccessCompany(companyId: number): boolean {
     if (!this.profile()?.companies.some(c => c.companyId === companyId)) return false;
+    if (this.selectedCompany() !== companyId) this.companyGeneration++;
     this.selectedCompany.set(companyId);
     return true;
   }
@@ -195,16 +199,43 @@ export class ProfessionalAuthService {
         }));
     });
   }
+  canAnalyzeP101(companyId: number): boolean {
+    const company = this.activeCompany();
+    return this.localEnabled() && this.authenticated() && this.backendReady() && Date.now() < this.expiresAt
+      && company?.companyId === companyId
+      && ['predictions:read', 'predictions:analyze', 'assets:read', 'measurements:read']
+        .every(permission => company.permissions.some(p => p === permission));
+  }
+
+  analyzeP101(equipmentId: number, body: P101AnalysisRequest): Observable<P101AnalysisResponse> {
+    return defer(() => {
+      validateP101Request(equipmentId, body);
+      const token = this.token, generation = this.generation, companyGeneration = this.companyGeneration;
+      if (!this.authenticated() || !token || Date.now() >= this.expiresAt) return throwError(() => new HttpErrorResponse({ status: 401 }));
+      if (!this.canAnalyzeP101(body.company_id)) return throwError(() => new HttpErrorResponse({ status: 403 }));
+      if (!this.backend?.analyzeP101) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      const companyId = body.company_id, targetId = body.target_measurement_id;
+      return this.backend.analyzeP101(token, equipmentId, body).pipe(map(value => {
+        if (generation !== this.generation || companyGeneration !== this.companyGeneration || !this.canAnalyzeP101(companyId)) throw new HttpErrorResponse({ status: 403 });
+        return parseP101Response(value, equipmentId, targetId);
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+        return throwError(() => error);
+      }));
+    });
+  }
+
   readBusiness(path: string): Observable<HttpResponse<unknown>> {
     return defer(() => {
       const company = this.activeCompany();
       const token = this.token;
       const generation = this.generation;
+      const companyGeneration = this.companyGeneration;
       if (!this.authenticated() || !this.backendReady() || !company || !token || !this.backend?.readBusiness) {
         return throwError(() => new HttpErrorResponse({ status: 401 }));
       }
       return this.backend.readBusiness(token, company.companyId, path).pipe(map(response => {
-        if (generation !== this.generation || this.activeCompany()?.companyId !== company.companyId) throw new HttpErrorResponse({ status: 403 });
+        if (generation !== this.generation || companyGeneration !== this.companyGeneration || this.activeCompany()?.companyId !== company.companyId) throw new HttpErrorResponse({ status: 403 });
         return response;
       }), catchError(error => {
         if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });

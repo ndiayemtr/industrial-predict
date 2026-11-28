@@ -1,0 +1,9 @@
+:host { display: block; margin-block: 1.5rem; }
+section { border: 1px solid var(--border-basic-color-3, #ccc); border-radius: .5rem; padding: 1rem; }
+fieldset { display: grid; gap: .65rem; min-width: 0; }
+select, input { width: 100%; min-width: 0; padding: .6rem; }
+button { justify-self: start; padding: .65rem 1rem; }
+.analysis-result { overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+dd { margin: 0; }
+@media (max-width: 40rem) { dl { grid-template-columns: 1fr; } }

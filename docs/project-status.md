@@ -1,5 +1,14 @@
 # Industrial Predict AI - Project Status
 
+P101-UI-01 : page Prédictions raccordée au shell professionnel dans les sources,
+avec permissions distinctes de lecture et d'analyse, capteur thermique, mesure
+cible, cutoff UTC et panneau des résultats non persistés. AUTH-MVP monte uniquement
+l'historique et le POST P101 avec son runtime existant. Sans provenance qualifiée,
+l'analyse reste fermée avec 503 ; aucun résultat industriel DEV n'est annoncé.
+Les tests Angular utilisent des réponses simulées et les tests backend des doubles
+SQL/session. Aucune publication, modification PostgreSQL, attribution de droit,
+activation ou redémarrage DEV. Voir [rapport et recette](p101-ui-01.md).
+
 AUTH-B2B-RUNTIME-1 : authentification Google/session et autorisation des routes
 prioritaires implémentées, non validées avec un fournisseur réel. Fournisseur SQL
 CurrentCaller frais, périmètre limité aux entreprises autorisées et recontrôle

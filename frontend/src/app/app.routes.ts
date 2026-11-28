@@ -84,7 +84,7 @@ export const PREPARATION_ROUTES: Routes = [
       { path: 'utilisateurs', title: 'Utilisateurs | Industrial Predict AI',
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () => import('./features/auth/pages/company-users/company-users.component').then(m => m.CompanyUsersComponent) },
-      ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance'].includes(route.path ?? ''))
+      ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions'].includes(route.path ?? ''))
         .map(route => ({ ...route, runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const })),
       { path: 'dashboard', canActivate: [professionalHomeGuard], children: [] },
       { path: '', pathMatch: 'full', canActivate: [professionalHomeGuard], children: [] },

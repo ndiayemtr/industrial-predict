@@ -136,19 +136,14 @@ describe('Predictions list with isolated routing and HTTP fixtures', () => {
     http.expectNone(() => true);
   });
 
-  it('keeps real analysis visibly unavailable without an HTTP action, including after clearing equipment', async () => {
+  it('keeps analysis closed without a professional grant, including after clearing equipment', async () => {
     await ready();
     const check = () => {
       const title = root().querySelector('#p101-real-title')!;
       const section = title.closest('section')!;
-      const action = section.querySelector<HTMLButtonElement>('button')!;
       expect(section.getAttribute('aria-labelledby')).toBe(title.id);
-      expect(action.type).toBe('button');
-      expect(action.disabled).toBe(true);
-      expect(action.getAttribute('aria-describedby')).toBe('p101-real-unavailable');
-      expect(root().querySelector('#p101-real-unavailable')?.textContent).toContain('API sécurisée');
-      expect(c.realAnalysis.status).toBe('unavailable');
-      action.click();
+      expect(section.querySelector<HTMLFieldSetElement>('fieldset')!.disabled).toBe(true);
+      section.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
       http.expectNone(() => true);
     };
     check();
@@ -460,7 +455,7 @@ describe('Predictions list with isolated routing and HTTP fixtures', () => {
     await settle();
     expect(event.defaultPrevented).toBe(true);
     http.expectNone(() => true);
-    expect(root().querySelector('button[type="submit"]')).toBeNull();
+    expect(root().querySelector('form')!.querySelector('button[type="submit"]')).toBeNull();
   });
   it('focuses the error summary, preserves results on invalid drafts and allows correction', async () => {
     await ready();

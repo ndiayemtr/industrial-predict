@@ -34,6 +34,7 @@ export class SidebarComponent {
     return NAVIGATION_ITEMS.map(item => {
       if (item.status !== 'available') return item;
       if (item.id === 'dashboard' && company) return { ...item, path: `/entreprises/${company.companyId}/dashboard` as const };
+      if (item.id === 'predictions' && this.auth.accessCompany()?.permissions.includes('predictions:read')) return item;
       const permission = WORKSPACE_PERMISSIONS[item.id];
       if (company && permission && company.permissions.some(p => p === permission)) return item;
       return { id: item.id, label: item.label, status: 'coming-soon' as const };

@@ -13,12 +13,14 @@ def require_b2b_integration():
     raise HTTPException(503, 'B2B_INTEGRATION_REQUIRED')
 
 
-def create_p101_analysis_router(*, service=None, session_resolver=None):
+def create_p101_analysis_router(*, service=None, session_resolver=None, request_guard=None):
     router = APIRouter(prefix='/equipments', tags=['P101'])
 
     @router.post('/{equipment_id}/p101-analysis', response_model=AnalysisResponse)
     def analyze(data: AnalysisRequest, request: Request, equipment_id: int = Path(gt=0)):
         try:
+            if request_guard is not None:
+                request_guard(request, data)
             if service is None and session_resolver is None:
                 runtime, reference = session_runtime(request)
                 return runtime.analyze(reference=reference, equipment_id=equipment_id, request=data)

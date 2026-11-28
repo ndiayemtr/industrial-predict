@@ -1,5 +1,20 @@
 # P101-INTEGRATION-1 — analyse applicative sans persistance
 
+## P101-UI-01 — raccordement professionnel dans les sources
+
+AUTH-MVP dispose désormais d'un adaptateur explicite pour l'historique et le
+POST P101, sans monter le CRUD historique ni installer un second runtime B2B.
+Le routeur P101 accepte une garde de requête serveur supplémentaire ; le profil
+local réutilise son propre runtime et résolveur de session. Le vérificateur de
+provenance peut être injecté par l'assemblage serveur, mais reste absent par
+défaut et n'est pas fourni par le lanceur. Une requête autorisée reste donc
+fermée au calcul avec HTTP 503. Angular affiche les résultats non persistés
+dans un panneau distinct ; les résultats positifs de ses tests sont simulés.
+Voir [P101-UI-01](../../../../docs/p101-ui-01.md) pour les contrats, tests,
+blocages de données/provenance et la recette DEV ultérieure non exécutée.
+Les sections historiques ci-dessous ne constituent pas l'état du montage local
+actuel. Aucune publication ni activation DEV n'a été effectuée dans ce lot.
+
 Actualisation AUTH-B2B-RUNTIME-1 : le point d'entrée par défaut utilise désormais
 la session opaque et le runtime B2B concret. Sans session il renvoie 401; sans
 assemblage qualifié ou sans vérificateur de provenance il reste fermé avec 503.

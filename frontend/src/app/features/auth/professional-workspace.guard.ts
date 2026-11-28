@@ -5,6 +5,7 @@ import { ProfessionalAuthService } from './professional-auth.service';
 export const WORKSPACE_PERMISSIONS: Record<string, string> = {
   companies: 'companies:read', sites: 'assets:read', equipments: 'assets:read',
   sensors: 'assets:read', measurements: 'measurements:read', maintenance: 'assets:read',
+  predictions: 'predictions:read',
 };
 
 export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => {
@@ -27,15 +28,17 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
   }
   const requested = tree.queryParamMap.getAll('company_id');
   if (requested.length > 1 || (requested.length === 1 && (!/^[1-9]\d*$/.test(requested[0])
-      || !Number.isSafeInteger(Number(requested[0])) || !auth.selectCompany(Number(requested[0]))))) {
+    || !Number.isSafeInteger(Number(requested[0])) || !(segments[0] === 'predictions'
+      ? auth.selectAccessCompany(Number(requested[0])) : auth.selectCompany(Number(requested[0])))))) {
     return router.createUrlTree(['/acces-refuse']);
   }
-  const company = auth.activeCompany();
+  const company = segments[0] === 'predictions' ? auth.accessCompany() : auth.activeCompany();
   if (segments[0] === 'companies' && segments.length === 3 && segments[2] === 'edit'
     && /^[1-9]\d*$/.test(segments[1]) && company?.permissions.includes('companies:read')
     && auth.canUpdateCompany(Number(segments[1]))) return true;
   const permission = WORKSPACE_PERMISSIONS[segments[0]];
   if (company && permission && company.permissions.some(p => p === permission)
+    && (segments[0] !== 'predictions' || segments.length === 1)
     && (segments.length === 1 || (segments.length === 2 && /^[1-9]\d*$/.test(segments[1])))) {
     if (segments.length === 1 && !requested.length && segments[0] !== 'companies') {
       tree.queryParams = { ...tree.queryParams, company_id: company.companyId };

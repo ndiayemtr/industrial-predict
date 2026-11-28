@@ -86,6 +86,85 @@ describe('Local password in the existing professional Angular application', () =
     expect(req.request.headers.get('Authorization')).toBe('Bearer ' + token);
     req.flush(profile, { headers: HEADERS }); TestBed.tick();
   }
+  const p101Body = { company_id: 101, site_id: 202, sensor_id: 404, target_measurement_id: 11,
+    cutoff_utc: '2026-11-27T12:00:00.123456Z' };
+  const p101Outcome = { equipment_id: 303, target_measurement_id: 11, protocol_version: 'p101-dev-stat-v1',
+    persisted: false, synthetic: false, provenance_source: 'HTTP double',
+    status: 'ABSTAINED', reason: 'INSUFFICIENT_HISTORY', reference_count: 2 };
+  function p101Login(analyze = true, secondCompany = false) {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    const permissions = [...PROFILE.companies[0].permissions, 'predictions:read', ...(analyze ? ['predictions:analyze'] : [])];
+    me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], permissions },
+      ...(secondCompany ? [{ ...PROFILE.companies[0], companyId: 102, permissions }] : [])] });
+    if (secondCompany) auth.selectCompany(101);
+  }
+  it('opens Predictions only with the company read grant and keeps analysis separately granted', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued(); me();
+    expect(TestBed.inject(Router).serializeUrl(workspace('/predictions?company_id=101') as UrlTree)).toBe('/acces-refuse');
+    auth.refreshProfile(); me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], permissions: [...PROFILE.companies[0].permissions, 'predictions:read'] }] });
+    expect(workspace('/predictions?company_id=101')).toBe(true);
+    expect(auth.canAnalyzeP101(101)).toBe(false);
+    const sidebar = TestBed.runInInjectionContext(() => new SidebarComponent());
+    expect(sidebar.items().find(i => i.id === 'predictions')?.status).toBe('available');
+    expect(workspace('/predictions?company_id=999') instanceof UrlTree).toBe(true);
+    const shell = PREPARATION_ROUTES.find(route => route.path === '' && route.children)!;
+    expect(shell.children!.find(r => r.path === 'predictions')?.loadChildren).toBe(routes[0].children!.find(r => r.path === 'predictions')?.loadChildren);
+  });
+  it('does not require Dashboard grants merely to enter Predictions', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], permissions: ['predictions:read'] }] });
+    expect(workspace('/predictions?company_id=101')).toBe(true);
+    expect(auth.canAnalyzeP101(101)).toBe(false);
+    const sidebar = TestBed.runInInjectionContext(() => new SidebarComponent());
+    expect(sidebar.items().find(i => i.id === 'predictions')?.status).toBe('available');
+    expect(workspace('/predictions/12?company_id=101') instanceof UrlTree).toBe(true);
+  });
+  it('authenticates only the exact prediction read and P101 write with request-local bearer', () => {
+    p101Login();
+    TestBed.inject(HttpClient).get('/api/v1/equipments/303/predictions', { params: { page: 1 } }).subscribe();
+    const history = http.expectOne(ORIGIN + '/api/v1/equipments/303/predictions?page=1');
+    expect(history.request.headers.get('Authorization')).toBe('Bearer ' + token);
+    expect(history.request.headers.get('X-Company-ID')).toBe('101'); history.flush({}, { headers: HEADERS });
+    let result: unknown;
+    auth.analyzeP101(303, p101Body).subscribe(value => result = value);
+    const request = http.expectOne(ORIGIN + '/api/v1/equipments/303/p101-analysis');
+    expect(request.request.method).toBe('POST'); expect(request.request.body).toEqual(p101Body);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer ' + token);
+    expect(request.request.headers.get('X-Company-ID')).toBe('101');
+    expect(request.request.credentials).toBe('omit'); expect(request.request.redirect).toBe('error');
+    expect(request.request.mode).toBe('same-origin'); expect(request.request.cache).toBe('no-store');
+    request.flush(p101Outcome, { headers: HEADERS }); expect(result).toEqual(p101Outcome);
+    for (const path of ['https://foreign.invalid/api/v1/equipments/303/predictions', '/api/v1/equipments/303/recommendations']) {
+      TestBed.inject(HttpClient).get(path).subscribe();
+      const foreign = http.expectOne(path); expect(foreign.request.headers.has('Authorization')).toBe(false); foreign.flush({});
+    }
+    TestBed.inject(HttpClient).post('/api/v1/equipments/303/p101-analysis', p101Body).subscribe();
+    const generic = http.expectOne('/api/v1/equipments/303/p101-analysis');
+    expect(generic.request.headers.has('Authorization')).toBe(false); generic.flush({});
+  });
+  it('refuses analysis without a grant, wrong company and browser-supplied provenance before transport', () => {
+    p101Login(false); let status = 0;
+    auth.analyzeP101(303, p101Body).subscribe({ error: e => status = e.status }); expect(status).toBe(403);
+    auth.analyzeP101(303, { ...p101Body, company_id: 999 }).subscribe({ error: e => status = e.status }); expect(status).toBe(403);
+    let invalid = false;
+    auth.analyzeP101(303, { ...p101Body, ...{ synthetic: false } }).subscribe({ error: e => invalid = e instanceof TypeError });
+    expect(invalid).toBe(true); http.expectNone(() => true);
+  });
+  it.each([401, 403, 422, 503])('preserves P101 HTTP %s and does not reflect private server diagnostics', status => {
+    p101Login(); let errorStatus = 0, errorText = '';
+    auth.analyzeP101(303, p101Body).subscribe({ error: e => { errorStatus = e.status; errorText = JSON.stringify(e); } });
+    http.expectOne(ORIGIN + '/api/v1/equipments/303/p101-analysis').flush({ detail: 'private diagnostic' }, { status, statusText: 'Failure' });
+    expect(errorStatus).toBe(status); expect(errorText).not.toContain('private diagnostic');
+    if (status === 401) expect(auth.authenticated()).toBe(false);
+    else { expect(auth.authenticated()).toBe(true); expect(auth.backendReady()).toBe(true); }
+  });
+  it.each(['logout', 'company', 'company-return'])('refuses late P101 responses after %s', change => {
+    p101Login(true, true); let value: unknown, status = 0;
+    auth.analyzeP101(303, p101Body).subscribe({ next: v => value = v, error: e => status = e.status });
+    const pending = http.expectOne(ORIGIN + '/api/v1/equipments/303/p101-analysis');
+    if (change === 'logout') auth.reset(); else { auth.selectCompany(102); if (change === 'company-return') auth.selectCompany(101); }
+    pending.flush(p101Outcome, { headers: HEADERS }); expect(value).toBeUndefined(); expect(status).toBe(403);
+  });
   it('keeps brand paragraphs readable under the actual Nebular typography rule', () => {
     const previousClass = document.body.className;
     const typography = document.createElement('style');

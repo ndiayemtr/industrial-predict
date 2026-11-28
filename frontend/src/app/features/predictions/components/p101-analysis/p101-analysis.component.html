@@ -1,0 +1,56 @@
+<section aria-labelledby="p101-real-title">
+  <h2 id="p101-real-title">Analyse statistique thermique P101</h2>
+  <p>Détection d’une anomalie thermique sur des mesures existantes. Le score 0/1 n’est pas une probabilité de panne future.</p>
+  <p>Une cible et dix références quotidiennes sont nécessaires. Le serveur sélectionne et vérifie les références, leur qualité et leur provenance.</p>
+  @if (!equipment()) {
+    <p>Sélectionnez une entreprise, un site et un équipement autorisés.</p>
+  } @else if (!allowed()) {
+    <p id="p101-real-unavailable">L’analyse nécessite une session professionnelle et les permissions explicites de lecture et d’analyse dans cette entreprise.</p>
+  }
+  <form (submit)="$event.preventDefault(); submit()">
+    <fieldset [disabled]="!allowed()">
+      <legend>Mesures à analyser</legend>
+      <label for="p101-sensor">Capteur thermique</label>
+      <select id="p101-sensor" [formControl]="sensor">
+        <option [ngValue]="null">Sélectionner un capteur</option>
+        @for (item of sensors(); track item.id) { <option [ngValue]="item.id">{{ item.name }} — {{ item.code }} ({{ item.unit }})</option> }
+      </select>
+      @if (sensorPage() < sensorPages()) { <button type="button" [disabled]="catalogBusy()" (click)="loadSensors()">Charger d’autres capteurs</button> }
+      @if (allowed() && !catalogBusy() && sensorPage() && !sensors().length) { <p>Aucun capteur thermique dans les pages chargées.</p> }
+      <label for="p101-target">Mesure cible existante</label>
+      <select id="p101-target" [formControl]="target">
+        <option [ngValue]="null">Sélectionner une mesure</option>
+        @for (item of measurements(); track item.id) { <option [ngValue]="item.id">#{{ item.id }} — {{ item.timestamp }} — {{ item.value }} — qualité {{ item.quality }}</option> }
+      </select>
+      @if (measurementPage() < measurementPages()) { <button type="button" [disabled]="catalogBusy()" (click)="loadMeasurements()">Charger d’autres mesures</button> }
+      @if (sensor.value && measurementPage() && !measurements().length && !catalogBusy()) { <p>Aucune mesure disponible pour ce capteur.</p> }
+      <label for="p101-cutoff">Cutoff UTC explicite</label>
+      <input id="p101-cutoff" type="text" [formControl]="cutoff" placeholder="2026-11-27T12:00:00.000000Z" aria-describedby="p101-cutoff-help" />
+      <p id="p101-cutoff-help">Format ISO UTC avec Z ou +00:00, jusqu’à six décimales. La disponibilité historique des mesures au moment de la cible n’est pas attestée.</p>
+      <button type="submit" [disabled]="!allowed() || running() || catalogBusy() || !sensor.value || !target.value || !cutoff.value">{{ running() ? 'Analyse en cours…' : 'Lancer une analyse P101' }}</button>
+    </fieldset>
+  </form>
+  @if (catalogBusy()) { <p role="status">Chargement des mesures ou capteurs…</p> }
+  @if (message()) { <p role="alert">@if (httpStatus() !== null) { HTTP {{ httpStatus() }} — }{{ message() }}</p> }
+  <div aria-live="polite" aria-atomic="true" class="analysis-result">
+    @if (result(); as outcome) {
+      <h3>Résultat de l’analyse — {{ outcome.status }}</h3>
+      @if (outcome.status === 'COMPUTED') {
+        <p>{{ outcome.is_alert ? 'Anomalie thermique détectée' : 'Aucune anomalie thermique détectée' }} — indicateur binaire : {{ outcome.score }}</p>
+        <dl>
+          <dt>Moyenne des références</dt><dd>{{ outcome.statistics.mean }} °C</dd>
+          <dt>Écart-type</dt><dd>{{ outcome.statistics.sample_std }} °C</dd>
+          <dt>Écart absolu à la moyenne</dt><dd>{{ outcome.statistics.absolute_deviation }} °C</dd>
+          <dt>Seuil d’écart</dt><dd>{{ outcome.statistics.threshold }} °C</dd>
+        </dl>
+        <p>Références : {{ outcome.reference_ids.join(', ') }}</p>
+      } @else if (outcome.status === 'ABSTAINED') {
+        <p>Analyse non calculée — motif : {{ outcome.reason }}. Références : {{ outcome.reference_count }}.</p>
+      } @else {
+        <p>Entrée rejetée — motif : {{ outcome.reason }}. Champ : {{ outcome.field }}.</p>
+      }
+      <p>Équipement #{{ outcome.equipment_id }} · cible #{{ outcome.target_measurement_id }} · version {{ outcome.protocol_version }} · source {{ outcome.provenance_source }}</p>
+      <p>Résultat non enregistré. Aucun ajout à l’historique.</p>
+    }
+  </div>
+</section>

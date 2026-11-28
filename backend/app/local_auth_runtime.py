@@ -16,6 +16,7 @@ from app.api.routes.b2b_login import HEADERS
 from app.api.routes.local_auth import install_local_auth
 from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
 from app.api.routes.professional_business import BUSINESS_PATH, create_professional_business_router
+from app.api.routes.professional_predictions import create_professional_predictions_router
 from app.api.routes.professional_access import ACCESS_PATH, create_professional_access_router
 from app.api.routes.company_users import COMPANY_USERS_PATH, create_company_users_router
 from app.api.routes.company_invitations import (INVITATION_PATH, ACCEPT_PATH, ACCEPT_READINESS, IDENTITY_PATH, REGISTER_PATH,
@@ -27,7 +28,8 @@ from app.core.caller_session import CallerProviderUnavailable
 from app.local_auth import LocalPasswordLogin
 
 
-def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None):
+def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None,
+                               provenance_verifier=None):
     if (type(profile) is not BrowserAuthProfile or getattr(app.state, 'sql_runtime', None) is not sql
             or getattr(app.state, 'b2b_auth_runtime', None) is not None
             or getattr(app.state, 'b2b_runtime', None) is not None
@@ -38,7 +40,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     marker = json.loads((build / 'local-auth-profile.json').read_text(encoding='utf-8'))
     if marker != {'profile': 'local-auth', 'origin': profile.origin} or not (build / 'index.html').is_file():
         raise ValueError('LOCAL_PROFESSIONAL_BUILD_REQUIRED')
-    runtime = create_route_runtime(sql=sql, locking=locking)
+    runtime = create_route_runtime(sql=sql, locking=locking, provenance_verifier=provenance_verifier)
 
     def google_disabled():
         # Used only by the old Google-readiness endpoint: never a fake secret.
@@ -57,6 +59,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     invitation_binding = invitations(runtime, login) if invitations is not None else None
     app.include_router(create_company_invitations_router(runtime=runtime, profile=profile, binding=invitation_binding))
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
+    app.include_router(create_professional_predictions_router(runtime=runtime, profile=profile))
     install_local_auth(app, login=login, profile=profile)
     allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {REGISTER_PATH, IDENTITY_PATH, ACCEPT_PATH, ACCEPT_READINESS, COMPANY_USERS_PATH, ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
 
@@ -70,11 +73,13 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
             return JSONResponse({'detail': 'LOCAL_RUNTIME_UNAVAILABLE'}, status_code=503, headers=HEADERS)
         path = request.url.path
         business = BUSINESS_PATH.fullmatch(path) is not None
+        prediction_read = request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/predictions', path) is not None
+        p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not business and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
@@ -96,7 +101,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     def angular_page():
         return FileResponse(build / 'index.html')
 
-    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance'):
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions'):
         app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
         app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
 

@@ -6,6 +6,7 @@ import {
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthBackend, ProfessionalProfile,
 } from './professional-auth.model';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
+import { P101AnalysisRequest, validateP101Request } from '../predictions/models/p101-analysis.model';
 import { ISOLATED_AUTH_DEPLOYMENT, localAuthDeployment } from './isolated-auth-configuration';
 
 export const AUTH_ME_PATH = '/api/v1/auth/me';
@@ -147,9 +148,27 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  analyzeP101(sessionToken: string, equipmentId: number, body: P101AnalysisRequest): Observable<unknown> {
+    return defer(() => {
+      validateP101Request(equipmentId, body);
+      const payload = { ...body };
+      return this.request(sessionToken, `/api/v1/equipments/${equipmentId}/p101-analysis`, (url, headers) =>
+        this.http.post<unknown>(url, payload, {
+          headers: headers.set('X-Company-ID', String(body.company_id)), observe: 'response', credentials: 'omit',
+          mode: 'same-origin', redirect: 'error', cache: 'no-store', referrer: new URL(url).origin + '/',
+          referrerPolicy: 'same-origin', transferCache: false,
+        }).pipe(map(response => {
+          this.response(response, url, 200);
+          if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+          return response.body;
+        })), true, true);
+    });
+  }
+
   readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0
-      || !/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)) {
+      || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)
+        && !/^\/api\/v1\/equipments\/[1-9]\d*\/predictions(?:\?[^#]*)?$/.test(path))) {
       return throwError(() => this.failure(403));
     }
     return this.request(sessionToken, path, (url, headers) => this.http.get<unknown>(url, {
