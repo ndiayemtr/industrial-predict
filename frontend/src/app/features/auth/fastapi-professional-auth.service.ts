@@ -180,7 +180,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       this.response(response, url, 200);
       if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
       return response;
-    })), true);
+    })), true, true); // A failed business read does not invalidate authentication readiness.
   }
 
   loadAccess(sessionToken: string, companyId: number): Observable<unknown> {

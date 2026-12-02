@@ -13,7 +13,10 @@ describe('P101 HTTP contract', () => {
   it.each([{ user_id: 17 }, { synthetic: false }, { provenance_source: 'client' }])('rejects client authority %j', extra => {
     expect(() => validateP101Request(12, { ...request, ...extra })).toThrow();
   });
-  it.each([{ equipment_id: 99 }, { target_measurement_id: 99 }, { persisted: true }, { synthetic: true },
+  it('preserves explicitly synthetic recipe provenance', () => {
+    expect(parseP101Response({ ...computed, synthetic: true }, 12, 30).synthetic).toBe(true);
+  });
+  it.each([{ equipment_id: 99 }, { target_measurement_id: 99 }, { persisted: true }, { synthetic: 'true' },
     { status: 'UNKNOWN' }, { score: 0.85 }, { is_alert: false }, { protocol_version: 'unknown' },
     { reference_ids: [1,2] }, { statistics: { mean: Infinity } }])('rejects incoherent or persisted responses %j', changes => {
     expect(() => parseP101Response({ ...computed, ...changes }, 12, 30)).toThrow();

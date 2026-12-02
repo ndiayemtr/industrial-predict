@@ -14,7 +14,7 @@ interface AnalysisBase {
   readonly protocol_version: string;
   readonly persisted: false;
   readonly provenance_source: string;
-  readonly synthetic: false;
+  readonly synthetic: boolean;
 }
 export type P101AnalysisResponse = AnalysisBase & (
   | { readonly status: 'COMPUTED'; readonly score: 0 | 1; readonly is_alert: boolean;
@@ -41,7 +41,7 @@ export function parseP101Response(value: unknown, equipmentId: number, targetId:
   const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
   const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   if (!authJsonRecord(value) || value['equipment_id'] !== equipmentId || value['target_measurement_id'] !== targetId
-    || value['persisted'] !== false || value['synthetic'] !== false
+    || value['persisted'] !== false || typeof value['synthetic'] !== 'boolean'
     || value['protocol_version'] !== 'p101-dev-stat-v1' || !text(value['provenance_source'])) throw new TypeError('Réponse P101 incohérente.');
   if (value['status'] === 'COMPUTED') {
     const statistics = value['statistics'], refs = value['reference_ids'];

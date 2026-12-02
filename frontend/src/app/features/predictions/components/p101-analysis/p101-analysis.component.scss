@@ -1,9 +1,47 @@
-:host { display: block; margin-block: 1.5rem; }
-section { border: 1px solid var(--border-basic-color-3, #ccc); border-radius: .5rem; padding: 1rem; }
-fieldset { display: grid; gap: .65rem; min-width: 0; }
-select, input { width: 100%; min-width: 0; padding: .6rem; }
-button { justify-self: start; padding: .65rem 1rem; }
-.analysis-result { overflow-wrap: anywhere; }
-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-dd { margin: 0; }
-@media (max-width: 40rem) { dl { grid-template-columns: 1fr; } }
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+
+:host { display: block; min-width: 0; margin-top: tokens.$space-lg; color: tokens.$text-primary; }
+section { min-width: 0; padding: tokens.$space-lg; border: 1px solid tokens.$border-color; border-radius: tokens.$border-radius; background: tokens.$surface-background; overflow-wrap: anywhere; }
+h2 { margin: 0 0 tokens.$space-md; padding-left: .8rem; border-left: 3px solid tokens.$navigation-active; font-size: clamp(1.2rem, 1.5vw, 1.45rem); font-weight: 700; line-height: 1.35; }
+h3 { margin: 0 0 tokens.$space-md; font-size: 1.125rem; line-height: 1.4; }
+p { line-height: tokens.$line-height-body; }
+section > p, .field > p { color: tokens.$text-secondary; font-size: tokens.$font-size-small; }
+form { margin-top: tokens.$space-lg; }
+fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: tokens.$space-lg; min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: tokens.$space-md; font-weight: 600; }
+.field { min-width: 0; }
+label { display: block; margin-bottom: tokens.$space-sm; font-weight: 600; }
+input, select { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.75rem; padding: tokens.$space-sm; border: 1px solid tokens.$text-secondary; border-radius: tokens.$border-radius; font: inherit; color: tokens.$text-primary; background: tokens.$surface-background; }
+.primary-button { @include actions.navigation-action($primary: true); }
+.secondary-button { @include actions.navigation-action(); margin-top: tokens.$space-sm; }
+button { cursor: pointer; }
+:is(button, input, select):disabled, button:disabled:hover { cursor: not-allowed; color: tokens.$text-secondary; background: tokens.$content-background; border-color: tokens.$border-color; }
+:is(button, input, select):focus-visible { outline: 2px solid tokens.$navigation-active; outline-offset: 3px; }
+.cutoff-field, .actions { grid-column: 1 / -1; }
+.cutoff-field { display: block; }
+.cutoff-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: tokens.$space-lg; }
+.cutoff-controls > div { min-width: 0; }
+.cutoff-precision { margin-top: tokens.$space-md; }
+summary { cursor: pointer; min-height: 2.75rem; align-content: center; font-weight: 600; }
+summary:focus-visible { outline: 2px solid tokens.$navigation-active; outline-offset: 3px; }
+.field .field-error { color: #9b1c1c; }
+.field-error:empty { display: none; }
+[aria-invalid='true'] { border-color: #9b1c1c; }
+.actions { display: flex; flex-wrap: wrap; gap: tokens.$space-sm; }
+.notice { margin-block: tokens.$space-md; padding: tokens.$space-md; border-radius: tokens.$border-radius; background: tokens.$content-background; }
+.notice.error { color: #9b1c1c; border-left: 3px solid currentColor; }
+.notice.synthetic { color: #784719; background: #fffbeb; border: 1px solid #d6b16a; }
+.analysis-result[data-outcome] { margin-top: tokens.$space-lg; padding: tokens.$space-md; border: 1px solid tokens.$border-color; border-left: 3px solid tokens.$navigation-active; border-radius: tokens.$border-radius; background: tokens.$content-background; }
+.analysis-result[data-outcome='REJECTED'] { border-left-color: #9b1c1c; }
+.analysis-result[data-outcome='ABSTAINED'] { border-left-color: #784719; }
+dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: tokens.$space-sm tokens.$space-lg; margin-block: tokens.$space-lg; }
+dt { color: tokens.$text-secondary; }
+dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) {
+  section { padding: tokens.$space-md; }
+  fieldset, dl, .cutoff-controls { grid-template-columns: minmax(0, 1fr); }
+  dl { gap: tokens.$space-xs; }
+  dd { margin-bottom: tokens.$space-md; }
+  .actions button { width: 100%; }
+}

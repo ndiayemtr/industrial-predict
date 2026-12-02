@@ -1,40 +1,73 @@
-<section aria-labelledby="p101-real-title">
+<section aria-labelledby="p101-real-title" [attr.aria-busy]="catalogBusy() || running()">
   <h2 id="p101-real-title">Analyse statistique thermique P101</h2>
   <p>Détection d’une anomalie thermique sur des mesures existantes. Le score 0/1 n’est pas une probabilité de panne future.</p>
   <p>Une cible et dix références quotidiennes sont nécessaires. Le serveur sélectionne et vérifie les références, leur qualité et leur provenance.</p>
   @if (!equipment()) {
-    <p>Sélectionnez une entreprise, un site et un équipement autorisés.</p>
+    <p class="notice">Sélectionnez une entreprise, un site et un équipement autorisés.</p>
   } @else if (!allowed()) {
-    <p id="p101-real-unavailable">L’analyse nécessite une session professionnelle et les permissions explicites de lecture et d’analyse dans cette entreprise.</p>
+    <p class="notice" id="p101-real-unavailable">L’analyse nécessite une session professionnelle et les permissions explicites de lecture et d’analyse dans cette entreprise.</p>
   }
   <form (submit)="$event.preventDefault(); submit()">
     <fieldset [disabled]="!allowed()">
       <legend>Mesures à analyser</legend>
+      <div class="field">
       <label for="p101-sensor">Capteur thermique</label>
       <select id="p101-sensor" [formControl]="sensor">
         <option [ngValue]="null">Sélectionner un capteur</option>
         @for (item of sensors(); track item.id) { <option [ngValue]="item.id">{{ item.name }} — {{ item.code }} ({{ item.unit }})</option> }
       </select>
-      @if (sensorPage() < sensorPages()) { <button type="button" [disabled]="catalogBusy()" (click)="loadSensors()">Charger d’autres capteurs</button> }
+      @if (sensorPage() < sensorPages()) { <button class="secondary-button" type="button" [disabled]="catalogBusy()" (click)="loadSensors()">Charger d’autres capteurs</button> }
       @if (allowed() && !catalogBusy() && sensorPage() && !sensors().length) { <p>Aucun capteur thermique dans les pages chargées.</p> }
+      </div>
+      <div class="field">
       <label for="p101-target">Mesure cible existante</label>
       <select id="p101-target" [formControl]="target">
         <option [ngValue]="null">Sélectionner une mesure</option>
         @for (item of measurements(); track item.id) { <option [ngValue]="item.id">#{{ item.id }} — {{ item.timestamp }} — {{ item.value }} — qualité {{ item.quality }}</option> }
       </select>
-      @if (measurementPage() < measurementPages()) { <button type="button" [disabled]="catalogBusy()" (click)="loadMeasurements()">Charger d’autres mesures</button> }
+      @if (measurementPage() < measurementPages()) { <button class="secondary-button" type="button" [disabled]="catalogBusy()" (click)="loadMeasurements()">Charger d’autres mesures</button> }
       @if (sensor.value && measurementPage() && !measurements().length && !catalogBusy()) { <p>Aucune mesure disponible pour ce capteur.</p> }
-      <label for="p101-cutoff">Cutoff UTC explicite</label>
-      <input id="p101-cutoff" type="text" [formControl]="cutoff" placeholder="2026-11-27T12:00:00.000000Z" aria-describedby="p101-cutoff-help" />
-      <p id="p101-cutoff-help">Format ISO UTC avec Z ou +00:00, jusqu’à six décimales. La disponibilité historique des mesures au moment de la cible n’est pas attestée.</p>
-      <button type="submit" [disabled]="!allowed() || running() || catalogBusy() || !sensor.value || !target.value || !cutoff.value">{{ running() ? 'Analyse en cours…' : 'Lancer une analyse P101' }}</button>
+      </div>
+      <fieldset class="field cutoff-field">
+        <legend>Date limite d’analyse (UTC)</legend>
+        <div class="cutoff-controls">
+          <div>
+            <label for="p101-cutoff-date">Date (UTC)</label>
+            <input id="p101-cutoff-date" type="date" min="0001-01-01" max="9999-12-31" required
+              [formControl]="cutoff.controls.date" (input)="cutoffInput('date', $event)"
+              [attr.aria-invalid]="cutoffErrors()['start-date'] ? 'true' : null" aria-describedby="p101-cutoff-help p101-cutoff-error" />
+          </div>
+          <div>
+            <label for="p101-cutoff-time">Heure (UTC)</label>
+            <input id="p101-cutoff-time" type="time" step="1" required
+              [formControl]="cutoff.controls.time" (input)="cutoffInput('time', $event)"
+              [attr.aria-invalid]="cutoffErrors()['start-time'] ? 'true' : null" aria-describedby="p101-cutoff-help p101-cutoff-error" />
+          </div>
+        </div>
+        <p id="p101-cutoff-help">Date et heure en UTC, proposées à partir de la mesure cible tant que vous ne les modifiez pas. Les secondes et fractions sont conservées. La disponibilité historique des mesures au moment de la cible n’est pas attestée.</p>
+        <details class="cutoff-precision">
+          <summary>Précision avancée</summary>
+          <label for="p101-cutoff-fraction">Fraction de seconde (0 à 6 chiffres)</label>
+          <input id="p101-cutoff-fraction" type="text" inputmode="numeric" pattern="[0-9]{0,6}" maxlength="6"
+            [formControl]="cutoff.controls.fraction" (input)="cutoffInput('fraction', $event)"
+            [attr.aria-invalid]="cutoffErrors()['start-fraction'] ? 'true' : null" aria-describedby="p101-cutoff-help p101-cutoff-error" />
+        </details>
+        <p id="p101-cutoff-error" class="field-error" [attr.role]="cutoffError() ? 'alert' : null">{{ cutoffError() }}</p>
+      </fieldset>
+      <div class="actions">
+      <button class="primary-button" type="submit" [disabled]="!allowed() || running() || catalogBusy() || !sensor.value || !target.value || !cutoffUtc()">{{ running() ? 'Analyse en cours…' : 'Lancer une analyse P101' }}</button>
+      </div>
     </fieldset>
   </form>
-  @if (catalogBusy()) { <p role="status">Chargement des mesures ou capteurs…</p> }
-  @if (message()) { <p role="alert">@if (httpStatus() !== null) { HTTP {{ httpStatus() }} — }{{ message() }}</p> }
-  <div aria-live="polite" aria-atomic="true" class="analysis-result">
+  @if (catalogBusy()) { <p class="notice" role="status">Chargement des mesures ou capteurs…</p> }
+  @if (running()) { <p class="notice" role="status">Analyse statistique en cours…</p> }
+  @if (message()) { <p class="notice error" role="alert">@if (httpStatus() !== null) { HTTP {{ httpStatus() }} — }{{ message() }}</p> }
+  <div aria-live="polite" aria-atomic="true" class="analysis-result" [attr.data-outcome]="result()?.status ?? null">
     @if (result(); as outcome) {
       <h3>Résultat de l’analyse — {{ outcome.status }}</h3>
+      @if (outcome.synthetic) {
+        <p class="notice synthetic" role="note"><strong>Données synthétiques de recette.</strong> Ce résultat ne provient pas d’une acquisition physique.</p>
+      }
       @if (outcome.status === 'COMPUTED') {
         <p>{{ outcome.is_alert ? 'Anomalie thermique détectée' : 'Aucune anomalie thermique détectée' }} — indicateur binaire : {{ outcome.score }}</p>
         <dl>

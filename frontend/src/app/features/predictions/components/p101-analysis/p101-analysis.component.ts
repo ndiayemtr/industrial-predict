@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnDestroy, signal, untracked } from '@angular/core';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { SensorsApiService } from '../../../sensors/data-access/sensors-api.service';
 import { SensorRead } from '../../../sensors/models/sensor.model';
 import { MeasurementsApiService } from '../../../measurements/data-access/measurements-api.service';
 import { MeasurementRead } from '../../../measurements/models/measurement.model';
+import { measurementUtcParts } from '../../../measurements/utils/measurement-time';
+import { restoreMeasurementBound, validateMeasurementPeriodDraft } from '../../../measurements/utils/measurement-period-draft';
 import { P101AnalysisResponse, validateP101Request } from '../../models/p101-analysis.model';
 import { SimulationEquipment } from '../../models/p101-simulation.model';
 
@@ -26,7 +28,16 @@ export class P101AnalysisComponent implements OnDestroy {
   });
   readonly sensor = new FormControl<number | null>(null);
   readonly target = new FormControl<number | null>(null);
-  readonly cutoff = new FormControl('', { nonNullable: true });
+  readonly cutoff = new FormGroup({
+    date: new FormControl('', { nonNullable: true }),
+    time: new FormControl('', { nonNullable: true }),
+    fraction: new FormControl('', { nonNullable: true }),
+  });
+  readonly cutoffUtc = signal('');
+  readonly cutoffErrors = signal<Readonly<Record<string, string>>>({});
+  readonly cutoffError = signal('');
+  private cutoffEdited = false;
+  private readonly nativeCutoffErrors = new Set<string>();
   readonly sensors = signal<readonly SensorRead[]>([]);
   readonly measurements = signal<readonly MeasurementRead[]>([]);
   readonly sensorPage = signal(0);
@@ -56,8 +67,39 @@ export class P101AnalysisComponent implements OnDestroy {
       });
     });
     this.changes.add(this.sensor.valueChanges.subscribe(() => this.changeSensor()));
-    this.changes.add(this.target.valueChanges.subscribe(() => this.clearResult()));
-    this.changes.add(this.cutoff.valueChanges.subscribe(() => this.clearResult()));
+    this.changes.add(this.target.valueChanges.subscribe(() => { this.clearResult(); this.prefillCutoff(); }));
+    this.changes.add(this.cutoff.valueChanges.subscribe(() => {
+      this.cutoffEdited = true; this.clearResult(); this.updateCutoff();
+    }));
+  }
+  private updateCutoff(): void {
+    const empty = restoreMeasurementBound();
+    const checked = validateMeasurementPeriodDraft(this.cutoff.getRawValue(), empty, empty.parts, empty,
+      [...this.nativeCutoffErrors].map(field => 'start-' + field));
+    this.cutoffUtc.set(checked.period?.start_time ?? '');
+    this.cutoffErrors.set(checked.fieldErrors);
+    this.cutoffError.set(checked.message ? 'Choisissez une date réelle et une heure UTC valides ; la fraction peut contenir jusqu’à six chiffres.' : '');
+  }
+  cutoffInput(field: 'date' | 'time' | 'fraction', event: Event): void {
+    this.cutoffEdited = true;
+    const validity = (event.target as HTMLInputElement).validity;
+    if (validity.badInput || validity.rangeUnderflow || validity.rangeOverflow || validity.stepMismatch || validity.patternMismatch)
+      this.nativeCutoffErrors.add(field);
+    else this.nativeCutoffErrors.delete(field);
+    this.updateCutoff();
+  }
+  private prefillCutoff(): void {
+    if (this.cutoffEdited) return;
+    const target = this.measurements().find(m => m.id === this.target.value && m.sensor_id === this.sensor.value);
+    this.nativeCutoffErrors.clear();
+    try {
+      this.cutoff.setValue(target ? measurementUtcParts(target.timestamp) : { date: '', time: '', fraction: '' }, { emitEvent: false });
+      this.updateCutoff();
+    } catch {
+      this.cutoff.setValue({ date: '', time: '', fraction: '' }, { emitEvent: false });
+      this.updateCutoff();
+      this.cutoffError.set('L’horodatage de la mesure cible est invalide. Choisissez une date et une heure UTC.');
+    }
   }
   private clearResult(): void {
     this.analysis?.unsubscribe(); this.analysis = null;
@@ -68,7 +110,9 @@ export class P101AnalysisComponent implements OnDestroy {
     this.epoch++; this.catalogue.unsubscribe(); this.catalogue = new Subscription();
     this.clearResult(); this.catalogBusy.set(false);
     this.sensor.setValue(null, { emitEvent: false }); this.target.setValue(null, { emitEvent: false });
-    this.cutoff.setValue('', { emitEvent: false }); this.sensors.set([]); this.measurements.set([]);
+    this.cutoffEdited = false; this.nativeCutoffErrors.clear();
+    this.cutoff.setValue({ date: '', time: '', fraction: '' }, { emitEvent: false }); this.updateCutoff();
+    this.sensors.set([]); this.measurements.set([]);
     this.sensorPage.set(0); this.sensorPages.set(0); this.measurementPage.set(0); this.measurementPages.set(0);
   }
   private key(): string { const e = this.equipment(); return e ? `${e.companyId}/${e.siteId}/${e.id}` : ''; }
@@ -111,6 +155,7 @@ export class P101AnalysisComponent implements OnDestroy {
     this.epoch++; this.catalogue.unsubscribe(); this.catalogue = new Subscription();
     this.catalogBusy.set(false); this.clearResult();
     this.target.setValue(null, { emitEvent: false }); this.measurements.set([]);
+    this.prefillCutoff();
     this.measurementPage.set(0); this.measurementPages.set(0);
     if (this.sensors().some(s => s.id === this.sensor.value)) this.loadMeasurements();
   }
@@ -139,9 +184,9 @@ export class P101AnalysisComponent implements OnDestroy {
       this.message.set('Sélectionnez un capteur thermique et une mesure cible existante.'); return;
     }
     const body = { company_id: equipment.companyId, site_id: equipment.siteId, sensor_id: sensorId,
-      target_measurement_id: targetId, cutoff_utc: this.cutoff.value };
+      target_measurement_id: targetId, cutoff_utc: this.cutoffUtc() };
     try { validateP101Request(equipment.id, body); } catch {
-      this.message.set('Saisissez un cutoff ISO UTC valide, terminé par Z ou +00:00.'); return;
+      this.message.set('Choisissez une date et une heure UTC valides pour la limite d’analyse.'); return;
     }
     const epoch = this.epoch;
     this.running.set(true);
