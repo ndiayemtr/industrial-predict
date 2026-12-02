@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { ProfessionalAuthService } from '../../professional-auth.service';
 import { ACCESS_PERMISSION_LABELS, PERSISTED_ROLE_LABELS } from '../../professional-access.model';
 import { CompanyUserAccess } from '../../company-user-access.model';
+import { PermissionManagementRead } from '../../company-user-permissions.model';
+import { CompanyUserPermissionsEditorComponent } from '../company-user-permissions-editor/company-user-permissions-editor.component';
 
 type AccessState = { status: 'idle' | 'loading' } | { status: 'ready'; data: CompanyUserAccess } | { status: 'error'; message: string };
-@Component({ selector: 'app-company-user-access', standalone: true, imports: [CdkTrapFocus],
+@Component({ selector: 'app-company-user-access', standalone: true, imports: [CdkTrapFocus, CompanyUserPermissionsEditorComponent],
   templateUrl: './company-user-access.component.html', styleUrl: './company-user-access.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class CompanyUserAccessComponent {
@@ -14,6 +16,9 @@ export class CompanyUserAccessComponent {
   readonly closed = output<void>();
   readonly openModules = signal<ReadonlySet<string>>(new Set());
   private readonly auth = inject(ProfessionalAuthService);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly managementState = signal<'idle' | 'loading' | 'ready' | 'disabled' | 'forbidden' | 'unavailable'>('idle');
+  readonly management = signal<PermissionManagementRead | null>(null);
   readonly state = signal<AccessState>({ status: 'idle' });
   private readonly reload = signal(0);
   readonly moduleLabels: Record<string, string> = { dashboard: 'Dashboard', companies: 'Entreprises', sites: 'Sites',
@@ -32,6 +37,7 @@ export class CompanyUserAccessComponent {
     INVITATION_POLICY_REQUIRED: 'La politique d’invitation, le destinataire et les préconditions serveur restent à vérifier.',
     RECIPIENT_IDENTITY_REQUIRED: 'Une invitation valide et une identification du destinataire sont nécessaires.',
     INCOHERENT_PERMISSION_SNAPSHOT: 'Les permissions enregistrées sont incompatibles ; aucun accès effectif n’est déduit.',
+    PERMISSION_TARGET_AND_DELEGATION_REQUIRED: 'Une cible éligible et une délégation explicitement autorisée sont nécessaires.',
   };
   readonly groups = computed(() => {
     const state = this.state();
@@ -63,6 +69,28 @@ export class CompanyUserAccessComponent {
       });
       onCleanup(() => request.unsubscribe());
     });
+    effect(onCleanup => {
+      const result = this.state();
+      this.management.set(null);
+      this.managementState.set('idle');
+      if (result.status !== 'ready') return;
+      // Availability describes the installed feature; permissionStatus describes the
+      // collaborator, not the current operator. Only the management GET admits editing.
+      const capability = result.data.capabilities.find(item => item.module === 'permissions' && item.action === 'manage');
+      if (capability && capability.availability !== 'ACTIVE') {
+        this.managementState.set('disabled');
+        return;
+      }
+      this.managementState.set('loading');
+      const request = this.auth.loadCompanyUserPermissions(result.data.userId).subscribe({
+        next: data => { this.management.set(data); this.managementState.set('ready'); },
+        error: error => {
+          this.management.set(null);
+          this.managementState.set(error instanceof HttpErrorResponse && error.status === 403 ? 'forbidden' : 'unavailable');
+        },
+      });
+      onCleanup(() => request.unsubscribe());
+    });
   }
   toggleModule(module: string, event: Event): void {
     const open = (event.target as HTMLDetailsElement).open;
@@ -73,7 +101,10 @@ export class CompanyUserAccessComponent {
       return next;
     });
   }
-  refresh(): void { this.reload.update(n => n + 1); }
+  refresh(): void {
+    this.element.nativeElement.querySelector<HTMLElement>('.panel-header button')?.focus();
+    this.reload.update(n => n + 1);
+  }
   roleLabel(role: string): string { return PERSISTED_ROLE_LABELS[role as keyof typeof PERSISTED_ROLE_LABELS] ?? 'Rôle non référencé'; }
   permissionLabel(permission: string): string {
     if (permission === 'predictions:analyze') return 'Exécuter une analyse statistique P101';

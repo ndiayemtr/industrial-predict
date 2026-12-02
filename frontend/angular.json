@@ -62,6 +62,15 @@
             ]
           },
           "configurations": {
+            "rbac042-preview": {
+              "browser": "src/main.rbac042-preview.ts",
+              "index": { "input": "src/index.rbac042-preview.html", "output": "index.html" },
+              "outputPath": "dist/rbac042-preview",
+              "assets": [],
+              "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false } },
+              "sourceMap": false,
+              "outputHashing": "all"
+            },
             "dev-users": {
               "browser": "src/main.dev-users.ts",
               "outputPath": "dist/industrial-predict-ui-dev-users",

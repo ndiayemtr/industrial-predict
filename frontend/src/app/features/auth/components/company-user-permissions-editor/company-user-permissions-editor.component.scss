@@ -1,0 +1,50 @@
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+:host { display:block; min-width:0; overflow-wrap:anywhere; color:tokens.$text-primary; }
+.permission-editor { padding:tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; margin-block:tokens.$space-lg; }
+.editor-header { display:flex; align-items:start; justify-content:space-between; gap:tokens.$space-sm; }
+h3, h4 { margin:0; }
+h5 { font-size:tokens.$font-size-body; margin:0 0 tokens.$space-sm; }
+.editor-header p, .help, .context { color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+.editor-header p { margin-bottom:0; }
+.step, .change-badge { padding:tokens.$space-xs tokens.$space-sm; border-radius:tokens.$border-radius; background:tokens.$content-background; font-size:tokens.$font-size-small; flex-shrink:0; }
+.primary-button { @include actions.navigation-action($primary:true); }
+.secondary-button { @include actions.navigation-action(); }
+button:disabled { opacity:.6; cursor:not-allowed; }
+.permission-fields { padding:0; border:0; margin:tokens.$space-md 0 0; min-width:0; }
+.permission-fields > legend { font-weight:600; margin-bottom:tokens.$space-sm; }
+.permission-group { min-width:0; padding:0 tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; margin:tokens.$space-sm 0 tokens.$space-md; }
+.permission-group legend { font-weight:600; padding-inline:tokens.$space-xs; }
+.permission-choice { display:flex; align-items:start; gap:tokens.$space-sm; min-height:2.75rem; padding-block:tokens.$space-md; border-bottom:1px solid tokens.$border-color; }
+.permission-choice:last-child { border-bottom:0; }
+.permission-choice input { flex:0 0 auto; width:1.25rem; height:1.25rem; margin:.15rem 0 0; accent-color:tokens.$navigation-active; }
+.permission-copy { flex:1; min-width:0; }
+.permission-name { font-weight:600; }
+code { display:block; overflow-wrap:anywhere; color:tokens.$text-secondary; font-size:tokens.$font-size-small; margin-top:tokens.$space-xs; }
+.locked { color:tokens.$text-secondary; }
+.lock-reason { display:flex; gap:tokens.$space-xs; align-items:center; font-size:tokens.$font-size-small; margin-top:tokens.$space-xs; }
+.lock-reason svg { flex-shrink:0; }
+.added .change-badge, .delta-add { color:#24583a; background:#edf6f0; }
+.removed .change-badge, .delta-remove { color:#873838; background:#fbefef; }
+.reason-label { display:block; font-weight:600; margin-top:tokens.$space-lg; }
+.help { margin-block:tokens.$space-sm; }
+textarea { display:block; box-sizing:border-box; width:100%; max-width:100%; min-width:0; font:inherit; resize:vertical; padding:tokens.$space-sm; color:tokens.$text-primary; background:tokens.$surface-background; border:1px solid tokens.$text-secondary; border-radius:tokens.$border-radius; }
+.delta-summary, .feedback, .session-notice { padding:tokens.$space-md; border-radius:tokens.$border-radius; background:tokens.$content-background; margin-block:tokens.$space-md; }
+.actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:tokens.$space-sm; margin-top:tokens.$space-md; }
+.confirmation { margin-top:tokens.$space-lg; }
+.delta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:tokens.$space-sm; margin-block:tokens.$space-md; }
+.delta-grid > div { padding:tokens.$space-md; border-radius:tokens.$border-radius; }
+ul { padding-left:tokens.$space-md; margin:0; }
+li + li { margin-top:tokens.$space-sm; }
+.reason-preview { white-space:pre-wrap; }
+.session-notice { border-left:3px solid #795408; }
+textarea:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:2px solid tokens.$navigation-active; outline-offset:3px; }
+.error { color:#873838; background:#fbefef; }
+@media(max-width:40rem) {
+  .editor-header { flex-direction:column; }
+  .permission-choice { flex-wrap:wrap; }
+  .change-badge { margin-left:1.75rem; }
+  .delta-grid { grid-template-columns:minmax(0,1fr); }
+  .actions button { width:100%; }
+  .permission-editor, .permission-group { padding-inline:tokens.$space-sm; }
+}

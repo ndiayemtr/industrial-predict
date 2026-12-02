@@ -10,7 +10,9 @@
       <button type="button" class="secondary-button" cdkFocusInitial (click)="closed.emit()" aria-label="Fermer le détail des accès">Fermer</button>
     </header>
     <div class="panel-content">
-      <p id="access-read-only" class="notice">Consultation uniquement. Aucun droit ne peut être attribué ou retiré ici.</p>
+      <ng-content />
+      <p id="access-read-only" class="notice">@if(management()) {Consultation des accès. Les droits administratifs restent protégés.}
+        @else {Consultation uniquement. Aucun droit ne peut être attribué ou retiré ici.}</p>
       @if (result.status === 'loading') { <p role="status">Chargement du détail des accès…</p> }
       @else if (result.status === 'error') {
         <p role="alert">{{ result.message }}</p><button type="button" class="secondary-button" (click)="refresh()">Réessayer</button>
@@ -66,6 +68,28 @@
             }
           </details>
         }
+        <div role="region" aria-label="Gestion des permissions" data-permission-administration>
+          @if(management(); as permissions) {
+            <app-company-user-permissions-editor [data]="permissions" (saved)="refresh()" (reloadRequested)="refresh()" />
+          } @else if (managementState() === 'loading') {
+            <p class="notice" role="status">Vérification de la disponibilité de la modification des permissions…</p>
+          } @else if (managementState() === 'disabled') {
+            <div class="notice" role="status" data-permissions-unavailable>
+              <strong>Modification des permissions non disponible</strong>
+              <p>La modification des permissions n’est pas activée dans cet environnement. La consultation des accès reste disponible.</p>
+            </div>
+          } @else if (managementState() === 'forbidden') {
+            <div class="notice" role="status" data-permissions-forbidden>
+              <strong>Modification des permissions non autorisée</strong>
+              <p>Le serveur ne vous autorise pas à modifier les permissions de ce collaborateur. La consultation des accès reste disponible.</p>
+            </div>
+          } @else if (managementState() === 'unavailable') {
+            <div class="notice" role="status" data-permissions-unavailable>
+              <strong>Modification des permissions non disponible</strong>
+              <p>La disponibilité de la gestion des permissions n’a pas pu être confirmée. Actualisez le détail des accès pour réessayer.</p>
+            </div>
+          }
+        </div>
         <footer><p>Catalogue {{ result.data.catalogVersion }}. Les états concernent AUTH-MVP, pas les routes historiques.</p>
           <button type="button" class="secondary-button" (click)="refresh()">Actualiser le détail des accès</button>
         </footer>

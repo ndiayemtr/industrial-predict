@@ -8,6 +8,7 @@ import {
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { P101AnalysisRequest, validateP101Request } from '../predictions/models/p101-analysis.model';
 import { ISOLATED_AUTH_DEPLOYMENT, localAuthDeployment } from './isolated-auth-configuration';
+import { PermissionPatchRequest, validatePermissionPatch } from './company-user-permissions.model';
 
 export const AUTH_ME_PATH = '/api/v1/auth/me';
 export const AUTH_LOGOUT_PATH = '/api/v1/auth/logout';
@@ -212,6 +213,36 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       })), true, true);
   }
 
+  loadCompanyUserPermissions(sessionToken: string, companyId: number, userId: number): Observable<unknown> {
+    return this.permissionsRequest(sessionToken, companyId, userId);
+  }
+
+  patchCompanyUserPermissions(sessionToken: string, companyId: number, userId: number,
+      body: PermissionPatchRequest, etag: string): Observable<unknown> {
+    validatePermissionPatch(body);
+    if (!/^"permissions-v1-[1-9][0-9]*-(0|[1-9][0-9]*)"$/.test(etag)) return throwError(() => this.failure(422, true));
+    return this.permissionsRequest(sessionToken, companyId, userId, { add: [...body.add], remove: [...body.remove], reason: body.reason }, etag);
+  }
+
+  private permissionsRequest(sessionToken: string, companyId: number, userId: number,
+      body?: PermissionPatchRequest, etag?: string): Observable<unknown> {
+    if (![companyId,userId].every(id => Number.isSafeInteger(id) && id > 0 && id <= 2147483647))
+      return throwError(() => this.failure(403));
+    return this.request(sessionToken, `/api/v1/professional/users/${userId}/permissions`, (url, headers) =>
+      this.http.request<unknown>(body ? 'PATCH' : 'GET', url, {
+        headers: etag ? headers.set('X-Company-ID',String(companyId)).set('If-Match',etag) : headers.set('X-Company-ID',String(companyId)),
+        ...(body ? {body} : {}), observe:'response', credentials:'omit', mode:'same-origin', redirect:'error', cache:'no-store',
+        referrer:new URL(url).origin+'/', referrerPolicy:'same-origin', transferCache:false,
+      }).pipe(map(response => {
+        this.response(response,url,200);
+        const value = response.body;
+        const inner = body && value && typeof value === 'object' ? (value as {access?: {etag?:unknown}}).access : value;
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
+          || !inner || typeof inner !== 'object' || response.headers.get('ETag') !== (inner as {etag?:unknown}).etag) throw new TypeError();
+        return value;
+      })), true, true, true);
+  }
+
   loadCompanyUsers(sessionToken: string, companyId: number, page: number): Observable<unknown> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0 || !Number.isSafeInteger(page) || page <= 0) {
       return throwError(() => this.failure(403));
@@ -278,7 +309,8 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   }
 
   private request<T>(sessionToken: string, path: string,
-      operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false, optionalFeature = false): Observable<T> {
+      operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false, optionalFeature = false,
+      permissionAdministration = false): Observable<T> {
     return defer(() => {
       const config = this.configuration();
       if (!this.ready() || !config) return throwError(() => this.failure(503));
@@ -291,6 +323,10 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
         if (!optionalFeature && status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.
+        if (permissionAdministration) return throwError(() => new HttpErrorResponse({
+          status: [0,401,403,404,409,412,422,428,503].includes(status) ? status : 503,
+          statusText: 'PERMISSION_REQUEST_FAILED',
+        }));
         return throwError(() => this.failure(status, businessRead));
       }));
     });

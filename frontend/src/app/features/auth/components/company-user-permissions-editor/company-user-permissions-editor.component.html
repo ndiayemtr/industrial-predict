@@ -1,0 +1,67 @@
+<section class="permission-editor" aria-labelledby="permission-editor-title" [attr.aria-busy]="busy()">
+  <header class="editor-header">
+    <div><h3 id="permission-editor-title">Permissions du collaborateur</h3>
+      <p>Les droits administratifs restent protégés. Seuls les droits autorisés par le serveur sont modifiables.</p></div>
+    @if(stage() !== 'view') {<span class="step">{{stage() === 'edit' ? '1 · Modification' : '2 · Confirmation'}}</span>}
+  </header>
+  @if(stage() === 'view') {
+    <p>Vérifiez les droits et leur périmètre dans le détail des accès avant de les modifier.</p>
+    <button type="button" class="secondary-button" data-edit [disabled]="busy() || requiresReload()" (click)="edit()">Modifier les permissions</button>
+  } @else {
+    <p class="context">Collaborateur nº {{data().userId}} · Entreprise nº {{data().companyId}} · Entreprise entière</p>
+    @if(stage() === 'edit') {
+      <p id="permission-choice-help" class="help">Les cases cochées représentent les permissions attribuées. Les accès effectifs restent évalués par le serveur.</p>
+      <fieldset class="permission-fields" [disabled]="busy() || requiresReload()" aria-describedby="permission-choice-help">
+        <legend>Choisir les permissions</legend>
+        @for(group of permissionGroups(); track group.label) {
+          <fieldset class="permission-group"><legend>{{group.label}}</legend>
+            @for(item of group.items; track item.permission) {
+              <label class="permission-choice" [class.locked]="!!item.locked"
+                [class.added]="added().includes(item.permission)" [class.removed]="removed().includes(item.permission)">
+                <input type="checkbox" [disabled]="!!item.locked"
+                  [checked]="item.locked ? data().assignedPermissions.includes(item.permission) : selected().has(item.permission)"
+                  (change)="toggle(item.permission,$event)" [attr.data-permission]="item.permission" />
+                <span class="permission-copy"><span class="permission-name">{{permissionLabel(item.permission)}}</span>
+                  @if(item.locked) {<span class="lock-reason"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>Verrouillée · {{lockedReasons[item.locked.reason]}}</span>}
+                  <code>{{item.permission}}</code>
+                </span>
+                @if(added().includes(item.permission)) {<span class="change-badge">À ajouter</span>}
+                @if(removed().includes(item.permission)) {<span class="change-badge">À retirer</span>}
+              </label>
+            }
+          </fieldset>
+        } @empty {<p>Aucun droit délégable pour ce collaborateur.</p>}
+        <label class="reason-label" for="permission-administration-reason">Justification de la modification</label>
+        <p id="permission-reason-help" class="help">8 à 500 caractères, sans espace au début ou à la fin, ni saut de ligne.</p>
+        <textarea id="permission-administration-reason" [value]="reason()" (input)="setReason($event)"
+          aria-describedby="permission-reason-help permission-reason-count" [attr.aria-invalid]="reason().length > 0 && !reasonValid()"
+          minlength="8" maxlength="500" rows="3" required></textarea>
+        <p id="permission-reason-count" class="help">{{reason().length}} / 500 caractères</p>
+      </fieldset>
+      <div class="delta-summary" role="status" aria-live="polite">
+        @if(hasChanges()) { {{added().length}} ajout(s) · {{removed().length}} retrait(s) à vérifier.}
+        @else {Aucune modification. Sélectionnez un droit délégable pour continuer.}
+      </div>
+      <div class="actions"><button type="button" class="secondary-button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+        <button type="button" class="primary-button" [disabled]="!canReview()" (click)="review()">Vérifier les modifications</button></div>
+    } @else {
+      <div class="confirmation" role="region" aria-label="Confirmation de la modification">
+        <h4>Confirmer les changements</h4>
+        <div class="delta-grid">
+          <div class="delta-add"><h5>Ajouts · {{added().length}}</h5><ul>@for(permission of added(); track permission) {<li>{{permissionLabel(permission)}}<code>{{permission}}</code></li>} @empty {<li>Aucun</li>}</ul></div>
+          <div class="delta-remove"><h5>Retraits · {{removed().length}}</h5><ul>@for(permission of removed(); track permission) {<li>{{permissionLabel(permission)}}<code>{{permission}}</code></li>} @empty {<li>Aucun</li>}</ul></div>
+        </div>
+        <h5>Justification</h5><p class="reason-preview">{{reason()}}</p>
+        <p class="session-notice">L’enregistrement déconnectera ce collaborateur de toutes ses sessions, y compris dans ses autres entreprises.</p>
+        <div class="actions">
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="cancel()">Annuler</button>
+          <button type="button" class="secondary-button" [disabled]="busy()" (click)="back()">Retour</button>
+          <button type="button" class="primary-button" data-confirm [disabled]="!canReview()" (click)="submit()">Confirmer l’enregistrement</button>
+        </div>
+      </div>
+    }
+  }
+  @if(waiting()) {<p class="feedback" role="status">Enregistrement et vérification en cours…</p>}
+  @if(error()) {<p class="feedback error" role="alert" tabindex="-1">{{error()}}</p>}
+  @if(requiresReload()) {<button type="button" class="secondary-button" [disabled]="busy()" (click)="reloadRequested.emit()">Recharger les permissions</button>}
+</section>

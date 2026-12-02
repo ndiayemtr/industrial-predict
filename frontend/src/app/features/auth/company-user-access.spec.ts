@@ -1,8 +1,8 @@
-import { HttpBackend, HttpClient } from '@angular/common/http';
+import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { inject } from '@angular/core';
-import { defer, of } from 'rxjs';
+import { defer, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { appConfig } from '../../app.config';
 import { AUTH_DEPLOYMENT } from './auth-deployment.local';
@@ -57,6 +57,8 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
       { provide: PROFESSIONAL_AUTH_WINDOW, useValue: browser }, { provide: ISOLATED_AUTH_DEPLOYMENT, useValue: AUTH_DEPLOYMENT },
     ] });
     http = TestBed.inject(HttpTestingController); auth = TestBed.inject(ProfessionalAuthService);
+    // RBAC-04.1 consultation fixtures explicitly model management being disabled.
+    vi.spyOn(auth, 'loadCompanyUserPermissions').mockImplementation(() => throwError(() => new HttpErrorResponse({status:404})));
     vi.spyOn(auth, 'invitation').mockImplementation(() => defer(() => of({ companyId: auth.accessCompany()?.companyId,
       available: false, roles: [] })));
     auth.initialize();
@@ -99,6 +101,9 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
     const panel = f.nativeElement.querySelector('#collaborator-access-panel');
     for (const text of ['company_admin', 'Entreprise entière nº 101', 'AUTHORIZED', 'FORBIDDEN', 'UNAVAILABLE',
       'PRECONDITION_REQUIRED', 'Fonctionnalité future', 'provenance vérifiée', 'Consultation uniquement']) expect(panel.textContent).toContain(text);
+    expect(panel.textContent).toContain('Modification des permissions non disponible');
+    expect(panel.querySelector('app-company-user-permissions-editor')).toBeNull();
+    http.expectNone(request => request.method === 'PATCH');
     expect(panel.querySelector('input, select, textarea, form')).toBeNull();
     expect(panel.textContent).not.toContain('test-only-password');
     expect(auth.invitation).toHaveBeenCalledTimes(1); http.expectNone(() => true); f.destroy();
@@ -116,6 +121,13 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
     const summary = panel.querySelector('.collaborator-summary')!;
     expect([...summary.querySelectorAll('dd')].slice(-2).map(item => item.textContent?.trim())).toEqual(['5', '5']);
     expect(panel.querySelectorAll('.capability-group')).toHaveLength(16);
+    const administration = panel.querySelector('[data-permission-administration]')!;
+    const lastGroup = [...panel.querySelectorAll('.capability-group')].at(-1)!;
+    expect(lastGroup.compareDocumentPosition(administration) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(administration.querySelector('[data-permissions-unavailable]')).not.toBeNull();
+    expect(administration.compareDocumentPosition(panel.querySelector('footer')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.querySelector('input, textarea, form')).toBeNull();
+    http.expectNone(request => request.method === 'PATCH');
     expect(panel.querySelectorAll('.capability-group[open]')).toHaveLength(1);
     expect(panel.querySelector('.capability-group[open]')?.getAttribute('data-module')).toBe('predictions');
     expect(panel.querySelectorAll('.action-card')).toHaveLength(4);

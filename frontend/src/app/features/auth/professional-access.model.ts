@@ -14,6 +14,7 @@ export const ACCESS_PERMISSION_LABELS = {
   'predictions:analyze': 'Lancer une analyse prédictive',
   'maintenance:write': 'Gérer les interventions de maintenance',
   'memberships:manage': 'Gérer les appartenances à l’entreprise',
+  'permissions:manage': 'Administrer les permissions professionnelles',
 } as const;
 
 export interface ProfessionalAccess {

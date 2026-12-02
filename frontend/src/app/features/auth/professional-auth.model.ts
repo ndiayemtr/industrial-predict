@@ -18,7 +18,7 @@ export const GOOGLE_OIDC_CALLBACK_PATH = '/auth/oidc/google/callback';
 export const B2B_BROWSER_BRIDGE = 'industrial-predict:b2b-session:v1';
 export const PROFESSIONAL_PERMISSIONS = [
   'companies:read', 'companies:update', 'companies:create', 'assets:read', 'measurements:read', 'predictions:read',
-  'predictions:analyze', 'maintenance:write', 'memberships:manage',
+  'predictions:analyze', 'maintenance:write', 'memberships:manage', 'permissions:manage',
 ] as const;
 export type ProfessionalPermission = typeof PROFESSIONAL_PERMISSIONS[number];
 
@@ -57,6 +57,9 @@ export interface ProfessionalAuthBackend {
   loadAccess?(sessionToken: string, companyId: number): Observable<unknown>;
   loadCompanyUsers?(sessionToken: string, companyId: number, page: number): Observable<unknown>;
   loadCompanyUserAccess?(sessionToken: string, companyId: number, userId: number): Observable<unknown>;
+  loadCompanyUserPermissions?(sessionToken: string, companyId: number, userId: number): Observable<unknown>;
+  patchCompanyUserPermissions?(sessionToken: string, companyId: number, userId: number,
+    body: import('./company-user-permissions.model').PermissionPatchRequest, etag: string): Observable<unknown>;
   invitation?(sessionToken: string, companyId: number, operation: import('./company-invitations.model').InvitationOperation,
     data?: Record<string, unknown>): Observable<unknown>;
   readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;

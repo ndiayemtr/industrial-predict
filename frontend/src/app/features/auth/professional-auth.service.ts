@@ -1,6 +1,6 @@
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { catchError, defer, forkJoin, map, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
+import { catchError, defer, finalize, forkJoin, map, Observable, shareReplay, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
 import {
   B2B_BROWSER_BRIDGE, GOOGLE_OIDC_START_PATH, PROFESSIONAL_AUTH_BACKEND,
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthState, authJsonRecord as record,
@@ -12,6 +12,8 @@ import { PROFESSIONAL_CONNECTION_PREPARATION } from './professional-connection.m
 import { ProfessionalAccess, parseProfessionalAccess } from './professional-access.model';
 import { CompanyUsersPage, parseCompanyUsers } from './company-users.model';
 import { CompanyUserAccess, parseCompanyUserAccess } from './company-user-access.model';
+import { PermissionManagementRead, PermissionPatchRequest, PermissionPatchResponse,
+  parsePermissionManagement, parsePermissionPatchResponse, validatePermissionPatch } from './company-user-permissions.model';
 import { InvitationOperation, parseInvitationResponse } from './company-invitations.model';
 import { P101AnalysisRequest, P101AnalysisResponse, parseP101Response, validateP101Request } from '../predictions/models/p101-analysis.model';
 
@@ -33,6 +35,8 @@ export class ProfessionalAuthService {
   private poll: number | null = null;
   private loginDeadline: number | null = null;
   private expiryTimer: number | null = null;
+  private readonly permissionWritePending = signal(false);
+  readonly permissionsWritePending = this.permissionWritePending.asReadonly();
 
   readonly state = this.current.asReadonly();
   readonly backendReady = computed(() => {
@@ -94,6 +98,57 @@ export class ProfessionalAuthService {
         return throwError(() => error);
       }));
     });
+  }
+
+  private permissionContext(userId: number) {
+    const company = this.accessCompany(), token = this.token, generation = this.generation, companyGeneration = this.companyGeneration;
+    if (!this.authenticated() || !token) throw new HttpErrorResponse({status:401});
+    if (Date.now() >= this.expiresAt) {
+      this.fail({status:'expired'});
+      throw new HttpErrorResponse({status:401});
+    }
+    if (!this.localEnabled() || !this.backendReady() || !this.canViewCompanyUsers() || !company
+      || !Number.isSafeInteger(userId) || userId <= 0 || userId > 2147483647) throw new HttpErrorResponse({status:403});
+    return { token, companyId: company.companyId, generation, check: () => {
+      if (generation === this.generation && Date.now() >= this.expiresAt) throw new HttpErrorResponse({status:401});
+      if (generation !== this.generation || companyGeneration !== this.companyGeneration
+        || this.accessCompany()?.companyId !== company.companyId || !this.canViewCompanyUsers()) throw new HttpErrorResponse({status:403});
+    }};
+  }
+
+  loadCompanyUserPermissions(userId: number): Observable<PermissionManagementRead> {
+    return defer(() => {
+      const context = this.permissionContext(userId);
+      if (!this.backend?.loadCompanyUserPermissions) return throwError(() => new HttpErrorResponse({status:503}));
+      return this.backend.loadCompanyUserPermissions(context.token, context.companyId, userId).pipe(map(value => {
+        context.check();
+        return parsePermissionManagement(value, userId, context.companyId);
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && context.generation === this.generation) this.fail({status:'expired'});
+        return throwError(() => error instanceof HttpErrorResponse ? error : new HttpErrorResponse({status:503}));
+      }));
+    });
+  }
+
+  patchCompanyUserPermissions(previous: PermissionManagementRead, body: PermissionPatchRequest): Observable<PermissionPatchResponse> {
+    return defer(() => {
+      const context = this.permissionContext(previous.userId);
+      validatePermissionPatch(body);
+      if (previous.canManagePermissions !== true || previous.companyId !== context.companyId) throw new HttpErrorResponse({status:403});
+      if (this.permissionWritePending()) throw new HttpErrorResponse({status:409});
+      if (!this.backend?.patchCompanyUserPermissions) throw new HttpErrorResponse({status:503});
+      this.permissionWritePending.set(true);
+      return defer(() => this.backend!.patchCompanyUserPermissions!(context.token, context.companyId,
+        previous.userId, body, previous.etag)).pipe(map(value => {
+        context.check();
+        return parsePermissionPatchResponse(value, previous);
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && context.generation === this.generation) this.fail({status:'expired'});
+        return throwError(() => error instanceof HttpErrorResponse ? error : new HttpErrorResponse({status:503}));
+      }), finalize(() => this.permissionWritePending.set(false)));
+    }).pipe(shareReplay({bufferSize:1, refCount:false}));
+    // A component unsubscribe cannot undo an already submitted transaction.
+    // Keep the bounded transport alive and the global duplicate guard until it settles.
   }
 
   loadCompanyUsers(page = 1): Observable<CompanyUsersPage> {
