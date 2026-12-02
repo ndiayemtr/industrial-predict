@@ -30,7 +30,9 @@ from app.local_auth import LocalPasswordLogin
 
 
 def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None,
-                               provenance_verifier=None):
+                               provenance_verifier=None, permissions_management=False):
+    if type(permissions_management) is not bool:
+        raise ValueError('EXPLICIT_PERMISSION_MANAGEMENT_REQUIRED')
     if (type(profile) is not BrowserAuthProfile or getattr(app.state, 'sql_runtime', None) is not sql
             or getattr(app.state, 'b2b_auth_runtime', None) is not None
             or getattr(app.state, 'b2b_runtime', None) is not None
@@ -42,6 +44,18 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     if marker != {'profile': 'local-auth', 'origin': profile.origin} or not (build / 'index.html').is_file():
         raise ValueError('LOCAL_PROFESSIONAL_BUILD_REQUIRED')
     runtime = create_route_runtime(sql=sql, locking=locking, provenance_verifier=provenance_verifier)
+    # No discovery or startup migration. The existing launcher never sets this
+    # opt-in; activation requires the separately approved composite SQL contract.
+    if permissions_management:
+        from app.permissions_management_activation import qualify
+        from app.services.company_permissions import CompanyPermissionService
+        from app.api.routes.company_user_permissions import create_company_user_permissions_router
+        with sql.engine.connect() as connection:
+            if qualify(connection) is not None:
+                raise ValueError('PERMISSION_MANAGEMENT_QUALIFICATION_REJECTED')
+        permission_service = CompanyPermissionService(runtime, qualification_guard=qualify)
+        app.state.permission_management_service = permission_service
+        app.include_router(create_company_user_permissions_router(runtime=runtime, profile=profile, service=permission_service))
 
     def google_disabled():
         # Used only by the old Google-readiness endpoint: never a fake secret.
@@ -60,7 +74,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     invitation_binding = invitations(runtime, login) if invitations is not None else None
     app.include_router(create_company_invitations_router(runtime=runtime, profile=profile, binding=invitation_binding))
     app.include_router(create_company_user_access_router(runtime=runtime, profile=profile,
-        invitations_installed=invitation_binding is not None))
+        invitations_installed=invitation_binding is not None, permissions_management_installed=permissions_management))
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
     app.include_router(create_professional_predictions_router(runtime=runtime, profile=profile))
     install_local_auth(app, login=login, profile=profile)
@@ -77,13 +91,15 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         path = request.url.path
         business = BUSINESS_PATH.fullmatch(path) is not None
         user_access_read = request.method == 'GET' and USER_ACCESS_PATH.fullmatch(path) is not None
+        permission_admin = (permissions_management and request.method in ('GET', 'PATCH')
+            and re.fullmatch(r'/api/v1/professional/users/[1-9][0-9]*/permissions', path) is not None)
         prediction_read = request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/predictions', path) is not None
         p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and not user_access_read and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)

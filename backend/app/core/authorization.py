@@ -7,6 +7,8 @@ predictions:analyze is Python-only until the SQL permission CHECK is separately
 migrated and qualified. Defining it here neither installs nor grants it in DEV.
 companies:update requires the separately approved AUTH-PERM-02 SQL CHECK/ACL
 update; defining the policy and ORM contract neither installs nor grants it.
+permissions:manage requires the opt-in RBAC-04.2 SQL contract and an explicit
+administrative grant. Its ceiling never grants or activates that authority.
 """
 
 from dataclasses import dataclass
@@ -36,6 +38,7 @@ class Permission(str, Enum):
     PREDICTIONS_ANALYZE = "predictions:analyze"
     MAINTENANCE_WRITE = "maintenance:write"
     MEMBERSHIPS_MANAGE = "memberships:manage"
+    PERMISSIONS_MANAGE = "permissions:manage"  # Explicit grant + separately qualified RBAC-04.2 SQL contract.
 
 
 class Role(str, Enum):
@@ -99,7 +102,8 @@ def _role_permissions(role: Role) -> frozenset[Permission]:
         return read | frozenset((Permission.MAINTENANCE_WRITE,))
     if role is Role.COMPANY_ADMIN:
         return read | frozenset((Permission.MAINTENANCE_WRITE, Permission.MEMBERSHIPS_MANAGE,
-                                 Permission.PREDICTIONS_ANALYZE, Permission.COMPANIES_UPDATE))
+                                 Permission.PREDICTIONS_ANALYZE, Permission.COMPANIES_UPDATE,
+                                 Permission.PERMISSIONS_MANAGE))
     return frozenset()
 
 

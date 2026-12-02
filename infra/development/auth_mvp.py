@@ -198,13 +198,20 @@ def bootstrap(config, args):
         owner.dispose()
 
 
-def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None):
+def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None,
+                permissions_storage=False, permissions_management=False):
     policy.require(type(companies_update) is bool)
     policy.require(type(invitations_storage) is bool and (not invitations_storage or companies_update))
     policy.require(invitation_factory is None or (invitations_storage and callable(invitation_factory)))
+    policy.require(type(permissions_storage) is bool and (not permissions_storage
+        or invitations_storage and callable(invitation_factory)))
+    policy.require(type(permissions_management) is bool and (not permissions_management or permissions_storage))
     from app import invitation_activation as invitation
     from app.company_permission_plan import REVISION as companies_revision, postcondition_sql
     expected_revision = invitation.REVISION if invitations_storage else companies_revision if companies_update else policy.REVISION
+    if permissions_storage:
+        from app import permissions_management_activation as permission_contract
+        expected_revision = permission_contract.REVISION
     settings = manage.load_local_auth_settings(config)  # same professional-local HTTPS settings
     sql_engine = engine(config, 'app')
     try:
@@ -212,7 +219,9 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
             proof = identity(c, config, 'app', revision=expected_revision)
             policy.check_schema(c, invitation_support=invitations_storage)
             policy.check_rights(c, invitation_support=invitations_storage)
-            if invitations_storage:
+            if permissions_storage:
+                permission_contract.qualify(c)
+            elif invitations_storage:
                 invitation.after(c)
             elif companies_update:
                 c.execute(text(postcondition_sql()))
@@ -226,7 +235,8 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
         from app.core.b2b_browser import BrowserAuthProfile
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
-            build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory)
+            build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory,
+            **({'permissions_management': True} if permissions_management else {}))
         return app, settings
     except Exception:
         sql_engine.dispose()
@@ -243,6 +253,10 @@ def main():
                         help='Qualify the approved invitation schema/ACL only; no issuer, delivery or delegation activation')
     parser.add_argument('--invitations-enabled', action='store_true',
                         help='Explicit approved reader invitation/registration binding with private SMTP')
+    parser.add_argument('--permissions-management', action='store_true',
+                        help='Explicit separately qualified RBAC-04.2 administration; never applies SQL or grants')
+    parser.add_argument('--permissions-storage', action='store_true',
+                        help='Qualify the RBAC-04.2 SQL contract without activating administration routes')
     parser.add_argument('--company-id', type=int)
     parser.add_argument('--company-name')
     parser.add_argument('--company-code')
@@ -257,6 +271,10 @@ def main():
         parser.error('--invitations-storage requires serve --companies-update; it never applies SQL or enables invitations')
     if args.invitations_enabled and (args.action != 'serve' or not args.invitations_storage or not args.companies_update):
         parser.error('--invitations-enabled requires serve --companies-update --invitations-storage')
+    if args.permissions_storage and (args.action != 'serve' or not args.invitations_enabled):
+        parser.error('--permissions-storage requires serve and all three existing RBAC-03 options')
+    if args.permissions_management and (args.action != 'serve' or not args.permissions_storage):
+        parser.error('--permissions-management requires serve --permissions-storage')
     if args.action != 'bootstrap' and any((args.company_id is not None, args.company_name,
                                         args.company_code, args.email, args.role, args.permission)):
         parser.error('Bootstrap arguments are available only for bootstrap')
@@ -274,22 +292,30 @@ def main():
     else:
         import uvicorn
         invitation_factory = None
+        if args.permissions_storage:
+            from app import permissions_management_activation as permission_contract
+            confirm('SERVE-RBAC042', {'operation': 'professional-permission-administration',
+                'revision': permission_contract.REVISION, 'permission_routes_enabled': args.permissions_management,
+                'sql_sha256': manage.b2b.digest(permission_contract.review_sql().encode())})
         if args.invitations_enabled:
             from app.invitation_activation import REVISION, after
-            confirm('SERVE-RBAC03', {'operation': 'reader-invitations-registration', 'revision': REVISION,
+            bound_revision = permission_contract.REVISION if args.permissions_storage else REVISION
+            bound_guard = permission_contract.qualify if args.permissions_storage else after
+            confirm('SERVE-RBAC03', {'operation': 'reader-invitations-registration', 'revision': bound_revision,
                 'sql_sha256': manage.b2b.digest(invitation_sql().encode())})
             def invitation_factory(runtime, login):
                 from app.api.routes.company_invitations import bind_smtp_invitations
                 from app.smtp_private import load_smtp_config
                 def storage_guard(db):
                     connection = db.connection()
-                    identity(connection, config, 'app', revision=REVISION)
-                    after(connection)
+                    identity(connection, config, 'app', revision=bound_revision)
+                    bound_guard(connection)
                 return bind_smtp_invitations(runtime, login, storage_guard=storage_guard,
                     smtp_config=load_smtp_config(), expected_origin='https://127.0.0.1:4443', enabled=True)
         manage.free_port(4443)
         app, settings = prepare_app(config, companies_update=args.companies_update,
-            invitations_storage=args.invitations_storage, invitation_factory=invitation_factory)
+            invitations_storage=args.invitations_storage, invitation_factory=invitation_factory,
+            **({'permissions_storage': True, 'permissions_management': args.permissions_management} if args.permissions_storage else {}))
         try:
             uvicorn.run(app, host='127.0.0.1', port=4443, log_level='warning', access_log=False,
                         ssl_certfile=settings['certificate_file'], ssl_keyfile=settings['private_key_file'])

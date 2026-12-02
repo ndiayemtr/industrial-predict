@@ -3,7 +3,7 @@
 The authenticated actor is authorized by B2BRouteRuntime before this reader.
 The subject is a database projection, NOT a fabricated authenticated identity.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sqlalchemy import select
 
@@ -72,7 +72,7 @@ CATALOG = (
 )
 
 
-def read_collaborator_access(db, *, company_id, user_id, invitations_installed=False):
+def read_collaborator_access(db, *, company_id, user_id, invitations_installed=False, permissions_management_installed=False):
     # One statement provides a coherent subject/grants projection, including zero grants.
     statement = select(MembershipRecord.id.label('membershipId'), MembershipRecord.user_id.label('userId'),
         MembershipRecord.role, MembershipRecord.state.label('membershipState'),
@@ -115,6 +115,9 @@ def read_collaborator_access(db, *, company_id, user_id, invitations_installed=F
     effective = {P(value) for value in assigned} if active and coherent else set()
     capabilities = []
     for item in CATALOG:
+        if permissions_management_installed and item.module == 'permissions' and item.action == 'manage':
+            item = replace(item, permissions=(P.MEMBERSHIPS_MANAGE, P.PERMISSIONS_MANAGE), availability='ACTIVE',
+                authority_defined=True, precondition='PERMISSION_TARGET_AND_DELEGATION_REQUIRED')
         availability = 'INACTIVE' if item.module == 'invitations' and not invitations_installed else item.availability
         eligible = all(permission in ceiling for permission in item.permissions) if item.authority_defined else None
         permission_status = ('ALLOW' if active and coherent and eligible and all(p in effective for p in item.permissions)

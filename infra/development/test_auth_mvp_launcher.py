@@ -221,3 +221,51 @@ def test_rbac03_revision_requires_full_contract_before_mount_without_default_act
         post.assert_called_once_with(connection)
         assert mount.call_args.kwargs['invitations'] is None
     assert identity.call_args.kwargs['revision'] == invitation_activation.REVISION
+
+
+@pytest.mark.parametrize('arguments', [
+    ['serve','--permissions-management'],
+    ['plan','--permissions-management'],
+    ['serve','--companies-update','--invitations-storage','--permissions-management'],
+    ['serve','--permissions-storage'],
+])
+def test_permissions_cli_requires_all_existing_rbac03_options_before_config_access(monkeypatch, arguments):
+    load=Mock(side_effect=AssertionError('No configuration access expected'))
+    monkeypatch.setattr(launcher.manage,'load_config',load)
+    monkeypatch.setattr(sys,'argv',['auth_mvp.py',*arguments,'--config','not-read.json'])
+    with pytest.raises(SystemExit):launcher.main()
+    load.assert_not_called()
+
+
+def test_permissions_profile_requires_explicit_binding_before_engine_creation(monkeypatch):
+    engine=Mock(side_effect=AssertionError('No engine expected'))
+    monkeypatch.setattr(launcher,'engine',engine)
+    with pytest.raises(ValueError):launcher.prepare_app({},permissions_management=True)
+    engine.assert_not_called()
+
+
+@pytest.mark.parametrize('failure',[False,True])
+@pytest.mark.parametrize('routes',[False,True])
+def test_permissions_composite_guard_precedes_opt_in_mount(monkeypatch,failure,routes):
+    from app import local_auth_runtime,permissions_management_activation as permissions
+    engine,connection=MagicMock(),MagicMock()
+    monkeypatch.setattr(launcher.manage,'load_local_auth_settings',lambda _: {'origin':'https://127.0.0.1:4443'})
+    monkeypatch.setattr(launcher,'engine',lambda *args:engine)
+    identity=Mock(return_value={});monkeypatch.setattr(launcher,'identity',identity)
+    monkeypatch.setattr(policy,'check_schema',Mock());monkeypatch.setattr(policy,'check_rights',Mock())
+    qualified=Mock(return_value=None,side_effect=ValueError('Unqualified') if failure else None)
+    monkeypatch.setattr(permissions,'qualify',qualified)
+    app=SimpleNamespace(state=SimpleNamespace(sql_runtime=SimpleNamespace(_closed=False,engine=engine)))
+    def runtime(*args,**kwargs):kwargs['inspector'](connection);return app
+    monkeypatch.setattr(launcher.manage,'_runtime_app',runtime)
+    mount=Mock();monkeypatch.setattr(local_auth_runtime,'install_local_professional',mount)
+    args=dict(companies_update=True,invitations_storage=True,invitation_factory=lambda *args:None,
+        permissions_storage=True,permissions_management=routes)
+    if failure:
+        with pytest.raises(ValueError):launcher.prepare_app({},**args)
+        mount.assert_not_called();engine.dispose.assert_called_once()
+    else:
+        launcher.prepare_app({},**args)
+        assert mount.call_args.kwargs.get('permissions_management',False) is routes
+    qualified.assert_called_once_with(connection)
+    assert identity.call_args.kwargs['revision']==permissions.REVISION

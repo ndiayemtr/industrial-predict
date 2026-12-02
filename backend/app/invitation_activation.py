@@ -56,6 +56,11 @@ def before(connection):
 
 def after(connection):
     auth_mvp.require(connection.execute(text('SELECT version_num FROM public.alembic_version')).scalar_one() == REVISION)
+    check_storage_invariants(connection)
+
+
+def check_storage_invariants(connection):
+    """Shared invariants; callers must check their own EXACT composite revision."""
     auth_mvp.check_schema(connection, invitation_support=True)
     auth_mvp.check_rights(connection, invitation_support=True)
     inspector = inspect(connection)
