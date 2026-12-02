@@ -36,7 +36,11 @@ def _closed(*args, **kwargs):
 
 class P101AnalysisService:
     def __init__(self, *, caller_provider, connection_context, provenance_verifier,
-                 clock=lambda: datetime.now(timezone.utc)):
+                 clock=lambda: datetime.now(timezone.utc), allow_synthetic=False):
+        from app.services.p101_recipe_provenance import ThermalRecipeVerifier
+        if type(allow_synthetic) is not bool or (allow_synthetic and type(provenance_verifier) is not ThermalRecipeVerifier):
+            raise AnalysisUnavailable()
+        self.allow_synthetic = allow_synthetic
         if not all(callable(method) for method in (
             getattr(caller_provider, 'current_caller', None), connection_context,
             provenance_verifier, clock,
@@ -125,7 +129,8 @@ class P101AnalysisService:
             # Mandatory trusted server verifier, never a request DTO/boolean.
             provenance = self.provenance_verifier(session=session, equipment_id=equipment_id,
                 request=request, now=now)
-            if (type(provenance) is not DeclaredProvenance or provenance.synthetic is not False
+            if (type(provenance) is not DeclaredProvenance
+                    or (provenance.synthetic is not False and not (self.allow_synthetic and provenance.synthetic is True))
                     or not provenance.evidence):
                 raise AnalysisUnavailable()
             return reader.load_snapshot(session, **(arguments | {'provenance': provenance}))
@@ -147,7 +152,7 @@ class P101AnalysisService:
             raise AnalysisUnavailable() from None
         result = outcome.result
         base = dict(equipment_id=equipment_id, target_measurement_id=request.target_measurement_id,
-                    provenance_source=provenance.source_id)
+                    provenance_source=provenance.source_id, synthetic=provenance.synthetic)
         if type(result) is Computed:
             return ComputedAnalysis(**base, score=result.score, is_alert=result.is_alert,
                                     reference_ids=list(result.reference_ids), statistics=asdict(result.statistics))

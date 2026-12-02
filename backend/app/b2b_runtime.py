@@ -91,8 +91,10 @@ class B2BRouteRuntime:
         self.analysis = None
         if provenance_verifier is not None:
             from app.services.p101_analysis import P101AnalysisService
+            from app.services.p101_recipe_provenance import ThermalRecipeVerifier
             self.analysis = P101AnalysisService(caller_provider=self,
-                connection_context=sql.engine.connect, provenance_verifier=provenance_verifier, clock=clock)
+                connection_context=sql.engine.connect, provenance_verifier=provenance_verifier, clock=clock,
+                allow_synthetic=type(provenance_verifier) is ThermalRecipeVerifier)
 
     def _caller(self, db, reference, now):
         try:

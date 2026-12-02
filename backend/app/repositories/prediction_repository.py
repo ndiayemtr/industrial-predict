@@ -1,5 +1,5 @@
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.models.prediction_record import PredictionRecord
 
@@ -107,11 +107,16 @@ class PredictionRepository:
         is_alert: bool | None = None,
         start_time=None,
         end_time=None,
+        read_columns: tuple[str, ...] | None = None,
     ) -> list[PredictionRecord]:
 
         statement = select(PredictionRecord).where(
             PredictionRecord.equipment_id == equipment_id
         )
+
+        if read_columns is not None:
+            statement = statement.options(load_only(
+                *(getattr(PredictionRecord, name) for name in read_columns), raiseload=True))
 
         if prediction_type is not None:
             statement = statement.where(

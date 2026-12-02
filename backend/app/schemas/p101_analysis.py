@@ -30,7 +30,7 @@ class AnalysisBase(BaseModel):
     protocol_version: str = MODEL_VERSION
     persisted: Literal[False] = False
     provenance_source: str
-    synthetic: Literal[False] = False
+    synthetic: bool = Field(default=False, strict=True)
 
 
 class ComputedAnalysis(AnalysisBase):

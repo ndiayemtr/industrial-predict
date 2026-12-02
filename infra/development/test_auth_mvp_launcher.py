@@ -244,9 +244,23 @@ def test_permissions_profile_requires_explicit_binding_before_engine_creation(mo
     engine.assert_not_called()
 
 
+@pytest.mark.parametrize('extra', [
+    ['--p101-recipe-manifest','missing.json'],
+    ['--p101-recipe-sha256','0'*64],
+    ['--p101-recipe-manifest','missing.json','--p101-recipe-sha256','0'*64],
+])
+def test_recipe_cli_requires_both_pins_and_permission_storage_before_config(monkeypatch,extra):
+    load=Mock(side_effect=AssertionError('No private config access'))
+    monkeypatch.setattr(launcher.manage,'load_config',load)
+    monkeypatch.setattr(sys,'argv',['auth_mvp.py','serve','--config','not-read.json',*extra])
+    with pytest.raises(SystemExit):launcher.main()
+    load.assert_not_called()
+
+
 @pytest.mark.parametrize('failure',[False,True])
 @pytest.mark.parametrize('routes',[False,True])
-def test_permissions_composite_guard_precedes_opt_in_mount(monkeypatch,failure,routes):
+@pytest.mark.parametrize('recipe_enabled',[False,True])
+def test_permissions_composite_guard_precedes_opt_in_mount(monkeypatch,failure,routes,recipe_enabled,tmp_path):
     from app import local_auth_runtime,permissions_management_activation as permissions
     engine,connection=MagicMock(),MagicMock()
     monkeypatch.setattr(launcher.manage,'load_local_auth_settings',lambda _: {'origin':'https://127.0.0.1:4443'})
@@ -261,11 +275,17 @@ def test_permissions_composite_guard_precedes_opt_in_mount(monkeypatch,failure,r
     mount=Mock();monkeypatch.setattr(local_auth_runtime,'install_local_professional',mount)
     args=dict(companies_update=True,invitations_storage=True,invitation_factory=lambda *args:None,
         permissions_storage=True,permissions_management=routes)
+    if recipe_enabled:
+        from p101_recipe_plan import render
+        proof=render(tmp_path)
+        args.update(p101_recipe=str(tmp_path/'recipe-manifest.json'),p101_recipe_sha256=proof['recipe-manifest.json'])
     if failure:
         with pytest.raises(ValueError):launcher.prepare_app({},**args)
         mount.assert_not_called();engine.dispose.assert_called_once()
     else:
         launcher.prepare_app({},**args)
         assert mount.call_args.kwargs.get('permissions_management',False) is routes
+        from app.services.p101_recipe_provenance import ThermalRecipeVerifier
+        assert (type(mount.call_args.kwargs.get('provenance_verifier')) is ThermalRecipeVerifier) is recipe_enabled
     qualified.assert_called_once_with(connection)
     assert identity.call_args.kwargs['revision']==permissions.REVISION

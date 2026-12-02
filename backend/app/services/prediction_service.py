@@ -222,6 +222,7 @@ class PredictionService:
         is_alert: bool | None = None,
         start_time: datetime | None = None,
         end_time: datetime | None = None,
+        read_columns: tuple[str, ...] | None = None,
     ):
         equipment = self.equipment_repository.get_by_id(
             equipment_id
@@ -243,6 +244,7 @@ class PredictionService:
             is_alert=is_alert,
             start_time=start_time,
             end_time=end_time,
+            **({'read_columns': read_columns} if read_columns is not None else {}),
         )
 
         total = self.repository.count_all(

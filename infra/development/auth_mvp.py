@@ -199,7 +199,13 @@ def bootstrap(config, args):
 
 
 def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None,
-                permissions_storage=False, permissions_management=False):
+                permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None):
+    policy.require((p101_recipe is None) == (p101_recipe_sha256 is None))
+    provenance = None
+    if p101_recipe is not None:
+        policy.require(permissions_storage)
+        from app.services.p101_recipe_provenance import ThermalRecipeVerifier
+        provenance = ThermalRecipeVerifier(p101_recipe, p101_recipe_sha256)
     policy.require(type(companies_update) is bool)
     policy.require(type(invitations_storage) is bool and (not invitations_storage or companies_update))
     policy.require(invitation_factory is None or (invitations_storage and callable(invitation_factory)))
@@ -236,7 +242,8 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
             build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory,
-            **({'permissions_management': True} if permissions_management else {}))
+            **({'permissions_management': True} if permissions_management else {}),
+            **({'provenance_verifier': provenance} if provenance is not None else {}))
         return app, settings
     except Exception:
         sql_engine.dispose()
@@ -257,6 +264,8 @@ def main():
                         help='Explicit separately qualified RBAC-04.2 administration; never applies SQL or grants')
     parser.add_argument('--permissions-storage', action='store_true',
                         help='Qualify the RBAC-04.2 SQL contract without activating administration routes')
+    parser.add_argument('--p101-recipe-manifest', help='Reviewed synthetic recipe manifest; never a physical-data attestation')
+    parser.add_argument('--p101-recipe-sha256', help='Explicit approved SHA-256 of the exact recipe manifest')
     parser.add_argument('--company-id', type=int)
     parser.add_argument('--company-name')
     parser.add_argument('--company-code')
@@ -275,6 +284,9 @@ def main():
         parser.error('--permissions-storage requires serve and all three existing RBAC-03 options')
     if args.permissions_management and (args.action != 'serve' or not args.permissions_storage):
         parser.error('--permissions-management requires serve --permissions-storage')
+    if ((args.p101_recipe_manifest is None) != (args.p101_recipe_sha256 is None)
+            or args.p101_recipe_manifest is not None and (args.action != 'serve' or not args.permissions_storage)):
+        parser.error('P101 recipe requires both manifest and SHA-256, serve and --permissions-storage')
     if args.action != 'bootstrap' and any((args.company_id is not None, args.company_name,
                                         args.company_code, args.email, args.role, args.permission)):
         parser.error('Bootstrap arguments are available only for bootstrap')
@@ -315,7 +327,9 @@ def main():
         manage.free_port(4443)
         app, settings = prepare_app(config, companies_update=args.companies_update,
             invitations_storage=args.invitations_storage, invitation_factory=invitation_factory,
-            **({'permissions_storage': True, 'permissions_management': args.permissions_management} if args.permissions_storage else {}))
+            **({'permissions_storage': True, 'permissions_management': args.permissions_management} if args.permissions_storage else {}),
+            **({'p101_recipe': args.p101_recipe_manifest, 'p101_recipe_sha256': args.p101_recipe_sha256}
+               if args.p101_recipe_manifest is not None else {}))
         try:
             uvicorn.run(app, host='127.0.0.1', port=4443, log_level='warning', access_log=False,
                         ssl_certfile=settings['certificate_file'], ssl_keyfile=settings['private_key_file'])

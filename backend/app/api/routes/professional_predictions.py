@@ -69,10 +69,14 @@ def create_professional_predictions_router(*, runtime, profile):
                     permissions=(Permission.PREDICTIONS_READ,)) as (db, scope):
                 if scope.company_id != company:
                     raise CallerForbidden()
-                return PredictionService(db).get_paginated(equipment_id=equipment_id,
+                result = PredictionService(db).get_paginated(equipment_id=equipment_id,
                     page=page, page_size=page_size,
                     prediction_type=prediction_type.value if prediction_type else None,
-                    level=level, is_alert=is_alert, start_time=start_time, end_time=end_time)
+                    level=level, is_alert=is_alert, start_time=start_time, end_time=end_time,
+                    read_columns=tuple(PredictionRecordRead.model_fields))
+                # The professional read contract does not require the opt-in P101
+                # persistence column. Materialize it while the session is open.
+                return Page[PredictionRecordRead].model_validate(result, from_attributes=True)
         except HTTPException:
             raise
         except (CallerForbidden, CallerUnauthenticated, CallerProviderUnavailable) as error:

@@ -51,6 +51,8 @@ def test_history_reuses_service_and_explicit_permissions_without_commit(mounted)
     assert result.status_code == 200, result.text
     assert result.json()['items'] == []
     mounted.reads.get_paginated.assert_called_once()
+    from app.schemas.prediction_record import PredictionRecordRead
+    assert mounted.reads.get_paginated.call_args.kwargs['read_columns']==tuple(PredictionRecordRead.model_fields)
     assert mounted.state.committed == 0
     mounted.state.permissions.remove('predictions:read')
     assert mounted.request('GET', 'predictions').status_code == 403
