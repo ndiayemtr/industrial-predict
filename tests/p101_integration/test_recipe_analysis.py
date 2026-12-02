@@ -49,4 +49,9 @@ def test_recipe_uses_original_sql_snapshot_and_real_evaluator(case,source,tamper
         assert body['status']=='COMPUTED' and body['score']==1 and body['synthetic'] is True
         assert body['statistics']['mean']==40 and len(body['reference_ids'])==10
         assert body['persisted'] is False
+        advice = body['recommendation']
+        assert advice['status'] == 'RECOMMENDED'
+        assert advice['provenance']['synthetic'] is True
+        assert advice['evidence']['statistics']['absolute_deviation'] == 25
+        assert any('synthétiques' in limit for limit in advice['limits'])
     no_writes(case)

@@ -1,5 +1,6 @@
 import { measurementInstant } from '../../measurements/utils/measurement-time';
 import { authExactKeys, authJsonRecord } from '../../auth/professional-auth.model';
+import { MaintenanceRecommendation, validateRecommendation } from './r102-recommendation.model';
 
 export interface P101AnalysisRequest {
   readonly company_id: number;
@@ -9,6 +10,7 @@ export interface P101AnalysisRequest {
   readonly cutoff_utc: string;
 }
 interface AnalysisBase {
+  readonly recommendation?: MaintenanceRecommendation | null;
   readonly equipment_id: number;
   readonly target_measurement_id: number;
   readonly protocol_version: string;
@@ -38,6 +40,7 @@ export function validateP101Request(equipmentId: number, value: P101AnalysisRequ
 }
 export function parseP101Response(value: unknown, equipmentId: number, targetId: number): P101AnalysisResponse {
   const base = ['equipment_id', 'target_measurement_id', 'protocol_version', 'persisted', 'provenance_source', 'synthetic', 'status'];
+  if (authJsonRecord(value) && Object.hasOwn(value, 'recommendation')) base.push('recommendation');
   const text = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
   const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   if (!authJsonRecord(value) || value['equipment_id'] !== equipmentId || value['target_measurement_id'] !== targetId
@@ -59,5 +62,6 @@ export function parseP101Response(value: unknown, equipmentId: number, targetId:
   } else if (value['status'] === 'REJECTED') {
     if (!authExactKeys(value, [...base, 'reason', 'field']) || !text(value['reason']) || !text(value['field'])) throw new TypeError('Rejet P101 invalide.');
   } else throw new TypeError('Statut P101 inconnu.');
+  if (value['recommendation'] != null) validateRecommendation(value['recommendation'], value);
   return value as unknown as P101AnalysisResponse;
 }

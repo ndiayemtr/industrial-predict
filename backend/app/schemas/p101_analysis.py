@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.p101_dev.contracts import MODEL_VERSION
+from app.schemas.r102_recommendation import MaintenanceRecommendation
 
 
 class AnalysisRequest(BaseModel):
@@ -31,6 +32,7 @@ class AnalysisBase(BaseModel):
     persisted: Literal[False] = False
     provenance_source: str
     synthetic: bool = Field(default=False, strict=True)
+    recommendation: MaintenanceRecommendation | None = None
 
 
 class ComputedAnalysis(AnalysisBase):

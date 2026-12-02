@@ -20,6 +20,7 @@ from app.core.caller_session import CurrentCaller, CallerForbidden, CallerUnauth
 from app.p101_dev.contracts import Computed, Abstained, DeclaredProvenance
 from app.schemas.p101_analysis import ComputedAnalysis, AbstainedAnalysis, RejectedAnalysis
 from app.services.p101_dev_orchestration import P101DevOrchestrator, OrchestrationError
+from app.services.r102_recommendation import recommend
 from app.services.p101_operator_diagnostic import (
     _native_idle, _native_connection, LOCK_TIMEOUT_MS, STATEMENT_TIMEOUT_MS,
 )
@@ -152,7 +153,8 @@ class P101AnalysisService:
             raise AnalysisUnavailable() from None
         result = outcome.result
         base = dict(equipment_id=equipment_id, target_measurement_id=request.target_measurement_id,
-                    provenance_source=provenance.source_id, synthetic=provenance.synthetic)
+                    provenance_source=provenance.source_id, synthetic=provenance.synthetic,
+                    recommendation=recommend(result, provenance))
         if type(result) is Computed:
             return ComputedAnalysis(**base, score=result.score, is_alert=result.is_alert,
                                     reference_ids=list(result.reference_ids), statistics=asdict(result.statistics))

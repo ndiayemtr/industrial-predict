@@ -1,4 +1,5 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
+import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { NbToastrService } from '@nebular/theme';
@@ -88,6 +89,20 @@ describe('Local password in the existing professional Angular application', () =
   }
   const p101Body = { company_id: 101, site_id: 202, sensor_id: 404, target_measurement_id: 11,
     cutoff_utc: '2026-11-27T12:00:00.123456Z' };
+  it('passes the complete FastAPI R102 recipe through authenticated HTTP validation', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], companyId: 2,
+      permissions: [...PROFILE.companies[0].permissions, 'predictions:read', 'predictions:analyze'] }] });
+    let result: unknown, failure: unknown;
+    auth.analyzeP101(4, { company_id: 2, site_id: 3, sensor_id: 5, target_measurement_id: 29,
+      cutoff_utc: '2026-11-11T08:00:00Z' }).subscribe({ next: value => result = value, error: error => failure = error });
+    const request = http.expectOne(ORIGIN + '/api/v1/equipments/4/p101-analysis');
+    expect(request.request.headers.get('X-Company-ID')).toBe('2');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer ' + token);
+    request.flush(fastapiRecipeResponse, { headers: HEADERS });
+    expect(failure).toBeUndefined();
+    expect(result).toEqual(fastapiRecipeResponse);
+  });
   const p101Outcome = { equipment_id: 303, target_measurement_id: 11, protocol_version: 'p101-dev-stat-v1',
     persisted: false, synthetic: false, provenance_source: 'HTTP double',
     status: 'ABSTAINED', reason: 'INSUFFICIENT_HISTORY', reference_count: 2 };

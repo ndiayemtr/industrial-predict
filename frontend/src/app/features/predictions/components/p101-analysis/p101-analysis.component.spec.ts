@@ -6,6 +6,7 @@ import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { P101AnalysisResponse } from '../../models/p101-analysis.model';
+import { r102Fixture } from '../../models/r102-recommendation.fixture';
 import { P101AnalysisComponent } from './p101-analysis.component';
 
 const equipment = { companyId: 7, siteId: 9, id: 12, label: 'Pompe' };
@@ -46,6 +47,32 @@ describe('P101 analysis panel — simulated responses only', () => {
     request.flush({ items: [measurement], total: 1, page: 1, page_size: 50, pages: 1 });
     c.target.setValue(30); f.detectChanges();
   }
+  it('renders R102 actions, limits, provenance and evidence in the real panel', () => {
+    ready(); c.submit();
+    response.next({ ...computed, synthetic: true, recommendation: r102Fixture }); f.detectChanges();
+    const panel = root().querySelector('.recommendation')!;
+    expect(panel.textContent).toContain('Vérifier la mesure');
+    expect(panel.textContent).toContain('Confirmer la mesure');
+    expect(panel.textContent).toContain('Aucun diagnostic de panne');
+    expect(panel.textContent).toContain('données synthétiques de recette');
+    expect(panel.textContent).toContain('cible #30');
+    expect(panel.textContent).toContain('test-manifest');
+    expect(panel.textContent).toContain('1.0.0');
+  });
+  it.each(['NO_ANOMALY', 'UNAVAILABLE'] as const)('shows %s without proposed actions', status => {
+    ready(); c.submit(); response.next({ ...computed, recommendation: { ...r102Fixture, status, actions: [] } }); f.detectChanges();
+    expect(root().querySelector('.recommendation ol')).toBeNull();
+    expect(root().querySelector('.recommendation')!.textContent).toContain(status === 'NO_ANOMALY' ? 'Aucune action thermique' : 'Données insuffisantes');
+  });
+  it('clears R102 when the selection changes and shows no advice on error', () => {
+    ready(); c.submit(); response.next({ ...computed, recommendation: r102Fixture }); f.detectChanges();
+    c.target.setValue(null); f.detectChanges();
+    expect(root().querySelector('.recommendation')).toBeNull();
+    c.target.setValue(30); response = new Subject(); analyze.mockReturnValue(response); c.submit();
+    response.error(new HttpErrorResponse({ status: 503 })); f.detectChanges();
+    expect(root().querySelector('.recommendation')).toBeNull();
+    expect(root().textContent).toContain('HTTP 503');
+  });
   it('selects only thermal sensors, retaining existing measurements and microseconds', () => {
     sensors([sensor, { ...sensor, id: 21, sensor_type: 'vibration' }]);
     expect(c.sensors().map(s => s.id)).toEqual([20]);

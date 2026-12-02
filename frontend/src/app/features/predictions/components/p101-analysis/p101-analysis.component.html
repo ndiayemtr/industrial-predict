@@ -60,7 +60,7 @@
     </fieldset>
   </form>
   @if (catalogBusy()) { <p class="notice" role="status">Chargement des mesures ou capteurs…</p> }
-  @if (running()) { <p class="notice" role="status">Analyse statistique en cours…</p> }
+  @if (running()) { <p class="notice" role="status">Analyse statistique et recommandation R102 en cours…</p> }
   @if (message()) { <p class="notice error" role="alert">@if (httpStatus() !== null) { HTTP {{ httpStatus() }} — }{{ message() }}</p> }
   <div aria-live="polite" aria-atomic="true" class="analysis-result" [attr.data-outcome]="result()?.status ?? null">
     @if (result(); as outcome) {
@@ -84,6 +84,37 @@
       }
       <p>Équipement #{{ outcome.equipment_id }} · cible #{{ outcome.target_measurement_id }} · version {{ outcome.protocol_version }} · source {{ outcome.provenance_source }}</p>
       <p>Résultat non enregistré. Aucun ajout à l’historique.</p>
+      <section aria-labelledby="r102-title" class="recommendation">
+        <h3 id="r102-title">Recommandation de maintenance R102</h3>
+        @if (outcome.recommendation; as recommendation) {
+          <h4>{{ recommendation.title }}</h4>
+          <p>{{ recommendation.explanation }}</p>
+          <p>Priorité non déterminée : criticité et limites constructeur non connues.</p>
+          @if (recommendation.status === 'RECOMMENDED') {
+            <ol>@for (action of recommendation.actions; track $index) {
+              <li><strong>{{ action.title }}</strong><p>{{ action.justification }}</p></li>
+            }</ol>
+          } @else {
+            <p class="notice">{{ recommendation.status === 'NO_ANOMALY' ? 'Aucune action thermique recommandée par cette règle.' : 'Données insuffisantes ou non recevables pour une recommandation fiable.' }} Motif : {{ recommendation.reason }}</p>
+          }
+          <h4>Limites et avertissements</h4>
+          <ul>@for (limit of recommendation.limits; track $index) { <li>{{ limit }}</li> }</ul>
+          <p>Provenance : {{ outcome.provenance_source }} · {{ outcome.synthetic ? 'données synthétiques de recette' : 'données déclarées non synthétiques' }}.</p>
+          @if (recommendation.status !== 'UNAVAILABLE' && outcome.status === 'COMPUTED') {
+            <p>Preuves P101 : cible #{{ outcome.target_measurement_id }} · références #{{ outcome.reference_ids.join(', #') }}.</p>
+            <details><summary>Traçabilité</summary>
+              <p>Déclaration : {{ recommendation.provenance['declaration_ref'] }}</p>
+              <p>Empreinte des données P101 : {{ recommendation.evidence['input_sha256'] }}</p>
+              <p>Empreinte du détail P101 : {{ recommendation.evidence['details_sha256'] }}</p>
+            </details>
+          }
+          <p>Règle {{ recommendation.rule_id }} · version {{ recommendation.rule_version }} · état {{ recommendation.status }}.</p>
+        } @else {
+          <p class="notice">Recommandation indisponible dans cette réponse du serveur.</p>
+        }
+      </section>
+    } @else if (!running() && !message()) {
+      <p class="notice">Aucune recommandation : lancez une analyse P101 sur une mesure existante.</p>
     }
   </div>
 </section>
