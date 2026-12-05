@@ -1,5 +1,28 @@
 # Industrial Predict AI - Project Status
 
+## État consolidé — R102.3-A et R102.3-A-UI
+
+R102.3-A est développé, testé, activé et validé dans Angular/FastAPI DEV réel.
+La recommandation synthétique #1 a été prise en charge par l'utilisateur 1 :
+UNDER_REVIEW, date affichée 05/12/2026 à 18:14, version 1 et un événement. Les
+informations persistent après publication du nouveau build ; le design est
+validé humainement. Migration r102_0002_tracking appliquée, sans changement RBAC.
+
+Qualification acquise : 84 cas backend distincts, 95 tests Angular initiaux,
+13 contrôles PostgreSQL dont concurrence réelle avec premier gagnant commité
+et événement unique, puis 22 tests Angular ciblés après amélioration graphique.
+L'admission du harnais SQL reste simulée, distincte du parcours authentifié
+effectué par l'utilisateur. Voir [fonctionnalité et activation](r102-3-a-tracking.md)
+et [présentation du suivi](r102-3-a-ui.md).
+
+Consolidation Git et publication de main autorisées, sans nouveau développement,
+test, build ou changement DEV. Les fixtures PostgreSQL synthétiques sont conservées.
+Restent reportés : restauration effective des sauvegardes, révocation Schannel
+stricte, 13 anciens tests SQLite, présentation structurée des preuves P101 et de
+la provenance, simplification du démarrage/arrêt DEV. Aucun travail R102.3-B/R102.4
+n'est commencé. Les entrées ci-dessous conservent les étapes historiques et
+ne remplacent pas ce statut final.
+
 P101-UI-01 : page Prédictions raccordée au shell professionnel dans les sources,
 avec permissions distinctes de lecture et d'analyse, capteur thermique, mesure
 cible, cutoff UTC et panneau des résultats non persistés. AUTH-MVP monte uniquement
