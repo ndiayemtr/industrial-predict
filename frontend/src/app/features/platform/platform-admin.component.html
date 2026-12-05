@@ -1,162 +1,362 @@
 <section class="platform-page" aria-labelledby="platform-title" [attr.aria-busy]="busy()">
-  <h1 id="platform-title">Administration → Entreprises</h1>
-  <p>
-    Gestion des habilitations autorisées. Cette autorité n’accorde aucun accès aux données
-    industrielles.
-  </p>
+  <header class="page-heading">
+    <p class="eyebrow"><app-icon name="administration" /> Administration de plateforme</p>
+    <h1 id="platform-title">Entreprises et habilitations</h1>
+    <p class="supporting-text">
+      Gestion des habilitations autorisées. Cette autorité n’accorde aucun accès aux données
+      industrielles.
+    </p>
+  </header>
   @if (!auth.authenticated()) {
-    <p>Session administrative absente ou expirée.</p>
-    <a routerLink="/administration/connexion">Se reconnecter</a>
+    <div class="feedback" role="status">
+      <p>Session administrative absente ou expirée.</p>
+      <a class="secondary-button" routerLink="/administration/connexion">Se reconnecter</a>
+    </div>
   }
   @if (auth.message()) {
-    <p role="status">{{ auth.message() }}</p>
+    <p class="feedback" role="status">{{ auth.message() }}</p>
   }
   @if (busy()) {
-    <p role="status">Chargement ou enregistrement en cours…</p>
+    <app-loading-state message="Chargement ou enregistrement en cours…" />
   }
   @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
+    <app-error-state title="Opération administrative non confirmée" [message]="error()" />
   }
   @if (notice()) {
-    <p class="notice" role="status">{{ notice() }}</p>
+    <p class="feedback feedback-success" role="status" aria-live="polite">{{ notice() }}</p>
   }
-  @if (companies(); as page) {
-    <h2>Entreprises autorisées</h2>
-    @if (!page.items.length) {
-      <p>Aucune entreprise autorisée.</p>
-    }
-    <ul>
-      @for (item of page.items; track item.id) {
-        <li>
-          <button
-            type="button"
-            class="secondary-button"
-            [disabled]="busy()"
-            (click)="selectCompany(item.id)"
-          >
-            {{ item.name }} — {{ item.code }}
-          </button>
-        </li>
-      }
-    </ul>
-    <button
-      type="button"
-      [disabled]="busy() || page.page <= 1"
-      (click)="loadCompanies(page.page - 1)"
-    >
-      Précédentes</button
-    ><span> Page {{ page.page }} </span
-    ><button
-      type="button"
-      [disabled]="busy() || !page.hasMore"
-      (click)="loadCompanies(page.page + 1)"
-    >
-      Suivantes
-    </button>
-  }
-  @if (administrators(); as page) {
-    <h2>Administrateurs de l’entreprise nº{{ company() }}</h2>
-    @if (!page.items.length) {
-      <p>Aucun administrateur.</p>
-    }
-    <ul>
-      @for (item of page.items; track item.user_id) {
-        <li>
-          <button
-            type="button"
-            class="secondary-button"
-            [disabled]="busy()"
-            (click)="selectUser(item.user_id)"
-          >
-            Utilisateur nº{{ item.user_id }} — compte {{ item.account_state }} / appartenance
-            {{ item.membership_state }}
-          </button>
-        </li>
-      }
-    </ul>
-    <button
-      type="button"
-      [disabled]="busy() || page.page <= 1"
-      (click)="selectCompany(company()!, page.page - 1)"
-    >
-      Précédents</button
-    ><span> Page {{ page.page }} </span
-    ><button
-      type="button"
-      [disabled]="busy() || !page.hasMore"
-      (click)="selectCompany(company()!, page.page + 1)"
-    >
-      Suivants
-    </button>
-  }
-  @if (access(); as a) {
-    <section class="permission-editor" aria-labelledby="platform-permissions">
-      <h2 id="platform-permissions">Permissions — utilisateur nº{{ a.userId }}</h2>
-      <p>Entreprise nº{{ a.companyId }} · version {{ a.version }}</p>
-      <p>Permissions effectives : {{ a.effectivePermissions.join(', ') || 'Aucune' }}</p>
-      <fieldset [disabled]="busy() || confirming()">
-        <legend>Habilitations</legend>
-        @for (p of choices(); track p) {
-          <label class="permission-choice"
-            ><input
-              type="checkbox"
-              [checked]="selected().has(p)"
-              [disabled]="!editable(p)"
-              (change)="toggle(p, $event)"
-            /><span
-              >{{ p }}
-              @if (!editable(p)) {
-                <small> — non délégable dans ce contexte</small>
-              }
-            </span></label
-          >
-        }
-        <label for="platform-reason">Motif administratif</label
-        ><textarea id="platform-reason" [formControl]="reason" maxlength="500" rows="3"></textarea>
-        <p>
-          8 à 500 caractères. Toute modification confirmée est auditée et révoque les sessions du
-          bénéficiaire.
-        </p>
-      </fieldset>
-      @if (!confirming()) {
-        <button
-          type="button"
-          class="primary-button"
-          [disabled]="busy() || reason.invalid || (!change().add.length && !change().remove.length)"
-          (click)="confirm()"
+
+  <div class="directory-grid">
+    @if (companies(); as page) {
+      <nb-card aria-labelledby="platform-companies-title">
+        <nb-card-header
+          ><h2 id="platform-companies-title">
+            <app-icon name="companies" /> Entreprises autorisées
+          </h2></nb-card-header
         >
-          Vérifier la modification
-        </button>
-      }
-      @if (confirming()) {
-        <section aria-labelledby="platform-confirm">
-          <h3 id="platform-confirm">Confirmer la modification</h3>
-          <p>Entreprise nº{{ a.companyId }}, utilisateur nº{{ a.userId }}</p>
-          <p>
-            Ajouts : {{ change().add.join(', ') || 'Aucun' }} · Retraits :
-            {{ change().remove.join(', ') || 'Aucun' }}
+        <nb-card-body>
+          <p class="supporting-text">
+            Sélectionnez une entreprise pour consulter ses administrateurs.
           </p>
-          <p>Motif : {{ reason.value }}</p>
+          @if (!page.items.length) {
+            <app-empty-state
+              title="Aucune entreprise autorisée"
+              message="Aucune entreprise à afficher sur cette page."
+              icon="companies"
+            />
+          } @else {
+            <div
+              class="table-scroll"
+              role="region"
+              aria-label="Tableau des entreprises autorisées"
+              tabindex="0"
+            >
+              <table>
+                <caption>
+                  Entreprises de votre périmètre administratif
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Entreprise</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of page.items; track item.id) {
+                    <tr [class.selected-row]="company() === item.id">
+                      <th scope="row">
+                        {{ item.name }}<code>{{ item.code }}</code>
+                      </th>
+                      <td>
+                        <button
+                          type="button"
+                          class="secondary-button"
+                          [disabled]="busy()"
+                          [attr.aria-pressed]="company() === item.id"
+                          [attr.aria-label]="'Consulter les administrateurs de ' + item.name"
+                          (click)="selectCompany(item.id)"
+                        >
+                          Administrateurs
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <nav class="pagination" aria-label="Pagination des entreprises">
+            <button
+              type="button"
+              [disabled]="busy() || page.page <= 1"
+              (click)="loadCompanies(page.page - 1)"
+            >
+              Précédentes</button
+            ><span aria-live="polite">Page {{ page.page }}</span>
+            <button
+              type="button"
+              [disabled]="busy() || !page.hasMore"
+              (click)="loadCompanies(page.page + 1)"
+            >
+              Suivantes
+            </button>
+          </nav>
+        </nb-card-body>
+      </nb-card>
+    }
+    @if (administrators(); as page) {
+      <nb-card aria-labelledby="platform-admins-title">
+        <nb-card-header
+          ><h2 id="platform-admins-title"><app-icon name="profile" /> Administrateurs</h2>
+          <p class="supporting-text">Entreprise nº{{ company() }}</p></nb-card-header
+        >
+        <nb-card-body>
+          @if (!page.items.length) {
+            <app-empty-state
+              title="Aucun administrateur"
+              message="Aucun administrateur à afficher sur cette page."
+              icon="profile"
+            />
+          } @else {
+            <div
+              class="table-scroll"
+              role="region"
+              aria-label="Tableau des administrateurs"
+              tabindex="0"
+            >
+              <table>
+                <caption>
+                  Administrateurs de l’entreprise nº{{
+                    company()
+                  }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Utilisateur</th>
+                    <th scope="col">Compte / appartenance</th>
+                    <th scope="col">Accès</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of page.items; track item.user_id) {
+                    <tr [class.selected-row]="user() === item.user_id">
+                      <th scope="row">Utilisateur nº{{ item.user_id }}</th>
+                      <td>
+                        <span
+                          class="status-badge"
+                          [class.status-current]="item.account_state === 'active'"
+                          >{{
+                            item.account_state === 'active' ? 'Compte actif' : 'Compte suspendu'
+                          }}</span
+                        >
+                        <span
+                          class="status-badge"
+                          [class.status-current]="item.membership_state === 'active'"
+                          >{{
+                            item.membership_state === 'active'
+                              ? 'Appartenance active'
+                              : 'Appartenance inactive'
+                          }}</span
+                        >
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          class="secondary-button"
+                          [disabled]="busy()"
+                          [attr.aria-pressed]="user() === item.user_id"
+                          [attr.aria-label]="'Détail des accès de l’utilisateur nº ' + item.user_id"
+                          (click)="selectUser(item.user_id)"
+                        >
+                          Détail des accès
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <nav class="pagination" aria-label="Pagination des administrateurs">
+            <button
+              type="button"
+              [disabled]="busy() || page.page <= 1"
+              (click)="selectCompany(company()!, page.page - 1)"
+            >
+              Précédents</button
+            ><span aria-live="polite">Page {{ page.page }}</span>
+            <button
+              type="button"
+              [disabled]="busy() || !page.hasMore"
+              (click)="selectCompany(company()!, page.page + 1)"
+            >
+              Suivants
+            </button>
+          </nav>
+        </nb-card-body>
+      </nb-card>
+    }
+  </div>
+
+  @if (access(); as a) {
+    <nb-card class="permission-editor" aria-labelledby="platform-permissions">
+      <nb-card-header class="editor-header">
+        <div>
+          <h2 id="platform-permissions">Permissions — utilisateur nº{{ a.userId }}</h2>
+          <p class="supporting-text">Entreprise nº{{ a.companyId }} · version {{ a.version }}</p>
+        </div>
+        <span class="step">{{ confirming() ? '2 · Confirmation' : '1 · Modification' }}</span>
+      </nb-card-header>
+      <nb-card-body>
+        <section aria-labelledby="platform-effective-title">
+          <h3 id="platform-effective-title">Permissions effectives</h3>
+          <ul class="permission-list">
+            @for (p of a.effectivePermissions; track p) {
+              <li>
+                <code>{{ p }}</code>
+              </li>
+            } @empty {
+              <li>Aucune</li>
+            }
+          </ul>
+        </section>
+        <p id="platform-choice-help" class="supporting-text">
+          Les cases cochées représentent les permissions attribuées. Seules les habilitations
+          délégables dans ce contexte sont modifiables.
+        </p>
+        <fieldset
+          class="permission-fields"
+          [disabled]="busy() || confirming()"
+          aria-describedby="platform-choice-help"
+        >
+          <legend>Habilitations</legend>
+          <div class="permission-group">
+            @for (p of choices(); track p) {
+              <label class="permission-choice" [class.locked]="!editable(p)">
+                <input
+                  type="checkbox"
+                  [checked]="selected().has(p)"
+                  [disabled]="!editable(p)"
+                  (change)="toggle(p, $event)"
+                  [attr.data-permission]="p"
+                />
+                <span class="permission-copy"
+                  ><code>{{ p }}</code>
+                  @if (!editable(p)) {
+                    <span class="lock-reason">Verrouillée · non délégable dans ce contexte</span>
+                  }
+                </span>
+                @if (change().add.includes(p)) {
+                  <span class="change-badge">À ajouter</span>
+                }
+                @if (change().remove.includes(p)) {
+                  <span class="change-badge">À retirer</span>
+                }
+              </label>
+            } @empty {
+              <p>Aucune habilitation à afficher.</p>
+            }
+          </div>
+          <div class="reason-field">
+            <label for="platform-reason">Motif administratif</label>
+            <p id="platform-reason-help" class="supporting-text">
+              8 à 500 caractères, sans espace au début ou à la fin, ni saut de ligne.
+            </p>
+            <textarea
+              id="platform-reason"
+              [formControl]="reason"
+              maxlength="500"
+              rows="3"
+              required
+              aria-describedby="platform-reason-help platform-reason-count"
+              [attr.aria-invalid]="reason.touched && reason.invalid ? 'true' : null"
+            ></textarea>
+            <p id="platform-reason-count" class="supporting-text">
+              {{ reason.value.length }} / 500 caractères
+            </p>
+          </div>
+        </fieldset>
+        <p class="session-notice">
+          Toute modification confirmée est auditée et révoque les sessions du bénéficiaire, y
+          compris dans ses autres entreprises.
+        </p>
+        @if (!confirming()) {
+          <div class="delta-summary" role="status">
+            {{ change().add.length }} ajout(s) · {{ change().remove.length }} retrait(s) à vérifier.
+          </div>
+          <div class="actions">
+            <button
+              type="button"
+              class="primary-button"
+              [disabled]="
+                busy() || reason.invalid || (!change().add.length && !change().remove.length)
+              "
+              (click)="confirm()"
+            >
+              Vérifier la modification
+            </button>
+          </div>
+        }
+        @if (confirming()) {
+          <section class="confirmation" aria-labelledby="platform-confirm">
+            <h3 id="platform-confirm">Confirmer la modification</h3>
+            <p class="supporting-text">
+              Entreprise nº{{ a.companyId }}, utilisateur nº{{ a.userId }} · version {{ a.version }}
+            </p>
+            <div class="delta-grid">
+              <div>
+                <h4>Ajouts · {{ change().add.length }}</h4>
+                <ul>
+                  @for (p of change().add; track p) {
+                    <li>
+                      <code>{{ p }}</code>
+                    </li>
+                  } @empty {
+                    <li>Aucun</li>
+                  }
+                </ul>
+              </div>
+              <div>
+                <h4>Retraits · {{ change().remove.length }}</h4>
+                <ul>
+                  @for (p of change().remove; track p) {
+                    <li>
+                      <code>{{ p }}</code>
+                    </li>
+                  } @empty {
+                    <li>Aucun</li>
+                  }
+                </ul>
+              </div>
+            </div>
+            <h4>Motif administratif</h4>
+            <p class="reason-preview">{{ reason.value }}</p>
+            <div class="actions">
+              <button
+                type="button"
+                class="secondary-button"
+                [disabled]="busy()"
+                (click)="confirming.set(false)"
+              >
+                Annuler
+              </button>
+              <button type="button" class="primary-button" [disabled]="busy()" (click)="save()">
+                {{ busy() ? 'Enregistrement…' : 'Confirmer et enregistrer' }}
+              </button>
+            </div>
+          </section>
+        }
+        <div class="actions">
           <button
             type="button"
             class="secondary-button"
             [disabled]="busy()"
-            (click)="confirming.set(false)"
+            (click)="selectUser(a.userId)"
           >
-            Annuler</button
-          ><button type="button" class="primary-button" [disabled]="busy()" (click)="save()">
-            {{ busy() ? 'Enregistrement…' : 'Confirmer et enregistrer' }}
+            Recharger les permissions
           </button>
-        </section>
-      }
-      <button
-        type="button"
-        class="secondary-button"
-        [disabled]="busy()"
-        (click)="selectUser(a.userId)"
-      >
-        Recharger les permissions
-      </button>
-    </section>
+        </div>
+      </nb-card-body>
+    </nb-card>
   }
 </section>

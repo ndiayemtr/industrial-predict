@@ -2,38 +2,13 @@ import { Component, inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { PlatformAuthService } from './platform-auth.service';
+import { NbCardModule } from '@nebular/theme';
 @Component({
   selector: 'app-platform-login',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  styleUrl: './platform.component.scss',
-  template: ` <main class="platform-page">
-    <h1>Administration de plateforme</h1>
-    <p>Connexion administrative distincte des accès aux entreprises clientes.</p>
-    @if (auth.message()) {
-      <p role="status">{{ auth.message() }}</p>
-    }
-    <form [formGroup]="form" (ngSubmit)="login()">
-      <label for="platform-email">Adresse du compte de plateforme</label
-      ><input id="platform-email" type="email" autocomplete="username" formControlName="email" />
-      <label for="platform-password">Mot de passe</label
-      ><input
-        id="platform-password"
-        type="password"
-        autocomplete="current-password"
-        formControlName="password"
-      />
-      <button class="primary-button" [disabled]="auth.busy() || !auth.ready() || form.invalid">
-        {{ auth.busy() ? 'Connexion en cours…' : 'Se connecter à l’administration' }}
-      </button>
-    </form>
-    @if (!auth.ready() && !auth.busy()) {
-      <button type="button" class="secondary-button" (click)="auth.initialize()">
-        Vérifier la disponibilité
-      </button>
-    }
-    <a routerLink="/connexion">Connexion à l’espace entreprise</a>
-  </main>`,
+  imports: [ReactiveFormsModule, RouterLink, NbCardModule],
+  styleUrl: '../auth/pages/professional-login/professional-login.component.scss',
+  templateUrl: './platform-login.component.html',
 })
 export class PlatformLoginComponent implements OnInit {
   readonly auth = inject(PlatformAuthService);
@@ -55,11 +30,9 @@ export class PlatformLoginComponent implements OnInit {
     if (this.form.invalid || this.auth.busy() || !this.auth.ready()) return;
     const { email, password } = this.form.getRawValue();
     this.form.controls.password.setValue('');
-    this.auth
-      .login(email, password)
-      .subscribe({
-        next: () => void this.router.navigateByUrl('/administration'),
-        error: () => {},
-      });
+    this.auth.login(email, password).subscribe({
+      next: () => void this.router.navigateByUrl('/administration'),
+      error: () => {},
+    });
   }
 }

@@ -1,7 +1,7 @@
 import { WORKSPACE_SESSION_CONTEXT } from '../auth/workspace-session-context';
 import { SidebarComponent } from '../../layout/sidebar/sidebar.component';
 import { HeaderComponent } from '../../layout/header/header.component';
-import { NbSidebarService } from '@nebular/theme';
+import { NbSidebarService, NbThemeModule } from '@nebular/theme';
 import { ProfessionalAuthService } from '../auth/professional-auth.service';
 import { HttpClient, HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -217,13 +217,11 @@ describe('ADMIN-01 real HTTP adapter with isolated backend doubles', () => {
   it.each([204, 503])('shows the exact logout outcome after server response %s', (status) => {
     login();
     service.logout();
-    http
-      .expectOne(ROOT + 'auth/logout')
-      .flush(null, {
-        status,
-        statusText: status === 204 ? 'No Content' : 'Unavailable',
-        headers: HEADERS,
-      });
+    http.expectOne(ROOT + 'auth/logout').flush(null, {
+      status,
+      statusText: status === 204 ? 'No Content' : 'Unavailable',
+      headers: HEADERS,
+    });
     expect(service.message()).toBe(
       status === 204 ? 'Session administrative fermée.' : 'Déconnexion serveur non confirmée.',
     );
@@ -292,6 +290,7 @@ describe('ADMIN-01 integrated Angular page', () => {
       patch: vi.fn(),
     };
     TestBed.configureTestingModule({
+      imports: [NbThemeModule.forRoot({ name: 'default' })],
       providers: [provideRouter([]), { provide: PlatformAuthService, useValue: stub }],
     });
   });
@@ -304,6 +303,67 @@ describe('ADMIN-01 integrated Angular page', () => {
     f.detectChanges();
     return { f, c };
   }
+  it('keeps directory selection, pagination and protected choices usable through the rendered controls', () => {
+    const { f, c } = start();
+    const root: HTMLElement = f.nativeElement;
+    expect(root.querySelectorAll('nb-card').length).toBe(3);
+    expect(root.querySelectorAll('table caption').length).toBe(2);
+    const locked = root.querySelector<HTMLInputElement>('[data-permission="permissions:manage"]')!;
+    const allowed = root.querySelector<HTMLInputElement>('[data-permission="maintenance:write"]')!;
+    expect(locked.disabled).toBe(true);
+    allowed.click();
+    f.detectChanges();
+    expect(c.change().add).toEqual(['maintenance:write']);
+    expect(root.textContent).toContain('À ajouter');
+    const pagination = root.querySelector('nav[aria-label="Pagination des entreprises"]')!;
+    expect([...pagination.querySelectorAll('button')].every((b) => b.disabled)).toBe(true);
+    expect(root.querySelector('button[aria-pressed="true"]')).not.toBeNull();
+    c.reason.setValue(change.reason);
+    const review = [...root.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Vérifier la modification'),
+    )!;
+    f.detectChanges();
+    review.click();
+    f.detectChanges();
+    expect(root.querySelector('.confirmation')?.textContent).toContain(change.reason);
+    expect(root.querySelector('fieldset')?.disabled).toBe(true);
+    expect(stub.patch).not.toHaveBeenCalled();
+  });
+  it('renders shared loading, empty and error states without a misleading directory', () => {
+    const pending = new Subject<unknown>();
+    stub.listCompanies.mockReturnValue(pending);
+    const f = TestBed.createComponent(PlatformAdminComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('app-loading-state')).not.toBeNull();
+    expect(f.nativeElement.querySelector('table')).toBeNull();
+    pending.next({ items: [], page: 1, hasMore: false });
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('app-empty-state').textContent).toContain(
+      'Aucune entreprise autorisée',
+    );
+    stub.listCompanies.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    f.componentInstance.loadCompanies();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('app-loading-state')).toBeNull();
+    expect(f.nativeElement.querySelector('app-error-state')).not.toBeNull();
+    expect(f.nativeElement.querySelector('table')).toBeNull();
+    expect(f.nativeElement.querySelector('.feedback-success')).toBeNull();
+  });
+  it('retains login availability and accessible field feedback in the Nebular card', () => {
+    const f = TestBed.createComponent(PlatformLoginComponent);
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('nb-card')).not.toBeNull();
+    expect(f.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
+    f.componentInstance.form.controls.email.setValue('invalid');
+    f.componentInstance.form.controls.email.markAsTouched();
+    f.detectChanges();
+    expect(f.nativeElement.querySelector('#platform-email').getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+    expect(f.nativeElement.querySelector('#platform-email-error').textContent).toContain('valide');
+    expect(f.nativeElement.querySelector('a[href="/connexion"]')).not.toBeNull();
+    expect(stub.login).not.toHaveBeenCalled();
+  });
   it('displays scope, effective permissions and protects locked permissions', () => {
     const { f, c } = start();
     expect(f.nativeElement.textContent).toContain('Entreprise nº2');

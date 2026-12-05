@@ -1,0 +1,104 @@
+<main class="login-page" aria-labelledby="platform-login-title">
+  <div class="login-layout">
+    <section class="brand-panel" aria-labelledby="platform-product-name">
+      <div class="product-identity">
+        <span class="product-mark" aria-hidden="true">IP</span>
+        <p id="platform-product-name">Industrial Predict <span>AI</span></p>
+      </div>
+      <div class="brand-copy">
+        <p class="eyebrow">Administration de plateforme</p>
+        <p class="brand-title">Des habilitations.<br />Un périmètre maîtrisé.</p>
+        <p class="brand-description">
+          Consultez les entreprises autorisées et gérez les délégations qui vous sont confiées.
+        </p>
+      </div>
+      <p class="brand-footer">Industrial Predict AI · Espace administratif</p>
+    </section>
+    <section
+      class="connection-panel"
+      aria-labelledby="platform-login-title"
+      [attr.aria-busy]="auth.busy()"
+    >
+      <nb-card
+        ><nb-card-body>
+          <p class="availability">
+            <span aria-hidden="true"></span>Accès administrateur de plateforme
+          </p>
+          <h1 id="platform-login-title">Connexion administrative</h1>
+          <p class="intro">
+            Connectez-vous avec votre compte de plateforme. Cette session est distincte de vos accès
+            aux entreprises clientes.
+          </p>
+          <form
+            class="local-login"
+            [formGroup]="form"
+            (ngSubmit)="login()"
+            aria-label="Connexion administrative"
+          >
+            <label for="platform-email">Adresse du compte de plateforme</label>
+            <input
+              id="platform-email"
+              type="email"
+              autocomplete="username"
+              formControlName="email"
+              required
+              [readOnly]="auth.busy()"
+              aria-describedby="platform-email-error"
+              [attr.aria-invalid]="
+                form.controls.email.touched && form.controls.email.invalid ? 'true' : null
+              "
+            />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <p id="platform-email-error" class="field-error" role="alert">
+                Saisissez une adresse e-mail valide.
+              </p>
+            }
+            <label for="platform-password">Mot de passe</label>
+            <input
+              id="platform-password"
+              type="password"
+              autocomplete="current-password"
+              formControlName="password"
+              required
+              maxlength="128"
+              [readOnly]="auth.busy()"
+              aria-describedby="platform-password-error"
+              [attr.aria-invalid]="
+                form.controls.password.touched && form.controls.password.invalid ? 'true' : null
+              "
+            />
+            @if (form.controls.password.touched && form.controls.password.invalid) {
+              <p id="platform-password-error" class="field-error" role="alert">
+                Saisissez votre mot de passe administratif.
+              </p>
+            }
+            <button
+              class="google-button"
+              type="submit"
+              [disabled]="auth.busy() || !auth.ready() || form.invalid"
+              [attr.aria-busy]="auth.busy()"
+            >
+              {{ auth.busy() ? 'Connexion en cours…' : 'Se connecter à l’administration' }}
+            </button>
+          </form>
+          @if (auth.message()) {
+            <p class="availability-description" role="status" aria-live="polite">
+              {{ auth.message() }}
+            </p>
+          }
+          @if (!auth.ready() && !auth.busy()) {
+            <button type="button" class="session-action" (click)="auth.initialize()">
+              Vérifier la disponibilité
+            </button>
+          }
+          <p class="preparation-note">
+            Cette autorité n’accorde aucun accès aux données industrielles des clients.
+          </p>
+          <div class="session-actions">
+            <a class="session-action" routerLink="/connexion">Connexion à l’espace entreprise</a>
+          </div>
+        </nb-card-body></nb-card
+      >
+    </section>
+  </div>
+</main>

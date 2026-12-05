@@ -3,12 +3,25 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
+import { NbCardModule } from '@nebular/theme';
+import { LoadingStateComponent } from '../../shared/components/loading-state/loading-state.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { ErrorStateComponent } from '../../shared/components/error-state/error-state.component';
+import { IconComponent } from '../../shared/ui/icon/icon.component';
 import { PlatformAuthService } from './platform-auth.service';
 import { PlatformAccess, CompanyRow, AdminRow, Slice, PlatformDelta } from './platform.model';
 @Component({
   selector: 'app-platform-admin',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    NbCardModule,
+    LoadingStateComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    IconComponent,
+  ],
   templateUrl: './platform-admin.component.html',
   styleUrl: './platform.component.scss',
 })
