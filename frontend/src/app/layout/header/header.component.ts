@@ -1,3 +1,5 @@
+import { WORKSPACE_SESSION_CONTEXT } from '../../features/auth/workspace-session-context';
+import { PlatformAuthService } from '../../features/platform/platform-auth.service';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, PRIMARY_OUTLET, Router } from '@angular/router';
@@ -15,7 +17,9 @@ import { IconComponent } from '../../shared/ui/icon/icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class HeaderComponent {
-  readonly auth = inject(ProfessionalAuthService);
+  readonly platform = inject(PlatformAuthService);
+  readonly platformContext = inject(WORKSPACE_SESSION_CONTEXT) === 'platform';
+  readonly auth = this.platformContext ? null : inject(ProfessionalAuthService);
   private readonly toggleButton = viewChild.required<ElementRef<HTMLButtonElement>>('toggleButton');
   readonly sidebarState = input.required<NbSidebarState>();
   readonly sidebarTag = input.required<string>();

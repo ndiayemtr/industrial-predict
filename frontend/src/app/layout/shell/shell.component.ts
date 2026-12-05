@@ -1,3 +1,5 @@
+import { PlatformAuthService } from '../../features/platform/platform-auth.service';
+import { WORKSPACE_SESSION_CONTEXT } from '../../features/auth/workspace-session-context';
 import { DOCUMENT } from '@angular/common';
 import { AfterRenderRef, Component, DestroyRef, ElementRef, HostListener, Injector, Renderer2, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
@@ -37,9 +39,15 @@ export class ShellComponent {
   private navigation?: { previousPath: string; focused: Element | null; revision: number };
 
   constructor() {
-    const auth = inject(ProfessionalAuthService);
+    const platformContext = inject(WORKSPACE_SESSION_CONTEXT) === 'platform';
+    const platform = inject(PlatformAuthService);
+    const auth = platformContext ? null : inject(ProfessionalAuthService);
     effect(() => {
-      if (auth.localEnabled() && !auth.authenticated()) void this.router.navigate(['/connexion']);
+      if (platformContext) {
+        if (!platform.authenticated()) void this.router.navigate(['/administration/connexion']);
+      } else if (auth?.localEnabled() && !auth.authenticated()) {
+        void this.router.navigate(['/connexion']);
+      }
     });
     const unlisten = this.renderer.listen('window', 'resize', () => {
       const mobile = (this.document.defaultView?.innerWidth ?? 1024) < 1024;

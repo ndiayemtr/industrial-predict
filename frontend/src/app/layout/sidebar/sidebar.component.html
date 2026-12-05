@@ -8,13 +8,13 @@
 
 <nav aria-label="Navigation principale">
   <ul class="navigation-list">
-    @if (auth.canViewCompanyUsers()) {
+    @if (auth?.canViewCompanyUsers()) {
       <li><a class="navigation-item navigation-link" routerLink="/utilisateurs"
         routerLinkActive="is-active" [routerLinkActiveOptions]="exactMatch" [ariaCurrentWhenActive]="true">
         <app-icon name="profile" /><span class="navigation-label">Utilisateurs</span>
       </a></li>
     }
-    @if (auth.localEnabled() && auth.authenticated()) {
+    @if (auth?.localEnabled() && auth?.authenticated()) {
       <li><a class="navigation-item navigation-link" routerLink="/mes-acces"
         routerLinkActive="is-active" [routerLinkActiveOptions]="exactMatch" [ariaCurrentWhenActive]="true">
         <app-icon name="profile" /><span class="navigation-label">Mes accès</span>

@@ -30,7 +30,9 @@ from app.local_auth import LocalPasswordLogin
 
 
 def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None,
-                               provenance_verifier=None, permissions_management=False):
+                               provenance_verifier=None, permissions_management=False, platform_admin=False):
+    if type(platform_admin) is not bool or platform_admin and not permissions_management:
+        raise ValueError('EXPLICIT_PLATFORM_STORAGE_REQUIRED')
     if type(permissions_management) is not bool:
         raise ValueError('EXPLICIT_PERMISSION_MANAGEMENT_REQUIRED')
     if (type(profile) is not BrowserAuthProfile or getattr(app.state, 'sql_runtime', None) is not sql
@@ -75,10 +77,27 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     app.include_router(create_company_invitations_router(runtime=runtime, profile=profile, binding=invitation_binding))
     app.include_router(create_company_user_access_router(runtime=runtime, profile=profile,
         invitations_installed=invitation_binding is not None, permissions_management_installed=permissions_management))
-    app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
     app.include_router(create_professional_predictions_router(runtime=runtime, profile=profile))
     install_local_auth(app, login=login, profile=profile)
     allowed = LOCAL_AUTH_PATHS | DIAGNOSTIC_PATHS | {REGISTER_PATH, IDENTITY_PATH, ACCEPT_PATH, ACCEPT_READINESS, COMPANY_USERS_PATH, ACCESS_PATH, DASHBOARD_PATH, '/api/v1/auth/me', '/api/v1/auth/logout', '/api/v1/auth/readiness'}
+
+    if platform_admin:
+        from app.platform_activation import qualify
+        from app.services.platform_login import PlatformPasswordLogin
+        from app.api.routes.platform_admin import create_platform_router
+        def platform_guard(candidate):
+            profile.check(candidate)
+            with candidate.engine.connect() as c:
+                with c.begin():
+                    c.exec_driver_sql('SET TRANSACTION READ ONLY')
+                    qualify(c)
+        platform_profile=BrowserAuthProfile(profile.origin,platform_guard)
+        platform_profile.check(sql)
+        platform_login=PlatformPasswordLogin(runtime=runtime,qualification_guard=platform_guard,enabled=True)
+        app.include_router(create_platform_router(runtime=runtime,profile=platform_profile,login=platform_login))
+
+    # Specific AUTH/ADMIN routes must precede the generic resource/id matcher.
+    app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
 
     @app.middleware('http')
     async def local_surface(request, call_next):
@@ -89,6 +108,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
                 or getattr(app.state, 'b2b_runtime', None) is not None):
             return JSONResponse({'detail': 'LOCAL_RUNTIME_UNAVAILABLE'}, status_code=503, headers=HEADERS)
         path = request.url.path
+        platform_path = platform_admin and path.startswith('/api/v1/platform/')
         business = BUSINESS_PATH.fullmatch(path) is not None
         user_access_read = request.method == 'GET' and USER_ACCESS_PATH.fullmatch(path) is not None
         permission_admin = (permissions_management and request.method in ('GET', 'PATCH')
@@ -101,7 +121,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
@@ -123,7 +143,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     def angular_page():
         return FileResponse(build / 'index.html')
 
-    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions'):
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'administration'):
         app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
         app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
 

@@ -128,6 +128,9 @@ class LocalPasswordLogin:
         raise CallerProviderUnavailable()
 
     def login(self, *, email, password, peer):
+        return self._login(email=email, password=password, peer=peer)
+
+    def _login(self, *, email, password, peer, require_company_access=True, admission_check=None, prepare=None):
         self.check()
         email = normalize_email(email)
         if type(password) is not str or not 1 <= len(password) <= 128 or len(password.encode('utf-8')) > 1024:
@@ -154,8 +157,10 @@ class LocalPasswordLogin:
             row = verify_locked_local_credential(db, user_id=user_id, email=email, password=password, dummy_hash=self._dummy)
             if row[1].subject != identity.subject:
                 raise SessionStoreRejected()
+            if admission_check is not None:
+                admission_check(db, identity.user_id)
 
         store = PostgresApplicationSessionStore(self.runtime.sql,
             admission_provider=SimpleNamespace(admit=admission), clock=self.clock,
             validate_locked_admission=validate_locked, locking=self.runtime.sessions._locking)
-        return store.create(require_company_access=True)
+        return store._create(require_company_access=require_company_access, prepare=prepare) if prepare is not None else store.create(require_company_access=require_company_access)

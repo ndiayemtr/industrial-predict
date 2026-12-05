@@ -1,0 +1,162 @@
+<section class="platform-page" aria-labelledby="platform-title" [attr.aria-busy]="busy()">
+  <h1 id="platform-title">Administration → Entreprises</h1>
+  <p>
+    Gestion des habilitations autorisées. Cette autorité n’accorde aucun accès aux données
+    industrielles.
+  </p>
+  @if (!auth.authenticated()) {
+    <p>Session administrative absente ou expirée.</p>
+    <a routerLink="/administration/connexion">Se reconnecter</a>
+  }
+  @if (auth.message()) {
+    <p role="status">{{ auth.message() }}</p>
+  }
+  @if (busy()) {
+    <p role="status">Chargement ou enregistrement en cours…</p>
+  }
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="notice" role="status">{{ notice() }}</p>
+  }
+  @if (companies(); as page) {
+    <h2>Entreprises autorisées</h2>
+    @if (!page.items.length) {
+      <p>Aucune entreprise autorisée.</p>
+    }
+    <ul>
+      @for (item of page.items; track item.id) {
+        <li>
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="busy()"
+            (click)="selectCompany(item.id)"
+          >
+            {{ item.name }} — {{ item.code }}
+          </button>
+        </li>
+      }
+    </ul>
+    <button
+      type="button"
+      [disabled]="busy() || page.page <= 1"
+      (click)="loadCompanies(page.page - 1)"
+    >
+      Précédentes</button
+    ><span> Page {{ page.page }} </span
+    ><button
+      type="button"
+      [disabled]="busy() || !page.hasMore"
+      (click)="loadCompanies(page.page + 1)"
+    >
+      Suivantes
+    </button>
+  }
+  @if (administrators(); as page) {
+    <h2>Administrateurs de l’entreprise nº{{ company() }}</h2>
+    @if (!page.items.length) {
+      <p>Aucun administrateur.</p>
+    }
+    <ul>
+      @for (item of page.items; track item.user_id) {
+        <li>
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="busy()"
+            (click)="selectUser(item.user_id)"
+          >
+            Utilisateur nº{{ item.user_id }} — compte {{ item.account_state }} / appartenance
+            {{ item.membership_state }}
+          </button>
+        </li>
+      }
+    </ul>
+    <button
+      type="button"
+      [disabled]="busy() || page.page <= 1"
+      (click)="selectCompany(company()!, page.page - 1)"
+    >
+      Précédents</button
+    ><span> Page {{ page.page }} </span
+    ><button
+      type="button"
+      [disabled]="busy() || !page.hasMore"
+      (click)="selectCompany(company()!, page.page + 1)"
+    >
+      Suivants
+    </button>
+  }
+  @if (access(); as a) {
+    <section class="permission-editor" aria-labelledby="platform-permissions">
+      <h2 id="platform-permissions">Permissions — utilisateur nº{{ a.userId }}</h2>
+      <p>Entreprise nº{{ a.companyId }} · version {{ a.version }}</p>
+      <p>Permissions effectives : {{ a.effectivePermissions.join(', ') || 'Aucune' }}</p>
+      <fieldset [disabled]="busy() || confirming()">
+        <legend>Habilitations</legend>
+        @for (p of choices(); track p) {
+          <label class="permission-choice"
+            ><input
+              type="checkbox"
+              [checked]="selected().has(p)"
+              [disabled]="!editable(p)"
+              (change)="toggle(p, $event)"
+            /><span
+              >{{ p }}
+              @if (!editable(p)) {
+                <small> — non délégable dans ce contexte</small>
+              }
+            </span></label
+          >
+        }
+        <label for="platform-reason">Motif administratif</label
+        ><textarea id="platform-reason" [formControl]="reason" maxlength="500" rows="3"></textarea>
+        <p>
+          8 à 500 caractères. Toute modification confirmée est auditée et révoque les sessions du
+          bénéficiaire.
+        </p>
+      </fieldset>
+      @if (!confirming()) {
+        <button
+          type="button"
+          class="primary-button"
+          [disabled]="busy() || reason.invalid || (!change().add.length && !change().remove.length)"
+          (click)="confirm()"
+        >
+          Vérifier la modification
+        </button>
+      }
+      @if (confirming()) {
+        <section aria-labelledby="platform-confirm">
+          <h3 id="platform-confirm">Confirmer la modification</h3>
+          <p>Entreprise nº{{ a.companyId }}, utilisateur nº{{ a.userId }}</p>
+          <p>
+            Ajouts : {{ change().add.join(', ') || 'Aucun' }} · Retraits :
+            {{ change().remove.join(', ') || 'Aucun' }}
+          </p>
+          <p>Motif : {{ reason.value }}</p>
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="busy()"
+            (click)="confirming.set(false)"
+          >
+            Annuler</button
+          ><button type="button" class="primary-button" [disabled]="busy()" (click)="save()">
+            {{ busy() ? 'Enregistrement…' : 'Confirmer et enregistrer' }}
+          </button>
+        </section>
+      }
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="busy()"
+        (click)="selectUser(a.userId)"
+      >
+        Recharger les permissions
+      </button>
+    </section>
+  }
+</section>

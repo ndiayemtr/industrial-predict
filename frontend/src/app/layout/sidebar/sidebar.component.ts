@@ -1,3 +1,5 @@
+import { WORKSPACE_SESSION_CONTEXT } from '../../features/auth/workspace-session-context';
+import { PlatformAuthService } from '../../features/platform/platform-auth.service';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { IsActiveMatchOptions, NavigationEnd, PRIMARY_OUTLET, Router, RouterLink, RouterLinkActive } from '@angular/router';
@@ -27,14 +29,23 @@ export class SidebarComponent {
       return route.data['isNotFound'] === true;
     })
   ), { requireSync: true });
-  readonly auth = inject(ProfessionalAuthService);
+  readonly platform = inject(PlatformAuthService);
+  readonly platformContext = inject(WORKSPACE_SESSION_CONTEXT) === 'platform';
+  readonly auth = this.platformContext ? null : inject(ProfessionalAuthService);
   readonly items = computed<readonly NavigationItem[]>(() => {
-    if (!this.auth.localEnabled()) return NAVIGATION_ITEMS;
-    const company = this.auth.activeCompany();
+    const auth = this.auth;
+    if (!auth) return NAVIGATION_ITEMS.map(item => item.id === 'administration' && this.platform.authenticated()
+      ? { id: item.id, label: item.label, status: 'available' as const, path: '/administration' as const, match: 'section' as const }
+      : { id: item.id, label: item.label, status: 'coming-soon' as const });
+    if (!auth.localEnabled()) return NAVIGATION_ITEMS;
+    const company = auth.activeCompany();
     return NAVIGATION_ITEMS.map(item => {
+      if (item.id === 'administration' && this.platform.authenticated()) {
+        return { id: 'administration', label: 'Administration', status: 'available' as const, path: '/administration' as const, match: 'section' as const };
+      }
       if (item.status !== 'available') return item;
       if (item.id === 'dashboard' && company) return { ...item, path: `/entreprises/${company.companyId}/dashboard` as const };
-      if (item.id === 'predictions' && this.auth.accessCompany()?.permissions.includes('predictions:read')) return item;
+      if (item.id === 'predictions' && auth.accessCompany()?.permissions.includes('predictions:read')) return item;
       const permission = WORKSPACE_PERMISSIONS[item.id];
       if (company && permission && company.permissions.some(p => p === permission)) return item;
       return { id: item.id, label: item.label, status: 'coming-soon' as const };

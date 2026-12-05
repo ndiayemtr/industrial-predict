@@ -1,3 +1,5 @@
+import { WORKSPACE_SESSION_CONTEXT } from './features/auth/workspace-session-context';
+import { platformGuard } from './features/platform/platform.guard';
 import { Routes } from '@angular/router';
 import { NAVIGATION_ITEMS } from './layout/navigation/navigation.config';
 import { NavigableNavigationItem } from './layout/navigation/navigation-item.model';
@@ -57,6 +59,30 @@ export const routes: Routes = [
 
 // The professional session uses the original shell and existing feature routes.
 export const PREPARATION_ROUTES: Routes = [
+  {
+    path: 'administration/connexion',
+    title: 'Connexion administrative | Industrial Predict AI',
+    loadComponent: () =>
+      import('./features/platform/platform-login.component').then((m) => m.PlatformLoginComponent),
+  },
+  {
+    path: 'administration',
+    providers: [{ provide: WORKSPACE_SESSION_CONTEXT, useValue: 'platform' }],
+    loadComponent: routes[0].loadComponent,
+    canActivateChild: [platformGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Administration | Industrial Predict AI',
+        data: { pageTitle: 'Administration' },
+        loadComponent: () =>
+          import('./features/platform/platform-admin.component').then(
+            (m) => m.PlatformAdminComponent,
+          ),
+      },
+    ],
+  },
   { path: 'invitation', pathMatch: 'full', title: 'Accepter une invitation | Industrial Predict AI',
     loadComponent: () => import('./features/auth/pages/invitation-acceptance/invitation-acceptance.component')
       .then(m => m.InvitationAcceptanceComponent) },
