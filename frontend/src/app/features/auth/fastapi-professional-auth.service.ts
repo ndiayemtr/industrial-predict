@@ -7,6 +7,7 @@ import {
 } from './professional-auth.model';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
 import { P101AnalysisRequest, validateP101Request } from '../predictions/models/p101-analysis.model';
+import { R102Operation } from '../predictions/models/r102-history.model';
 import { ISOLATED_AUTH_DEPLOYMENT, localAuthDeployment } from './isolated-auth-configuration';
 import { PermissionPatchRequest, validatePermissionPatch } from './company-user-permissions.model';
 
@@ -163,6 +164,36 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
           if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
           return response.body;
         })), true, true);
+    });
+  }
+
+  r102History(sessionToken: string, companyId: number, equipmentId: number, operation: R102Operation): Observable<unknown> {
+    return defer(() => {
+      if (![companyId,equipmentId].every(v=>Number.isSafeInteger(v) && v>0 && v<=2147483647)) throw new TypeError('Périmètre R102 invalide.');
+      let path = `/api/v1/equipments/${equipmentId}/r102-recommendations`;
+      if (operation.kind === 'list') {
+        if (!Number.isSafeInteger(operation.page) || operation.page<1) throw new TypeError();
+        path += `?page=${operation.page}&page_size=20`;
+      } else if (operation.kind === 'detail') {
+        if (!Number.isSafeInteger(operation.id) || operation.id<1) throw new TypeError();
+        path += `/${operation.id}`;
+      } else {
+        validateP101Request(equipmentId, operation.body.analysis);
+        if (operation.body.analysis.company_id !== companyId || !/^[a-f0-9]{64}$/.test(operation.body.expected_business_sha256)) throw new TypeError();
+      }
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(
+        operation.kind === 'record' ? 'POST' : 'GET',url,{
+          body: operation.kind === 'record' ? operation.body : undefined,
+          headers:headers.set('X-Company-ID',String(companyId)),observe:'response',credentials:'omit',
+          mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+        }).pipe(map(response=>{
+          if (!(operation.kind === 'record' ? [200,201] : [200]).includes(response.status)) throw new TypeError();
+          this.response(response,url,response.status);
+          if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+          if (operation.kind==='record' && (!authJsonRecord(response.body)
+              || response.body['created']!==(response.status===201))) throw new TypeError('Confirmation R102 incohérente.');
+          return response.body;
+        })),true,true);
     });
   }
 

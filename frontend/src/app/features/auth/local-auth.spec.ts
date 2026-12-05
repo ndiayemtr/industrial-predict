@@ -1,5 +1,6 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
+import { historyRecord, historyPage, historyHash } from '../predictions/models/r102-history.fixture';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { NbToastrService } from '@nebular/theme';
@@ -89,6 +90,36 @@ describe('Local password in the existing professional Angular application', () =
   }
   const p101Body = { company_id: 101, site_id: 202, sensor_id: 404, target_measurement_id: 11,
     cutoff_utc: '2026-11-27T12:00:00.123456Z' };
+  function r102Login(write=true,second=false) {
+    ready();auth.loginLocal('pilot@example.invalid',password);issued();
+    const permissions=['companies:read','predictions:read','assets:read','measurements:read','predictions:analyze',...(write?['maintenance:write']:[])];
+    me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
+    if(second)auth.selectCompany(2);
+  }
+  it.each([201,200])('uses scoped bearer and verifies a real R102 confirmation HTTP %s',status=>{
+    r102Login();let value:unknown;
+    const analysis={company_id:2,site_id:3,sensor_id:5,target_measurement_id:29,cutoff_utc:'2026-11-11T08:00:00Z'};
+    auth.r102History(2,4,{kind:'record',body:{analysis,expected_business_sha256:historyHash}}).subscribe(result=>value=result);
+    const request=http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations');
+    expect(request.request.method).toBe('POST');expect(request.request.headers.get('Authorization')).toBe('Bearer '+token);
+    expect(request.request.headers.get('X-Company-ID')).toBe('2');expect(request.request.body).toEqual({analysis,expected_business_sha256:historyHash});
+    request.flush({created:status===201,record:historyRecord},{status,statusText:'OK',headers:HEADERS});
+    expect(value).toEqual({created:status===201,record:historyRecord});
+  });
+  it('reads paginated R102 history and refuses missing write permission before HTTP',()=>{
+    r102Login(false);let value:unknown,status=0;
+    auth.r102History(2,4,{kind:'list',page:1}).subscribe(result=>value=result);
+    http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations?page=1&page_size=20').flush(historyPage,{headers:HEADERS});
+    expect(value).toEqual(historyPage);expect(auth.canRecordR102(2)).toBe(false);
+    auth.r102History(2,4,{kind:'record',body:{analysis:{company_id:2,site_id:3,sensor_id:5,target_measurement_id:29,cutoff_utc:'2026-11-11T08:00:00Z'},expected_business_sha256:historyHash}}).subscribe({error:e=>status=e.status});
+    expect(status).toBe(403);http.expectNone(()=>true);
+  });
+  it('rejects late R102 history after a company switch',()=>{
+    r102Login(true,true);let value:unknown,status=0;
+    auth.r102History(2,4,{kind:'list',page:1}).subscribe({next:v=>value=v,error:e=>status=e.status});
+    const pending=http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations?page=1&page_size=20');
+    auth.selectCompany(3);pending.flush(historyPage,{headers:HEADERS});expect(status).toBe(403);expect(value).toBeUndefined();
+  });
   it('passes the complete FastAPI R102 recipe through authenticated HTTP validation', () => {
     ready(); auth.loginLocal('pilot@example.invalid', password); issued();
     me({ ...PROFILE, companies: [{ ...PROFILE.companies[0], companyId: 2,

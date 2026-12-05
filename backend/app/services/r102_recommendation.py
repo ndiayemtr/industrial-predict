@@ -4,6 +4,7 @@ from math import isfinite
 
 from app.p101_dev.contracts import Computed, DeclaredProvenance, MODEL_VERSION
 from app.schemas.r102_recommendation import MaintenanceRecommendation, RecommendedAction
+from app.p101_persistence.canonical import canonical_projection
 
 
 LIMITS = [
@@ -48,6 +49,12 @@ def recommend(result, provenance):
         equipment_id=result.asset.equipment_id, sensor_id=result.asset.sensor_id,
         target_measurement_id=result.target.measurement_id, reference_ids=list(result.reference_ids),
         statistics=stats, input_sha256=result.input_sha256, details_sha256=result.details_sha256)
+    # Stable across observation clocks, sensitive to every source row and policy.
+    base['evidence']['business_sha256'] = canonical_projection(dict(
+        asset=asdict(result.asset), target=asdict(result.target),
+        references=[asdict(row) for row in result.references], policy=asdict(result.policy),
+        provenance=asdict(provenance), protocol_version=result.model_version,
+        rule_id='R102-THERMAL-P101', rule_version='1.0.0'), limit=32768).sha256
     if not result.is_alert:
         return MaintenanceRecommendation(**base, status='NO_ANOMALY', reason='P101_NO_ALERT',
             title='Aucune recommandation thermique',

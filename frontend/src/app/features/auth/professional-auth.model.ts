@@ -65,6 +65,8 @@ export interface ProfessionalAuthBackend {
   readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;
   analyzeP101?(sessionToken: string, equipmentId: number,
     body: import('../predictions/models/p101-analysis.model').P101AnalysisRequest): Observable<unknown>;
+  r102History?(sessionToken: string, companyId: number, equipmentId: number,
+    operation: import('../predictions/models/r102-history.model').R102Operation): Observable<unknown>;
   updateCompany?(sessionToken: string, companyId: number, body: unknown): Observable<HttpResponse<unknown>>;
   loadProfile(sessionToken: string): Observable<unknown>;
   revokeSession(sessionToken: string): Observable<void>;

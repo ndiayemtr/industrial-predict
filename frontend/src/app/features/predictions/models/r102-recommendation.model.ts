@@ -26,6 +26,8 @@ export function validateRecommendation(value: unknown, parent: Record<string, un
       && authExactKeys(a, ['title', 'justification']) && text(a['title']) && text(a['justification']))
     || !authJsonRecord(value['evidence']) || !authJsonRecord(value['provenance'])) throw new TypeError('Recommandation R102 invalide.');
   const evidence = value['evidence'], provenance = value['provenance'];
+  if (Object.hasOwn(evidence,'business_sha256') && (typeof evidence['business_sha256'] !== 'string'
+    || !/^[a-f0-9]{64}$/.test(evidence['business_sha256']))) throw new TypeError('Empreinte métier R102 invalide.');
   if (value['status'] === 'UNAVAILABLE') {
     if (value['actions'].length || Object.keys(evidence).length) throw new TypeError('Recommandation indisponible incohérente.');
     return;

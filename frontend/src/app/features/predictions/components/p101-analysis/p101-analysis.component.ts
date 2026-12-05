@@ -9,11 +9,12 @@ import { MeasurementsApiService } from '../../../measurements/data-access/measur
 import { MeasurementRead } from '../../../measurements/models/measurement.model';
 import { measurementUtcParts } from '../../../measurements/utils/measurement-time';
 import { restoreMeasurementBound, validateMeasurementPeriodDraft } from '../../../measurements/utils/measurement-period-draft';
-import { P101AnalysisResponse, validateP101Request } from '../../models/p101-analysis.model';
+import { P101AnalysisRequest, P101AnalysisResponse, validateP101Request } from '../../models/p101-analysis.model';
+import { R102HistoryComponent } from './r102-history.component';
 import { SimulationEquipment } from '../../models/p101-simulation.model';
 
 @Component({
-  selector: 'app-p101-analysis', standalone: true, imports: [ReactiveFormsModule],
+  selector: 'app-p101-analysis', standalone: true, imports: [ReactiveFormsModule, R102HistoryComponent],
   templateUrl: './p101-analysis.component.html', styleUrl: './p101-analysis.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -47,6 +48,7 @@ export class P101AnalysisComponent implements OnDestroy {
   readonly catalogBusy = signal(false);
   readonly running = signal(false);
   readonly result = signal<P101AnalysisResponse | null>(null);
+  readonly submittedRequest = signal<P101AnalysisRequest | null>(null);
   readonly message = signal('');
   readonly httpStatus = signal<number | null>(null);
   private epoch = 0;
@@ -102,6 +104,7 @@ export class P101AnalysisComponent implements OnDestroy {
     }
   }
   private clearResult(): void {
+    this.submittedRequest.set(null);
     this.analysis?.unsubscribe(); this.analysis = null;
     this.running.set(false); this.result.set(null); this.message.set(''); this.httpStatus.set(null);
   }
@@ -190,6 +193,7 @@ export class P101AnalysisComponent implements OnDestroy {
     }
     const epoch = this.epoch;
     this.running.set(true);
+    this.submittedRequest.set(body);
     this.analysis = this.auth.analyzeP101(equipment.id, body).subscribe({
       next: result => { if (this.current(epoch)) { this.result.set(result); this.running.set(false); } },
       error: error => {

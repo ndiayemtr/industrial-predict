@@ -1,0 +1,39 @@
+<section aria-labelledby="r102-history-title" [attr.aria-busy]="loading() || saving() || detailBusy()">
+  @if (eligible()) {
+    <button type="button" class="primary-button" [disabled]="saving() || loading() || detailBusy()" (click)="save()">{{ saving() ? 'Enregistrement en cours…' : 'Enregistrer la recommandation' }}</button>
+  }
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  <h2 id="r102-history-title">Historique des recommandations</h2>
+  <p>Instantanés enregistrés explicitement. Aucun enregistrement automatique ni création d’intervention.</p>
+  @if (!readable()) { <p class="notice">Sélectionnez un équipement et une entreprise avec les droits de lecture nécessaires.</p> }
+  @if (loading()) { <p role="status">Chargement de l’historique…</p> }
+  @if (historyError()) { <p class="notice error" role="alert">{{ historyError() }}</p><button type="button" class="secondary-button" (click)="load(1)">Réessayer l’historique</button> }
+  @if (history(); as page) {
+    @if (!page.items.length) { <p class="notice">Aucune recommandation enregistrée.</p> }
+    <ul>@for (record of page.items; track record.id) {
+      <li><button type="button" class="secondary-button" [disabled]="detailBusy() || saving()" (click)="open(record.id)">#{{ record.id }} — {{ record.snapshot.recommendation?.title }} — {{ record.recorded_at }}</button>
+        @if (record.synthetic) { <strong> Données synthétiques de recette</strong> }
+      </li>
+    }</ul>
+    <p>Page {{ page.page }} sur {{ page.pages }} · {{ page.total }} enregistrement(s)</p>
+    <button type="button" class="secondary-button" [disabled]="loading() || page.page <= 1" (click)="load(page.page-1)">Page précédente</button>
+    <button type="button" class="secondary-button" [disabled]="loading() || page.page >= page.pages" (click)="load(page.page+1)">Page suivante</button>
+  }
+  @if (detailBusy()) { <p role="status">Chargement du détail…</p> }
+  @if (detail(); as record) {
+    <article aria-labelledby="r102-record-title">
+      <h3 id="r102-record-title">Recommandation enregistrée #{{ record.id }}</h3>
+      <p>Auteur #{{ record.author_user_id }} · enregistrement UTC {{ record.recorded_at }} · cible #{{ record.target_measurement_id }} · capteur #{{ record.sensor_id }}</p>
+      @if (record.synthetic) { <p class="notice synthetic">Données synthétiques de recette. Aucune acquisition physique.</p> }
+      @if (record.snapshot.recommendation; as advice) {
+        <h4>{{ advice.title }}</h4><p>{{ advice.explanation }}</p>
+        <p>Priorité non déterminée · motif {{ advice.reason }} · règle {{ record.rule_id }} / {{ record.rule_version }}</p>
+        <ol>@for (action of advice.actions; track $index) { <li><strong>{{ action.title }}</strong><p>{{ action.justification }}</p></li> }</ol>
+        <h4>Limites</h4><ul>@for (limit of advice.limits; track $index) { <li>{{ limit }}</li> }</ul>
+        <h4>Preuves P101</h4><p>{{ show(advice.evidence) }}</p>
+        <h4>Provenance</h4><p>{{ show(advice.provenance) }}</p>
+      }
+    </article>
+  }
+</section>

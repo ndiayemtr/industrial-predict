@@ -95,11 +95,13 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
             and re.fullmatch(r'/api/v1/professional/users/[1-9][0-9]*/permissions', path) is not None)
         prediction_read = request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/predictions', path) is not None
         p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
+        r102_history = (request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*)?', path) is not None
+            or request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations', path) is not None)
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)

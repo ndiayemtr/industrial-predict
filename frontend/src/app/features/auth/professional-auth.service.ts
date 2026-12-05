@@ -16,6 +16,7 @@ import { PermissionManagementRead, PermissionPatchRequest, PermissionPatchRespon
   parsePermissionManagement, parsePermissionPatchResponse, validatePermissionPatch } from './company-user-permissions.model';
 import { InvitationOperation, parseInvitationResponse } from './company-invitations.model';
 import { P101AnalysisRequest, P101AnalysisResponse, parseP101Response, validateP101Request } from '../predictions/models/p101-analysis.model';
+import { R102Operation, parseR102Record, parseR102Page, parseR102Result } from '../predictions/models/r102-history.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -286,6 +287,43 @@ export class ProfessionalAuthService {
       && company?.companyId === companyId
       && ['predictions:read', 'predictions:analyze', 'assets:read', 'measurements:read']
         .every(permission => company.permissions.some(p => p === permission));
+  }
+
+  canReadR102(companyId: number): boolean {
+    const company = this.activeCompany();
+    return this.authenticated() && this.backendReady() && company?.companyId === companyId
+      && ['predictions:read','assets:read','measurements:read'].every(p=>company.permissions.some(v=>v===p));
+  }
+  canRecordR102(companyId: number): boolean {
+    return this.canReadR102(companyId) && this.canAnalyzeP101(companyId)
+      && !!this.activeCompany()?.permissions.some(p=>p==='maintenance:write');
+  }
+  r102History(companyId: number, equipmentId: number, operation: R102Operation) {
+    return defer(()=>{
+      const token=this.token, generation=this.generation, companyGeneration=this.companyGeneration;
+      const allowed=()=>operation.kind==='record' ? this.canRecordR102(companyId) : this.canReadR102(companyId);
+      if (!allowed() || !token || Date.now()>=this.expiresAt) return throwError(()=>new HttpErrorResponse({status:403}));
+      if (!this.backend?.r102History) return throwError(()=>new HttpErrorResponse({status:503}));
+      return this.backend.r102History(token,companyId,equipmentId,operation).pipe(map(value=>{
+        if (generation!==this.generation || companyGeneration!==this.companyGeneration || !allowed()) throw new HttpErrorResponse({status:403});
+        if (operation.kind==='record') {
+          const result=parseR102Result(value,companyId,equipmentId);
+          if (result.record.snapshot.recommendation?.evidence['business_sha256']!==operation.body.expected_business_sha256
+            || result.record.sensor_id!==operation.body.analysis.sensor_id
+            || result.record.target_measurement_id!==operation.body.analysis.target_measurement_id) throw new TypeError('Confirmation R102 incohérente.');
+          return result;
+        }
+        if (operation.kind==='detail') {
+          const result=parseR102Record(value,companyId,equipmentId);
+          if (result.id!==operation.id) throw new TypeError('Détail R102 incohérent.');
+          return result;
+        }
+        return parseR102Page(value,companyId,equipmentId,operation.page);
+      }),catchError(error=>{
+        if (error instanceof HttpErrorResponse && error.status===401 && generation===this.generation) this.fail({status:'expired'});
+        return throwError(()=>error);
+      }));
+    });
   }
 
   analyzeP101(equipmentId: number, body: P101AnalysisRequest): Observable<P101AnalysisResponse> {

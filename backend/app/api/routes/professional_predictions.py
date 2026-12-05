@@ -15,6 +15,7 @@ from app.core.enums import PredictionType
 from app.schemas.pagination import Page
 from app.schemas.prediction_record import PredictionRecordRead
 from app.services.prediction_service import PredictionService
+from app.api.routes.r102_history import create_r102_history_router
 
 
 def create_professional_predictions_router(*, runtime, profile):
@@ -47,6 +48,7 @@ def create_professional_predictions_router(*, runtime, profile):
 
     router.include_router(create_p101_analysis_router(service=runtime,
         session_resolver=analysis_session, request_guard=analysis_guard), prefix='/api/v1')
+    router.include_router(create_r102_history_router(runtime=runtime, admission=admission, origin=profile.origin))
 
     @router.get('/api/v1/equipments/{equipment_id}/predictions', response_model=Page[PredictionRecordRead])
     def history(request: Request, equipment_id: int = Path(gt=0),

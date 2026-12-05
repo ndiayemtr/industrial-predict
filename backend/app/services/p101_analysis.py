@@ -100,6 +100,9 @@ class P101AnalysisService:
                     tx.rollback()
 
     def analyze(self, *, reference, equipment_id, request):
+        return self.analyze_with_evidence(reference=reference, equipment_id=equipment_id, request=request)[0]
+
+    def analyze_with_evidence(self, *, reference, equipment_id, request):
         now = self.clock()
         # Check authentication and authorization before acquiring a SQL resource.
         self._caller(reference, request.company_id, now)
@@ -156,8 +159,8 @@ class P101AnalysisService:
                     provenance_source=provenance.source_id, synthetic=provenance.synthetic,
                     recommendation=recommend(result, provenance))
         if type(result) is Computed:
-            return ComputedAnalysis(**base, score=result.score, is_alert=result.is_alert,
-                                    reference_ids=list(result.reference_ids), statistics=asdict(result.statistics))
+            return (ComputedAnalysis(**base, score=result.score, is_alert=result.is_alert,
+                                    reference_ids=list(result.reference_ids), statistics=asdict(result.statistics)), result)
         if type(result) is Abstained:
-            return AbstainedAnalysis(**base, reason=result.code.value, reference_count=result.reference_count)
-        return RejectedAnalysis(**base, reason=result.code.value, field=result.field)
+            return AbstainedAnalysis(**base, reason=result.code.value, reference_count=result.reference_count), result
+        return RejectedAnalysis(**base, reason=result.code.value, field=result.field), result
