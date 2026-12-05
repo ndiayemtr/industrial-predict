@@ -1,6 +1,7 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
 import { historyRecord, historyPage, historyHash } from '../predictions/models/r102-history.fixture';
+import { pendingTracking, ownedTracking } from '../predictions/models/r102-tracking.fixture';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { NbToastrService } from '@nebular/theme';
@@ -96,6 +97,41 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('uses scoped session transport and confirms tracking owner/version from the server only',()=>{
+    r102Login();let result:unknown;
+    auth.r102Tracking(2,4,1,{kind:'read'}).subscribe(v=>result=v);
+    const url=ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/tracking';
+    const read=http.expectOne(url);expect(read.request.method).toBe('GET');
+    expect(read.request.headers.get('Authorization')).toBe('Bearer '+token);
+    expect(read.request.headers.get('X-Company-ID')).toBe('2');
+    expect(read.request.credentials).toBe('omit');expect(read.request.cache).toBe('no-store');
+    read.flush(pendingTracking,{headers:HEADERS});expect(result).toEqual(pendingTracking);
+    auth.r102Tracking(2,4,1,{kind:'take',expectedVersion:0}).subscribe(v=>result=v);
+    const write=http.expectOne(url);expect(write.request.method).toBe('POST');
+    expect(write.request.body).toEqual({action:'TAKE_OWNERSHIP',expected_version:0});
+    write.flush(ownedTracking,{headers:HEADERS});expect(result).toEqual(ownedTracking);
+  });
+  it('tracking readers cannot post or read across companies',()=>{
+    r102Login(false);let status=0;
+    auth.r102Tracking(2,4,1,{kind:'take',expectedVersion:0}).subscribe({error:e=>status=e.status});expect(status).toBe(403);
+    auth.r102Tracking(3,4,1,{kind:'read'}).subscribe({error:e=>status=e.status});expect(status).toBe(403);
+    http.expectNone(r=>r.url.endsWith('/tracking'));
+  });
+  it('rejects misleading tracking success and responses after a company change',()=>{
+    r102Login(true,true);let rejected=0;
+    const url=ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/tracking';
+    auth.r102Tracking(2,4,1,{kind:'take',expectedVersion:0}).subscribe({error:()=>rejected++});
+    http.expectOne(url).flush({...ownedTracking,owner_user_id:99,events:[{...ownedTracking.events[0],actor_user_id:99}]},{headers:HEADERS});
+    expect(rejected).toBe(1);
+    auth.r102Tracking(2,4,1,{kind:'read'}).subscribe({error:()=>rejected++});
+    const pending=http.expectOne(url);auth.selectCompany(3);pending.flush(pendingTracking,{headers:HEADERS});expect(rejected).toBe(2);
+  });
+  it.each([409,503])('tracking error %s does not expire the professional session',status=>{
+    r102Login();let code=0;
+    auth.r102Tracking(2,4,1,{kind:'take',expectedVersion:0}).subscribe({error:e=>code=e.status});
+    http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/tracking').flush({}, {status,statusText:'Refused',headers:HEADERS});
+    expect(code).toBe(status);expect(auth.authenticated()).toBe(true);
+  });
   it.each([201,200])('uses scoped bearer and verifies a real R102 confirmation HTTP %s',status=>{
     r102Login();let value:unknown;
     const analysis={company_id:2,site_id:3,sensor_id:5,target_measurement_id:29,cutoff_utc:'2026-11-11T08:00:00Z'};

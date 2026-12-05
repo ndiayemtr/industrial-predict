@@ -1,0 +1,269 @@
+@use 'sass:map';
+@use '@nebular/theme/styles/themes/default' as nebular;
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+
+:host {
+  display: block;
+  min-width: 0;
+  margin-top: tokens.$space-lg;
+  color: tokens.$text-primary;
+  overflow-wrap: anywhere;
+}
+section {
+  min-width: 0;
+  padding: tokens.$space-lg;
+  border: 1px solid tokens.$border-color;
+  border-radius: tokens.$border-radius;
+  background: tokens.$surface-background;
+}
+.tracking-header,
+.tracking-identity {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-md;
+  min-width: 0;
+}
+.tracking-header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.tracking-identity > div {
+  min-width: 0;
+}
+.section-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  border-radius: tokens.$border-radius;
+  background: tokens.$content-background;
+  color: tokens.$navigation-active;
+}
+h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+h4,
+h5 {
+  margin: 0;
+  font-size: tokens.$font-size-body;
+  line-height: 1.5;
+}
+p {
+  line-height: tokens.$line-height-body;
+}
+.supporting-text {
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+  margin: tokens.$space-sm 0;
+}
+.recommendation-reference {
+  margin: tokens.$space-xs 0 0;
+}
+.status-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: tokens.$space-xs tokens.$space-sm;
+  border: 1px solid;
+  border-radius: tokens.$border-radius;
+  font-size: tokens.$font-size-small;
+  font-weight: 600;
+  line-height: 1.5;
+}
+// Semantic palette of the existing Nebular light theme; local output only.
+@each $tone in (warning, info) {
+  .status-#{$tone} {
+    color: map.get(nebular.$theme, color-#{$tone}-900);
+    background: map.get(nebular.$theme, color-#{$tone}-100);
+    border-color: map.get(nebular.$theme, color-#{$tone}-500);
+  }
+}
+.ownership-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: tokens.$space-md;
+  margin: tokens.$space-lg 0 tokens.$space-md;
+}
+.ownership-block {
+  min-width: 0;
+  padding: tokens.$space-md;
+  border: 1px solid tokens.$border-color;
+  border-radius: tokens.$border-radius;
+}
+dt {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-sm;
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+  margin-bottom: tokens.$space-sm;
+}
+dd {
+  margin: 0;
+  font-weight: 600;
+  line-height: tokens.$line-height-body;
+}
+.tracking-actions {
+  display: flex;
+  margin-top: tokens.$space-md;
+}
+.primary-button {
+  @include actions.navigation-action($primary: true);
+}
+.secondary-button {
+  @include actions.navigation-action();
+}
+button {
+  cursor: pointer;
+}
+button:active:not(:disabled) {
+  border-color: tokens.$navigation-active;
+}
+button:disabled {
+  cursor: not-allowed;
+  background: tokens.$content-background;
+  border-color: tokens.$border-color;
+  color: tokens.$text-secondary;
+}
+button:focus-visible {
+  outline: 2px solid tokens.$navigation-active;
+  outline-offset: 3px;
+}
+.feedback {
+  padding: tokens.$space-md;
+  background: tokens.$content-background;
+  border-left: 3px solid tokens.$border-color;
+  border-radius: tokens.$border-radius;
+}
+.feedback-error {
+  border-left-color: tokens.$text-primary;
+  font-weight: 600;
+}
+.feedback-success {
+  border-left-color: tokens.$navigation-active;
+}
+.history-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: tokens.$space-sm;
+  border-top: 1px solid tokens.$border-color;
+  padding-top: tokens.$space-lg;
+  margin: tokens.$space-lg 0 tokens.$space-md;
+}
+.event-count {
+  padding: tokens.$space-xs tokens.$space-sm;
+  border-radius: tokens.$border-radius;
+  background: tokens.$content-background;
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+}
+.timeline {
+  position: relative;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  top: tokens.$space-md;
+  bottom: tokens.$space-md;
+  left: 1.0625rem;
+  width: 2px;
+  background: tokens.$border-color;
+}
+.timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: tokens.$space-md;
+  padding-bottom: tokens.$space-md;
+}
+.timeline li:last-child {
+  padding-bottom: 0;
+}
+.event-marker {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid tokens.$border-color;
+  border-radius: 50%;
+  background: tokens.$surface-background;
+  color: tokens.$navigation-active;
+}
+.event-content {
+  min-width: 0;
+  padding: tokens.$space-sm 0;
+}
+.event-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: tokens.$space-xs tokens.$space-md;
+}
+.event-heading time {
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+  line-height: 1.5;
+}
+.event-actor {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-sm;
+  margin: tokens.$space-sm 0;
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+}
+.transition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-sm;
+}
+.transition-arrow {
+  color: tokens.$text-secondary;
+}
+.history-note {
+  margin-top: tokens.$space-md;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 40rem) {
+  section {
+    padding: tokens.$space-md;
+  }
+  .ownership-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .timeline li {
+    gap: tokens.$space-sm;
+  }
+  .event-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 30rem) {
+  button {
+    width: 100%;
+  }
+  .tracking-header {
+    align-items: flex-start;
+  }
+}

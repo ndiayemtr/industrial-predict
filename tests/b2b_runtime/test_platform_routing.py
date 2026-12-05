@@ -106,6 +106,8 @@ def test_invalid_generic_resource_id_remains_closed_by_the_surface(mounted_platf
     ('GET','/api/v1/equipments/303/r102-recommendations',None,401),
     ('GET','/api/v1/equipments/303/r102-recommendations/1',None,401),
     ('POST','/api/v1/equipments/303/r102-recommendations',{},422),
+    ('GET','/api/v1/equipments/303/r102-recommendations/1/tracking',None,401),
+    ('POST','/api/v1/equipments/303/r102-recommendations/1/tracking',{'action':'TAKE_OWNERSHIP','expected_version':0},401),
 ])
 def test_integrated_admin_assembly_also_reaches_r102_handlers(mounted_platform,method,path,body,status):
     c=mounted_platform

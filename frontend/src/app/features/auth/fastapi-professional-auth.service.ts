@@ -197,6 +197,24 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  r102Tracking(sessionToken: string, companyId: number, equipmentId: number, recordId: number,
+    operation: import('../predictions/models/r102-tracking.model').TrackingOperation): Observable<unknown> {
+    return defer(() => {
+      if (![companyId,equipmentId,recordId].every(v=>Number.isSafeInteger(v) && v>0 && v<=2147483647)
+        || operation.kind==='take' && (!Number.isSafeInteger(operation.expectedVersion) || operation.expectedVersion<0)) throw new TypeError('Requête de suivi invalide.');
+      const path=`/api/v1/equipments/${equipmentId}/r102-recommendations/${recordId}/tracking`;
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='take'?'POST':'GET',url,{
+        body:operation.kind==='take'?{action:'TAKE_OWNERSHIP',expected_version:operation.expectedVersion}:undefined,
+        headers:headers.set('X-Company-ID',String(companyId)),observe:'response',credentials:'omit',
+        mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+      }).pipe(map(response=>{
+        this.response(response,url,200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json') throw new TypeError();
+        return response.body;
+      })),true,true);
+    });
+  }
+
   readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0
       || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)

@@ -1,0 +1,128 @@
+<section aria-labelledby="r102-tracking-title" [attr.aria-busy]="loading() || saving()">
+  <header class="tracking-header">
+    <div class="tracking-identity">
+      <span class="section-icon"><app-icon name="maintenance" /></span>
+      <div>
+        <h3 id="r102-tracking-title">Suivi de maintenance</h3>
+        <p class="supporting-text recommendation-reference">Recommandation #{{ record().id }}</p>
+      </div>
+    </div>
+    @if (state(); as tracking) {
+      <span
+        [class]="'status-badge status-' + statusPresentation[tracking.status].tone"
+        [attr.data-status]="tracking.status"
+        >{{ statusPresentation[tracking.status].label }}</span
+      >
+    }
+  </header>
+  @if (!readable()) {
+    <p class="feedback" role="status">Accès au suivi non autorisé dans cette entreprise.</p>
+  }
+  @if (loading()) {
+    <app-loading-state message="Chargement du suivi de maintenance…" />
+  }
+  @if (error()) {
+    <p class="feedback feedback-error" role="alert">{{ error() }}</p>
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="loading() || saving() || !readable()"
+      (click)="retry()"
+    >
+      Recharger le suivi
+    </button>
+  }
+  @if (notice() && !useToast) {
+    <p class="feedback feedback-success" role="status">{{ notice() }}</p>
+  }
+  @if (state(); as tracking) {
+    <dl class="ownership-summary">
+      <div class="ownership-block">
+        <dt><app-icon name="profile" /> Responsable</dt>
+        <dd>{{ userLabel(tracking.owner_user_id) }}</dd>
+      </div>
+      <div class="ownership-block">
+        <dt><app-icon name="reports" /> Date de prise en charge</dt>
+        <dd>
+          @if (tracking.taken_at) {
+            <time [attr.datetime]="tracking.taken_at">{{
+              tracking.taken_at | date: 'dd/MM/yyyy à HH:mm'
+            }}</time>
+          } @else {
+            Non renseignée
+          }
+        </dd>
+      </div>
+    </dl>
+    @if (writable() && tracking.status === 'PENDING') {
+      <div class="tracking-actions">
+        <button
+          class="primary-button"
+          type="button"
+          [disabled]="loading() || saving()"
+          [attr.aria-busy]="saving()"
+          (click)="take()"
+        >
+          <app-icon name="maintenance" />{{
+            saving() ? 'Prise en charge en cours…' : 'Prendre en charge'
+          }}
+        </button>
+      </div>
+    } @else if (!writable()) {
+      <p class="supporting-text">
+        Consultation en lecture seule. La permission maintenance:write est nécessaire pour prendre
+        en charge.
+      </p>
+    }
+    <div class="history-heading">
+      <h4 id="tracking-history-title">Historique de traitement</h4>
+      <span class="event-count"
+        >{{ tracking.events.length }}
+        {{ tracking.events.length === 1 ? 'événement' : 'événements' }}</span
+      >
+    </div>
+    @if (!tracking.events.length) {
+      <app-empty-state
+        title="Aucun événement de traitement"
+        message="Cette recommandation n’a pas encore été prise en charge."
+      />
+    } @else {
+      <ol class="timeline" aria-labelledby="tracking-history-title">
+        @for (event of tracking.events; track event.id) {
+          <li>
+            <span class="event-marker"><app-icon name="maintenance" /></span>
+            <div class="event-content">
+              <div class="event-heading">
+                <h5>Prise en charge</h5>
+                <time [attr.datetime]="event.occurred_at">{{
+                  event.occurred_at | date: 'dd/MM/yyyy à HH:mm'
+                }}</time>
+              </div>
+              <p class="event-actor">
+                <app-icon name="profile" />{{ userLabel(event.actor_user_id) }}
+              </p>
+              <div class="transition">
+                <span class="sr-only">Statut précédent :</span
+                ><span
+                  [class]="'status-badge status-' + statusPresentation[event.from_status].tone"
+                  [attr.data-status]="event.from_status"
+                  >{{ statusPresentation[event.from_status].label }}</span
+                >
+                <span class="transition-arrow" aria-hidden="true">→</span
+                ><span class="sr-only">Nouveau statut :</span
+                ><span
+                  [class]="'status-badge status-' + statusPresentation[event.to_status].tone"
+                  [attr.data-status]="event.to_status"
+                  >{{ statusPresentation[event.to_status].label }}</span
+                >
+              </div>
+            </div>
+          </li>
+        }
+      </ol>
+    }
+    <p class="supporting-text history-note">
+      Dates affichées dans votre fuseau horaire. Aucune intervention n’est créée.
+    </p>
+  }
+</section>

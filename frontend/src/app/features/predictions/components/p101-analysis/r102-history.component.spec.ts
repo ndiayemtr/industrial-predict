@@ -7,6 +7,7 @@ import { ProfessionalAuthService } from '../../../auth/professional-auth.service
 import { historyRecord, historyPage } from '../../models/r102-history.fixture';
 import { R102Result } from '../../models/r102-history.model';
 import { R102HistoryComponent } from './r102-history.component';
+import { pendingTracking } from '../../models/r102-tracking.fixture';
 
 describe('R102 explicit recording and history in the P101 panel',()=>{
   let fixture:ComponentFixture<R102HistoryComponent>,component:R102HistoryComponent;
@@ -15,7 +16,8 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
   beforeEach(()=>{
     granted.set(true);readable.set(true);api.mockReset().mockReturnValue(of(historyPage));
     TestBed.configureTestingModule({providers:[{provide:ProfessionalAuthService,useValue:{
-      canReadR102:()=>readable(),canRecordR102:()=>granted(),r102History:api}}]});
+      canReadR102:()=>readable(),canRecordR102:()=>granted(),r102History:api,
+      canTakeR102:()=>granted(),r102Tracking:()=>of(pendingTracking)}}]});
     fixture=TestBed.createComponent(R102HistoryComponent);component=fixture.componentInstance;
     fixture.componentRef.setInput('equipment',{companyId:2,siteId:3,id:4,label:'Groupe'});
     fixture.componentRef.setInput('outcome',historyRecord.snapshot);
@@ -50,6 +52,8 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
     expect(component.detail()?.snapshot).toEqual(historyRecord.snapshot);
     expect(api.mock.calls.at(-1)?.[2]).toEqual({kind:'detail',id:1});
     expect(text()).toContain('Auteur #17');expect(text()).toContain('Preuves P101');
+    expect(fixture.nativeElement.querySelector('app-r102-tracking')).not.toBeNull();
+    expect(text()).toContain('Suivi de maintenance');expect(text()).toContain('Prendre en charge');
   });
   it('announces empty and unavailable history without hiding the analysis',()=>{
     api.mockReturnValueOnce(of({...historyPage,items:[],total:0,pages:0}));component.load(1);fixture.detectChanges();
