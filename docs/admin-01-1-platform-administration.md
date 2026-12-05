@@ -686,3 +686,13 @@ uniquement par ADMIN-01. L'intégration conserve un commit R102.2 distinct, expl
 non validé en recette DEV, puis intègre le commit ADMIN sans fusion dans main.
 La migration r102_0001 et la publication du futur build combiné restent soumises à
 une autorisation ultérieure. Le DEV actif conserve admin_0001 et R102.1.
+
+## État final après activation intégrée et recette humaine
+
+Lors de CONSOLIDATION-FINAL, l'utilisateur confirme à nouveau la recette ADMIN,
+l'audit, les 19 anciennes sessions révoquées et les neuf permissions effectives.
+R102.2 est désormais activé et validé dans DEV, avec la recommandation synthétique
+#1 conservée, et ADMIN-UI-01 est validé graphiquement. Les états précédents
+décrivent les étapes historiques. Voir [le rapport intégré actualisé](admin-r102-integration.md)
+pour les résultats et les cinq limitations restantes. La consolidation et la
+publication de main sont autorisées, sans modification du DEV ni nouveau grant.

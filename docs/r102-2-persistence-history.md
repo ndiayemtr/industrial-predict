@@ -431,3 +431,179 @@ backend/r102_migrations/r102_0001.review.sql. Ils sont conservés dans le commit
 préservation afin de garder le fichier initial intact ; aucune sémantique SQL n'est
 modifiée. Les contrôles d'intégration porteront sur les changements fonctionnels,
 et git diff --check sera vérifié sur l'état final du répertoire de travail.
+
+## R102.2-ACTIVATION-FINAL — 5 décembre 2026
+
+Activation explicitement autorisée depuis le commit intégré
+`66f23c491fed6538156fec91c7361a78a2323659`. Les états antérieurs « non appliqué »
+et « non publié » ci-dessus décrivent les missions précédentes.
+
+### Préconditions et sauvegarde
+
+Les neuf grants de l'appartenance 1 / utilisateur 1 / entreprise 2 sont présents,
+version 4, dont les cinq droits nécessaires à l'enregistrement. Aucun grant,
+compte, bootstrap ou rôle n'est modifié pendant cette activation.
+
+Le candidat `frontend/dist/admin-r102-integrated-candidate/browser` correspond
+aux empreintes du manifeste : 411 fichiers sources Angular, trois fichiers de
+configuration et 74 fichiers compilés. Aucun rebuild ni relance des suites
+backend/Angular déjà validées n'est effectué.
+
+Sauvegarde complète depuis un snapshot REPEATABLE READ READ ONLY exporté, avec
+identité DEV/TLS vérifiée et répertoire privé protégé par ACL :
+`D:/integration/industrial-predict/development/r102-final-20261205T115737Z-backup/before-r102-final.dump`.
+SHA-256 : `179bf09227e1364a64a42a9fdd49e71a07f84d4e07f4b0f9e0d0e650cf004806`.
+Archive custom de 160020 octets ; les 26 tables et leurs données sont présentes
+dans le catalogue, et l'archive entière est relue par pg_restore vers NUL.
+Clients existants PostgreSQL 17.12. Aucune restauration d'essai ni nouvelle base
+n'est créée : la restauration effective n'est donc pas revendiquée.
+
+### Migration et qualification PostgreSQL réelle
+
+Seule `r102_0001` est appliquée via la configuration Alembic R102 existante,
+sur le conteneur `industrial-predict-postgres-ui47`, port 5434, base DEV existante.
+Le SQL rendu conserve l'empreinte de revue
+`27c6f35bb176b141cc629889547d611f76a850bb56bc270df7f6629bd59da2f6`.
+
+| Version | Avant | Après |
+| --- | --- | --- |
+| public.alembic_version | rbac_042_permissions | rbac_042_permissions |
+| public.platform_alembic_version | admin_0001 | admin_0001 |
+| public.r102_alembic_version | absente | r102_0001 |
+
+Contraintes CHECK/FK/UNIQUE, trois index, trigger actif et fonction de verrouillage
+contrôlés. Quatorze contrôles PostgreSQL ciblés réussissent :
+
+- Politique réelle évaluée sur les grants lus : utilisateur 1 autorisé à écrire,
+  utilisateurs 2/3/4 refusés ; entreprise étrangère refusée ; compte plateforme
+  sans appartenance ni accès industriel implicite.
+- Droits DML des mesures identiques à ceux de la sauvegarde. Le rôle ui47_app
+  possède déjà SELECT/INSERT/UPDATE/DELETE sur cette table avant migration ; R102
+  n'en ajoute aucun. Une première assertion de qualification supposant UPDATE
+  absent a été corrigée dans le seul script temporaire, sans toucher aux droits.
+- ACL R102 SELECT/INSERT seulement pour ui47_app ; absence UPDATE/DELETE/TRUNCATE ;
+  fonction SECURITY DEFINER à search_path fixe, exécution limitée aux rôles prévus.
+- Provenance vérifiée sur le manifeste épinglé et les véritables mesures
+  synthétiques 19 à 29 ; recalcul P101 de la cible 29 : score 1, alerte thermique.
+- Insertion/lecture sous rôle applicatif et validation du contrat RecordRead,
+  avec instantané complet ; ON CONFLICT conserve le premier enregistrement.
+- Relecture exacte des sources sous verrou ; preuve devenue incohérente refusée.
+- Fonction de verrouillage refusant entreprise, équipement, capteur ou cible
+  incohérents ; UPDATE/DELETE applicatifs refusés.
+- Clé, éligibilité, taille JSON et clé étrangère invalide effectivement rejetées.
+- Trigger d'immutabilité refusant UPDATE et DELETE même sous rôle propriétaire.
+- Deux connexions concurrentes sur une même clé : attente sur l'unicité observée,
+  libération après rollback du premier, insertion du second puis DO NOTHING lors
+  de sa répétition ; toutes ces insertions sont annulées. Le scénario concurrent
+  avec premier gagnant réellement commité n'est pas exécuté, afin de ne pas
+  laisser de ligne de qualification dans l'historique immuable.
+- Un véritable INSERT de mesures ne sélectionnant aucune ligne attend derrière
+  le verrou SHARE ; il reprend après rollback, puis dans un second cas après
+  commit du détenteur. Aucune mesure n'est écrite. Ce verrou peut bloquer les
+  écritures de tous les capteurs pendant la transaction R102.
+- Contrôle final : historique vide, aucun verrou SHARE résiduel et empreintes
+  inchangées des mesures, appartenances, grants, versions et autorités/audits ADMIN.
+
+Ces contrôles portent sur PostgreSQL, les fonctions métier de préparation et de
+revalidation et la politique sur les grants existants. Ils ne constituent pas une
+connexion authentifiée au nom d'un utilisateur : aucune session n'est usurpée ou
+créée pour la qualification. Les ajustements nécessaires du script de contrôle
+(encodage Celsius et projection ORM de RecordRead) ne changent aucun fichier
+applicatif. Les 13 anciens tests SQLite restent hors périmètre.
+
+### Retour arrière
+
+La migration est transactionnelle ; aucun downgrade automatique n'est permis
+après commit, pour préserver l'historique. Si la bascule applicative échoue, le
+lanceur ADMIN précédent reste disponible à
+`D:/integration/industrial-predict/development/admin-01-activation-20261204/serve-admin01.py`,
+dans son worktree inchangé et compatible avec les objets additionnels R102.
+Les builds précédent servi et précédent du répertoire principal sont sauvegardés
+dans `D:/integration/industrial-predict/development/r102-final-activation-20261205T120346Z/`.
+Une restauration globale ou une suppression des objets historiques exigerait une
+décision distincte ; aucune n'est exécutée.
+
+### Activation intégrée et contrôles HTTPS
+
+Le backend du commit intégré est actif depuis le répertoire principal, via le
+lanceur privé `serve-integrated.py` du répertoire de sauvegarde applicative
+ci-dessus. Seul le processus précédemment identifié sur 4443 a été remplacé.
+Le nouveau listener est le PID 27580 (parent 22964) ; aucun second serveur DEV
+permanent n'est créé, et le journal stderr est vide au contrôle final.
+
+Le candidat intégré existant est publié dans
+`frontend/dist/industrial-predict-ui-local-auth/browser`, sans reconstruction.
+Les 74 fichiers du manifeste sont relus via HTTPS et leurs SHA-256 correspondent
+exactement au candidat, notamment `main-UZCEQL36.js`. Les anciens chunks sont
+conservés pour les clients déjà ouverts. Trois cycles HTTP index/main/CSS
+réussissent ; ils ne remplacent pas trois rechargements réels dans Chrome.
+
+Sondes réseau avec validation de signature, dates et IP via la CA DEV existante :
+
+| Endpoint | Résultat sans session |
+| --- | --- |
+| /health, /connexion, /predictions, /administration/connexion | 200 |
+| /api/v1/platform/readiness, /api/v1/auth/local/readiness | 200 |
+| /api/v1/platform/profile, /api/v1/platform/companies?page=1 | 401 |
+| /api/v1/auth/me | 401 |
+| /api/v1/professional/users/1/permissions (entreprise 2) | 401 |
+| /api/v1/equipments/4 | 401 |
+| POST /api/v1/equipments/4/p101-analysis | 401 |
+| GET/POST /api/v1/equipments/4/r102-recommendations | 401 |
+| GET /api/v1/equipments/4/r102-recommendations/1 | 401 |
+
+Les 401 confirment la résolution des routes protégées et le refus sans session,
+pas une recette authentifiée. Une sonde ASGI préalablement corrigée envoyait à
+tort X-Company-ID aux routes plateforme : leur 403 attendu n'est pas un défaut
+serveur. Une assertion générique sur WWW-Authenticate a aussi été retirée du
+script de sonde, car les contrats existants des routes AUTH diffèrent ; aucun
+intercepteur, handler ou garde applicatif n'est changé.
+
+Une sonde native curl `-q -I --ssl-revoke-best-effort` du CSS
+`styles-B5MRKVUZ.css` retourne 200, text/css, 39872 octets. La vérification
+Schannel stricte de révocation reste non satisfaite, comme documenté dans
+[DEV-TLS-FIX-01](dev-tls-fix-01.md). Aucun certificat, magasin ou paramètre TLS
+n'est modifié. Aucun fichier backend ou frontend source n'est modifié.
+
+La recette manuelle reste à réaliser à `https://127.0.0.1:4443/connexion` et
+`https://127.0.0.1:4443/administration/connexion` : stabilité sur trois
+rechargements Chrome, connexion entreprise/plateforme, analyse cible 29,
+enregistrement explicite, répétition dédupliquée et consultation de l'historique.
+Aucun enregistrement métier durable n'est créé par cette activation.
+
+Preuves ignorées par Git : `frontend/dist/r102-final-activation/` contient la
+référence de sauvegarde, les résultats de migration, les 14 contrôles PostgreSQL
+et le manifeste de publication avec les sondes HTTP. Les sauvegardes et journaux
+privés restent hors dépôt. Seuls les deux documents TLS et R102.2 sont actualisés ;
+aucun commit, push ou merge supplémentaire n'est réalisé.
+
+## CONSOLIDATION-FINAL — recettes humaines validées
+
+Le 5 décembre 2026, l'utilisateur confirme dans Angular DEV : premier
+enregistrement R102.2 réussi, recommandation synthétique #1 conservée, historique
+et détail fonctionnels, prévention des doublons et persistance après rechargement.
+Ces résultats sont des confirmations humaines du parcours authentifié réel.
+Les mentions de recette en attente dans les sections précédentes décrivent les
+étapes historiques ; elles sont remplacées par cette validation finale.
+
+ADMIN-01 est également confirmé : connexion plateforme, attribution réelle de
+maintenance:write à l'utilisateur 1 de l'entreprise 2, version 3 vers 4,
+audit et révocation de 19 anciennes sessions, reconnexion et neuf permissions
+effectives. ADMIN-UI-01 est validé graphiquement par l'utilisateur. Aucun grant,
+session, enregistrement ou instantané n'est modifié pour cette consolidation.
+
+Limitations conservées après la recette :
+
+- Les 13 anciens tests d'intégration SQLite restent hors périmètre.
+- La concurrence R102.2 avec première transaction réellement commitée reste non
+  qualifiée ; la répétition dédupliquée validée dans Angular ne remplace pas ce test.
+- Les archives ont été relues, mais leur restauration effective reste non testée.
+- La vérification stricte de révocation Schannel reste non satisfaite ; la confiance
+  Chrome et les succès avec tolérance de révocation ne lèvent pas cette limitation.
+- La simplification du démarrage DEV reste un éventuel travail ultérieur ; les
+  mécanismes de lancement actuels sont conservés sans nouveau serveur permanent.
+
+L'utilisateur autorise deux commits distincts pour ADMIN-UI-01 et les rapports,
+puis l'intégration locale de la branche validée dans main et sa publication
+GitHub sans force-push. Aucun nouveau développement, test, build, redémarrage,
+migration ou changement PostgreSQL/RBAC/TLS n'est effectué par la consolidation.

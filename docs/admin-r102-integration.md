@@ -1,6 +1,37 @@
 # Intégration ADMIN-01 + R102.2 — 5 décembre 2026
 
+## État final validé — CONSOLIDATION-FINAL
+
+Les sections suivantes conservent le snapshot de l'intégration initiale au commit
+`66f23c491fed6538156fec91c7361a78a2323659`, avant activation. Depuis ce snapshot,
+seule la migration R102 `r102_0001` a été appliquée, en préservant
+`rbac_042_permissions` et `admin_0001`. Le backend intégré et le build ADMIN-UI-01
+sont actifs dans l'unique DEV HTTPS. Les anciennes mentions « non publié »,
+« R102.1 » et « recette à faire » ci-dessous décrivent cet état initial.
+
+L'utilisateur confirme les recettes authentifiées ADMIN/R102.2 et les huit
+critères graphiques ADMIN-UI-01 : audit ADMIN et 19 anciennes sessions révoquées,
+version de permissions 3 vers 4, neuf permissions effectives, recommandation
+synthétique #1 enregistrée et conservée, historique/détail, prévention des doublons
+et persistance après rechargement. La confiance Chrome et les styles sont validés.
+
+Voir les résultats détaillés dans [R102.2](r102-2-persistence-history.md),
+[ADMIN-UI-01](admin-ui-01.md) et [TLS](dev-tls-fix-01.md). Les 13 anciens tests
+SQLite, la concurrence avec premier gagnant commité, la restauration effective
+des sauvegardes et la révocation Schannel stricte restent non qualifiés. La
+simplification du démarrage DEV reste à traiter ultérieurement si nécessaire.
+
+Consolidation autorisée en deux commits distincts, suivie d'une fusion locale
+dans main et d'une publication GitHub sans force-push. Aucun nouveau test, build,
+redémarrage, changement de permissions ou de données n'est exécuté ; les branches
+et worktrees sont conservés. Le DEV reste sur le build déjà validé.
+
 ## État et historique local
+
+Commit graphique validé : `2b7f3397d4fea83388ad1e3715fe3997657bb511`,
+`style(admin): harmonize platform administration with existing design system`.
+Les rapports finaux sont consolidés séparément sous
+`docs: finalize R102 persistence and DEV TLS validation`.
 
 - ADMIN-01 consolidé : `d87acb28b7f3df7e790213236fdd9033e3584f2a`.
   Message : feat(admin): add scoped platform administration and permission delegation.
