@@ -13,20 +13,24 @@
     <span class="header-description">Industrial Predict AI</span>
   </div>
 </div>
-<div class="header-actions" aria-label="Session et notifications" [class.has-session]="auth.localEnabled() && auth.authenticated()">
+<div class="header-actions" aria-label="Session et notifications" [class.has-session]="(platformContext && platform.authenticated()) || (auth?.localEnabled() && auth?.authenticated())">
   <span class="header-placeholder">
     <app-icon name="notifications" />
     <span>Notifications <span class="unavailable-label">· À venir</span></span>
   </span>
   <span class="header-placeholder">
     <app-icon name="profile" />
-    @if (auth.localEnabled() && auth.authenticated()) {
-      <span>{{ auth.activeCompany()?.displayName || ('Entreprise nº' + auth.activeCompany()?.companyId) }}</span>
+    @if ((platformContext && platform.authenticated())) {
+      <span>Administration de plateforme</span>
+    } @else if (auth?.localEnabled() && auth?.authenticated()) {
+      <span>{{ auth?.activeCompany()?.displayName || ('Entreprise nº' + auth?.activeCompany()?.companyId) }}</span>
     } @else {
       <span>Profil utilisateur <span class="unavailable-label">· À venir</span></span>
     }
   </span>
-  @if (auth.localEnabled() && auth.authenticated()) {
-    <button type="button" (click)="auth.logout()">Se déconnecter</button>
+  @if ((platformContext && platform.authenticated())) {
+    <button type="button" (click)="platform.logout()">Fermer la session administrative</button>
+  } @else if (auth?.localEnabled() && auth?.authenticated()) {
+    <button type="button" (click)="auth?.logout()">Se déconnecter</button>
   }
 </div>

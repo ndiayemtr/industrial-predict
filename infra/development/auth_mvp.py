@@ -199,7 +199,7 @@ def bootstrap(config, args):
 
 
 def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None,
-                permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None):
+                permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None, platform_admin=False):
     policy.require((p101_recipe is None) == (p101_recipe_sha256 is None))
     provenance = None
     if p101_recipe is not None:
@@ -241,6 +241,7 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
         from app.core.b2b_browser import BrowserAuthProfile
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
+            **({'platform_admin': True} if platform_admin else {}),
             build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory,
             **({'permissions_management': True} if permissions_management else {}),
             **({'provenance_verifier': provenance} if provenance is not None else {}))
@@ -270,6 +271,7 @@ def main():
     parser.add_argument('--company-name')
     parser.add_argument('--company-code')
     parser.add_argument('--email')
+    parser.add_argument('--platform-admin', action='store_true', help='Explicit qualified platform extension; never provisions an account or grant')
     parser.add_argument('--role', choices=('reader', 'technician', 'company_admin'))
     parser.add_argument('--permission', action='append', choices=('companies:read', 'assets:read',
                         'measurements:read', 'predictions:read', 'memberships:manage'))
@@ -287,6 +289,8 @@ def main():
     if ((args.p101_recipe_manifest is None) != (args.p101_recipe_sha256 is None)
             or args.p101_recipe_manifest is not None and (args.action != 'serve' or not args.permissions_storage)):
         parser.error('P101 recipe requires both manifest and SHA-256, serve and --permissions-storage')
+    if args.platform_admin and (args.action != 'serve' or not args.permissions_management):
+        parser.error('--platform-admin requires serve and the qualified permissions-management storage')
     if args.action != 'bootstrap' and any((args.company_id is not None, args.company_name,
                                         args.company_code, args.email, args.role, args.permission)):
         parser.error('Bootstrap arguments are available only for bootstrap')
@@ -324,8 +328,11 @@ def main():
                     bound_guard(connection)
                 return bind_smtp_invitations(runtime, login, storage_guard=storage_guard,
                     smtp_config=load_smtp_config(), expected_origin='https://127.0.0.1:4443', enabled=True)
+        if args.platform_admin:
+            confirm('SERVE-ADMIN01', {'operation':'platform-administration','revision':'admin_0001'})
         manage.free_port(4443)
         app, settings = prepare_app(config, companies_update=args.companies_update,
+            **({'platform_admin': True} if args.platform_admin else {}),
             invitations_storage=args.invitations_storage, invitation_factory=invitation_factory,
             **({'permissions_storage': True, 'permissions_management': args.permissions_management} if args.permissions_storage else {}),
             **({'p101_recipe': args.p101_recipe_manifest, 'p101_recipe_sha256': args.p101_recipe_sha256}
