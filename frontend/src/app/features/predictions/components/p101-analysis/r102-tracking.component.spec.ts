@@ -5,10 +5,14 @@ import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { historyRecord } from '../../models/r102-history.fixture';
-import { pendingTracking, ownedTracking } from '../../models/r102-tracking.fixture';
+import {
+  pendingTracking,
+  ownedTracking,
+  decidedTracking,
+} from '../../models/r102-tracking.fixture';
 import { R102Tracking } from '../../models/r102-tracking.model';
 import { R102TrackingComponent } from './r102-tracking.component';
-import { NbToastrService } from '@nebular/theme';
+import { NbToastrService, NbDialogService } from '@nebular/theme';
 
 describe('Tracking in the real R102 detail', () => {
   let f: ComponentFixture<R102TrackingComponent>;
@@ -16,6 +20,9 @@ describe('Tracking in the real R102 detail', () => {
     read = signal(true),
     api = vi.fn();
   const toastr = { success: vi.fn() };
+  const dialogClosed = new Subject<{ comment: string } | undefined>();
+  const dialogRef = { onClose: dialogClosed, close: vi.fn() };
+  const dialogs = { open: vi.fn(() => dialogRef) };
   const profile = signal<{ userId: number; displayName: string | null } | null>({
     userId: 17,
     displayName: null,
@@ -24,11 +31,14 @@ describe('Tracking in the real R102 detail', () => {
     write.set(true);
     read.set(true);
     toastr.success.mockReset();
+    dialogs.open.mockClear();
+    dialogRef.close.mockClear();
     profile.set({ userId: 17, displayName: null });
     api.mockReset().mockReturnValue(of(pendingTracking));
     TestBed.configureTestingModule({
       providers: [
         { provide: NbToastrService, useValue: toastr },
+        { provide: NbDialogService, useValue: dialogs },
         {
           provide: ProfessionalAuthService,
           useValue: {
@@ -166,25 +176,74 @@ describe('Tracking in the real R102 detail', () => {
     expect(f.componentInstance.state()?.recommendation_id).toBe(2);
     expect(f.componentInstance.notice()).toBe('');
   });
-  it('uses only the authorized current profile name with no additional API lookup', () => {
-    api.mockReturnValue(of(ownedTracking));
-    f.componentInstance.refresh();
-    f.detectChanges();
+  it('uses scoped server identities for every actor without profile lookup or extra request', () => {
+    const value = {...decidedTracking('CONFIRM_ACTION', true, 23), identities: [
+      {user_id: 17, label: 'Nom complet autorisé'},
+      {user_id: 23, label: 'other.actor@example.test'},
+    ]};
+    api.mockReturnValue(of(value));
+    f.componentInstance.refresh(); f.detectChanges();
     const count = api.mock.calls.length;
-    profile.set({ userId: 17, displayName: 'Nom autorisé de recette' });
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('.ownership-summary').textContent).toContain(
-      'Nom autorisé de recette',
-    );
-    expect(f.nativeElement.querySelector('.event-actor').textContent).toContain(
-      'Nom autorisé de recette',
-    );
-    profile.set({ userId: 99, displayName: 'Autre personne' });
-    f.detectChanges();
-    expect(f.nativeElement.querySelector('.ownership-summary').textContent).toContain(
-      'Utilisateur nº17',
-    );
-    expect(text()).not.toContain('Autre personne');
+    profile.set({userId: 99, displayName: 'Unrelated profile'}); f.detectChanges();
+    expect(f.nativeElement.querySelector('.ownership-summary').textContent).toContain('Nom complet autorisé');
+    const actors = [...f.nativeElement.querySelectorAll('.event-actor')].map((e: any) => e.textContent);
+    expect(actors[0]).toContain('Nom complet autorisé');
+    expect(actors[1]).toContain('other.actor@example.test');
+    expect(text()).not.toContain('Unrelated profile');
     expect(api.mock.calls.length).toBe(count);
   });
+
+  it('keeps unavailable actors technical while displaying a long authorized email', () => {
+    const label = 'a'.repeat(180) + '@example.test';
+    api.mockReturnValue(of({...decidedTracking('REJECT', true, 23), identities: [{user_id: 17, label}]}));
+    f.componentInstance.refresh(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.ownership-summary').textContent).toContain(label);
+    expect(f.nativeElement.querySelectorAll('.event-actor')[1].textContent).toContain('Utilisateur nº23');
+    expect(f.nativeElement.querySelector('.identity-label')).not.toBeNull();
+  });
+
+  it('cancels dialogs and discards late confirmation after scope change', () => {
+    f.componentInstance.openDecision('REJECT');
+    dialogClosed.next(undefined);
+    expect(api.mock.calls.filter((args) => args[3].kind === 'decide')).toHaveLength(0);
+    f.componentInstance.openDecision('REJECT');
+    read.set(false);
+    f.detectChanges();
+    dialogClosed.next({ comment: 'motif' });
+    expect(dialogRef.close).toHaveBeenCalled();
+    expect(api.mock.calls.filter((args) => args[3].kind === 'decide')).toHaveLength(0);
+  });
+  it('refreshes a conflicting final decision without success or repeat submission', () => {
+    api
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })))
+      .mockReturnValueOnce(of(decidedTracking('CONFIRM_ACTION')));
+    f.componentInstance.openDecision('REJECT');
+    dialogClosed.next({ comment: 'motif' });
+    f.detectChanges();
+    expect(toastr.success).not.toHaveBeenCalled();
+    expect(f.componentInstance.state()?.status).toBe('ACTION_REQUIRED');
+    expect(api).toHaveBeenLastCalledWith(2, 4, 1, { kind: 'read' });
+  });
+  it.each(['CONFIRM_ACTION', 'REJECT'] as const)(
+    'terminal %s stays read-only and shows the decider separately',
+    (action) => {
+      api.mockReturnValue(of(decidedTracking(action, true, 23)));
+      f.componentInstance.refresh();
+      f.detectChanges();
+      f.componentInstance.openDecision('REJECT');
+      f.componentInstance.take();
+      expect(dialogs.open).not.toHaveBeenCalled();
+      expect(f.nativeElement.querySelector('.ownership-summary').textContent).toContain(
+        'Utilisateur nº17',
+      );
+      expect(f.nativeElement.querySelectorAll('.event-actor')[1].textContent).toContain(
+        'Utilisateur nº23',
+      );
+      expect(
+        f.nativeElement
+          .querySelector('header [data-status]')
+          .classList.contains(action === 'REJECT' ? 'status-danger' : 'status-success'),
+      ).toBe(true);
+    },
+  );
 });

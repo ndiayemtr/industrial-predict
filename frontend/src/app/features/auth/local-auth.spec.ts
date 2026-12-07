@@ -1,7 +1,7 @@
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
 import { historyRecord, historyPage, historyHash } from '../predictions/models/r102-history.fixture';
-import { pendingTracking, ownedTracking } from '../predictions/models/r102-tracking.fixture';
+import { pendingTracking, ownedTracking, decidedTracking } from '../predictions/models/r102-tracking.fixture';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { NbToastrService } from '@nebular/theme';
@@ -115,7 +115,23 @@ describe('Local password in the existing professional Angular application', () =
     r102Login(false);let status=0;
     auth.r102Tracking(2,4,1,{kind:'take',expectedVersion:0}).subscribe({error:e=>status=e.status});expect(status).toBe(403);
     auth.r102Tracking(3,4,1,{kind:'read'}).subscribe({error:e=>status=e.status});expect(status).toBe(403);
+    auth.r102Tracking(2,4,1,{kind:'decide',action:'REJECT',expectedVersion:0,comment:'motif'}).subscribe({error:e=>status=e.status});expect(status).toBe(403);
     http.expectNone(r=>r.url.endsWith('/tracking'));
+  });
+  it.each(['CONFIRM_ACTION','REJECT'] as const)('sends a normalized %s with no client actor or owner',action=>{
+    r102Login();let value:unknown;
+    auth.r102Tracking(2,4,1,{kind:'decide',action,expectedVersion:1,comment:'  Motif de recette  '}).subscribe(v=>value=v);
+    const r=http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/tracking');
+    expect(r.request.method).toBe('POST');expect(r.request.body).toEqual({action,expected_version:1,comment:'Motif de recette'});
+    r.flush(decidedTracking(action),{headers:HEADERS});expect(value).toEqual(decidedTracking(action));
+  });
+  it('refuses a misleading decision receipt and a blank rejection before HTTP',()=>{
+    r102Login();let errors=0;
+    auth.r102Tracking(2,4,1,{kind:'decide',action:'REJECT',expectedVersion:1,comment:'motif'}).subscribe({error:()=>errors++});
+    http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/tracking').flush(decidedTracking('REJECT',true,99,'motif'),{headers:HEADERS});
+    expect(errors).toBe(1);
+    auth.r102Tracking(2,4,1,{kind:'decide',action:'REJECT',expectedVersion:1,comment:'  '}).subscribe({error:()=>errors++});
+    expect(errors).toBe(2);http.expectNone(r=>r.url.endsWith('/tracking'));
   });
   it('rejects misleading tracking success and responses after a company change',()=>{
     r102Login(true,true);let rejected=0;

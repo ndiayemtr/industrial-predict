@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 import pytest
 from sqlalchemy.dialects.postgresql.dml import Insert
+from sqlalchemy.sql.dml import Update
 from app.core.authorization import VerifiedIdentity, AccountState, CompanyMembership, MembershipState, Role
 from app.core.caller_session import CallerForbidden
 from app.b2b_runtime import B2BRouteRuntime
@@ -19,11 +20,11 @@ COMMAND = TakeOwnership(action='TAKE_OWNERSHIP', expected_version=0)
 
 @pytest.fixture
 def tracking_case():
-    state = NS(row=None, events=[], commits=0, permission=set(WRITE), company=2,
+    state = NS(row=None, events=[], commits=0, permission=set(WRITE), company=2, actor=17,
         fail_event=False, fail_commit=False, statements=[], snapshot={'immutable': 'synthetic R102 fixture'})
-    identity = VerifiedIdentity(17, 'https://issuer.example', 'isolated-test', AccountState.ACTIVE)
     def caller():
-        return NS(identity=identity, memberships=(CompanyMembership(17, state.company,
+        identity = VerifiedIdentity(state.actor, 'https://issuer.example', 'isolated-test', AccountState.ACTIVE)
+        return NS(identity=identity, memberships=(CompanyMembership(state.actor, state.company,
             MembershipState.ACTIVE, Role.COMPANY_ADMIN, frozenset(state.permission)),))
     db = Mock()
     def execute(statement):
@@ -42,6 +43,15 @@ def tracking_case():
                 if state.fail_event:
                     raise RuntimeError('event unavailable')
                 state.events.append(NS(**(params | {'id': 1})))
+                state.events[-1].id=len(state.events)
+        elif isinstance(statement, Update):
+            assert statement.table.name=='r102_recommendation_tracking'
+            if state.row and state.row.status=='UNDER_REVIEW' and state.row.version==params['version_1'] and not getattr(state,'fail_cas',False):
+                state.row.status=params['status'];state.row.version=params['version']
+                result.scalar_one_or_none.return_value=1
+            else:result.scalar_one_or_none.return_value=None
+        elif 'identity_user_id' in str(statement):
+            result.mappings.return_value.all.return_value = getattr(state, 'identities', [])
         else:
             found = (params.get('id_1') == 1 and params.get('company_id_1') == 2
                 and params.get('equipment_id_1') == 4)
@@ -152,7 +162,7 @@ def test_offline_migration_adds_only_tracking_and_events_with_retention_guards()
     from r102_migrate import configuration
     from alembic.script import ScriptDirectory
     sql=render()
-    assert ScriptDirectory.from_config(configuration()).get_heads()==['r102_0002_tracking']
+    assert ScriptDirectory.from_config(configuration()).get_heads()==['r102_0003_decisions']
     assert sql.count('CREATE TABLE public.')==2
     assert 'DEFERRABLE INITIALLY DEFERRED' in sql and 'r102_event_matches' in sql
     assert 'uq_r102_event_version UNIQUE' in sql and 'BEFORE UPDATE OR DELETE' in sql

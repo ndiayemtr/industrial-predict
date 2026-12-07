@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, importProvidersFrom, inject, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
 import { provideAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
-import { NbGlobalPhysicalPosition, NbSidebarModule, NbThemeModule, NbToastrModule } from '@nebular/theme';
+import { NbGlobalPhysicalPosition, NbSidebarModule, NbThemeModule, NbToastrModule, NbDialogModule } from '@nebular/theme';
 
 import { professionalBusinessInterceptor } from './features/auth/professional-business.interceptor';
 import { PREPARATION_ROUTES } from './app.routes';
@@ -30,6 +30,7 @@ export const appConfig: ApplicationConfig = {
         [{ name: 'industrial-predict', base: 'default', variables: {} }]
       ),
       NbSidebarModule.forRoot(),
+      NbDialogModule.forRoot(),
       NbToastrModule.forRoot({
         position: NbGlobalPhysicalPosition.TOP_RIGHT,
         duration: 5000,

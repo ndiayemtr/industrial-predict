@@ -73,7 +73,7 @@ p {
   line-height: 1.5;
 }
 // Semantic palette of the existing Nebular light theme; local output only.
-@each $tone in (warning, info) {
+@each $tone in (warning, info, success, danger) {
   .status-#{$tone} {
     color: map.get(nebular.$theme, color-#{$tone}-900);
     background: map.get(nebular.$theme, color-#{$tone}-100);
@@ -107,6 +107,8 @@ dd {
 }
 .tracking-actions {
   display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-sm;
   margin-top: tokens.$space-md;
 }
 .primary-button {
@@ -115,13 +117,37 @@ dd {
 .secondary-button {
   @include actions.navigation-action();
 }
+.danger-button {
+  @include actions.navigation-action();
+  color: tokens.$sidebar-text;
+  background: map.get(nebular.$theme, color-danger-800);
+  border-color: map.get(nebular.$theme, color-danger-800);
+  &:hover:not(:disabled),
+  &:active:not(:disabled) {
+    color: tokens.$sidebar-text;
+    background: map.get(nebular.$theme, color-danger-900);
+  }
+}
+.event-comment {
+  margin-block: tokens.$space-md;
+  padding: tokens.$space-md;
+  border-radius: tokens.$border-radius;
+  background: tokens.$content-background;
+  p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-bottom: 0;
+  }
+}
 button {
   cursor: pointer;
 }
 button:active:not(:disabled) {
   border-color: tokens.$navigation-active;
 }
-button:disabled {
+button:disabled,
+button:disabled:hover,
+button:disabled:active {
   cursor: not-allowed;
   background: tokens.$content-background;
   border-color: tokens.$border-color;
@@ -266,4 +292,12 @@ button:focus-visible {
   .tracking-header {
     align-items: flex-start;
   }
+}
+
+.identity-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.event-actor app-icon {
+  flex-shrink: 0;
 }

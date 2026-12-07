@@ -6,6 +6,7 @@ import {
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthBackend, ProfessionalProfile,
 } from './professional-auth.model';
 import type { DashboardRead } from '../dashboard/models/dashboard.model';
+import { trackingCommand } from '../predictions/models/r102-tracking.model';
 import { P101AnalysisRequest, validateP101Request } from '../predictions/models/p101-analysis.model';
 import { R102Operation } from '../predictions/models/r102-history.model';
 import { ISOLATED_AUTH_DEPLOYMENT, localAuthDeployment } from './isolated-auth-configuration';
@@ -200,11 +201,11 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   r102Tracking(sessionToken: string, companyId: number, equipmentId: number, recordId: number,
     operation: import('../predictions/models/r102-tracking.model').TrackingOperation): Observable<unknown> {
     return defer(() => {
-      if (![companyId,equipmentId,recordId].every(v=>Number.isSafeInteger(v) && v>0 && v<=2147483647)
-        || operation.kind==='take' && (!Number.isSafeInteger(operation.expectedVersion) || operation.expectedVersion<0)) throw new TypeError('Requête de suivi invalide.');
+      if (![companyId,equipmentId,recordId].every(v=>Number.isSafeInteger(v) && v>0 && v<=2147483647)) throw new TypeError('Requête de suivi invalide.');
       const path=`/api/v1/equipments/${equipmentId}/r102-recommendations/${recordId}/tracking`;
-      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='take'?'POST':'GET',url,{
-        body:operation.kind==='take'?{action:'TAKE_OWNERSHIP',expected_version:operation.expectedVersion}:undefined,
+      const body=operation.kind==='read'?undefined:trackingCommand(operation);
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='read'?'GET':'POST',url,{
+        body,
         headers:headers.set('X-Company-ID',String(companyId)),observe:'response',credentials:'omit',
         mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
       }).pipe(map(response=>{

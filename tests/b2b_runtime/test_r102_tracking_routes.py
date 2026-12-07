@@ -46,3 +46,19 @@ def test_real_runtime_refuses_tracking_before_reading_outside_grants(mounted):
     assert mounted.request('GET',PATH).status_code==403
     assert mounted.request('POST',PATH,json=BODY).status_code==403
     assert mounted.state.committed==0
+
+
+@pytest.mark.parametrize('action',['CONFIRM_ACTION','REJECT'])
+def test_decision_command_uses_same_admission_and_normalized_contract(mounted,monkeypatch,action):
+    op=Mock(return_value=PENDING);monkeypatch.setattr(R102TrackingService,'execute',op)
+    response=mounted.request('POST',PATH,json=dict(action=action,expected_version=1,comment='  motif valide  '))
+    assert response.status_code==200
+    assert op.call_args.kwargs['command'].comment=='motif valide'
+    assert op.call_args.kwargs['command'].action==action
+
+
+@pytest.mark.parametrize('comment',[None,'','   ','\u00a0'])
+def test_http_rejection_blank_is_422_without_service_call(mounted,monkeypatch,comment):
+    op=Mock();monkeypatch.setattr(R102TrackingService,'execute',op)
+    assert mounted.request('POST',PATH,json=dict(action='REJECT',expected_version=0,comment=comment)).status_code==422
+    op.assert_not_called()

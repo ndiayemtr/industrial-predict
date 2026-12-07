@@ -6,7 +6,7 @@ from app.schemas.r102_record import RecordRequest, RecordRead, RecordResult
 from app.schemas.pagination import Page
 from app.services.r102_history import R102HistoryService, RecordConflict
 from app.services.r102_tracking import R102TrackingService
-from app.schemas.r102_tracking import TrackingRead, TakeOwnership
+from app.schemas.r102_tracking import TrackingRead, TrackingCommand
 
 
 def create_r102_history_router(*, runtime, admission, origin):
@@ -57,7 +57,7 @@ def create_r102_history_router(*, runtime, admission, origin):
             equipment_id=equipment_id, record_id=record_id))
 
     @router.post('/{equipment_id}/r102-recommendations/{record_id}/tracking', response_model=TrackingRead)
-    def take_ownership(request: Request, data: TakeOwnership, equipment_id: int = Path(gt=0), record_id: int = Path(gt=0)):
+    def take_ownership(request: Request, data: TrackingCommand, equipment_id: int = Path(gt=0), record_id: int = Path(gt=0)):
         def take(ref, company):
             if request.headers.getlist('origin') != [origin]:
                 raise CallerForbidden()

@@ -68,7 +68,31 @@
           }}
         </button>
       </div>
-    } @else if (!writable()) {
+    }
+    @if (writable() && !terminal(tracking.status)) {
+      <div class="tracking-actions decision-actions">
+        <button
+          type="button"
+          class="primary-button"
+          [disabled]="loading() || saving()"
+          (click)="openDecision('CONFIRM_ACTION')"
+        >
+          Confirmer l'action
+        </button>
+        <button
+          type="button"
+          class="danger-button"
+          [disabled]="loading() || saving()"
+          (click)="openDecision('REJECT')"
+        >
+          Rejeter
+        </button>
+      </div>
+    }
+    @if (saving()) {
+      <p role="status">Enregistrement et vérification de la modification…</p>
+    }
+    @if (!writable()) {
       <p class="supporting-text">
         Consultation en lecture seule. La permission maintenance:write est nécessaire pour prendre
         en charge.
@@ -93,13 +117,19 @@
             <span class="event-marker"><app-icon name="maintenance" /></span>
             <div class="event-content">
               <div class="event-heading">
-                <h5>Prise en charge</h5>
+                <h5>{{ actionPresentation[event.action] }}</h5>
                 <time [attr.datetime]="event.occurred_at">{{
                   event.occurred_at | date: 'dd/MM/yyyy à HH:mm'
                 }}</time>
               </div>
+              @if (event.comment) {
+                <div class="event-comment">
+                  <strong>{{ event.action === 'REJECT' ? 'Justification' : 'Commentaire' }}</strong>
+                  <p>{{ event.comment }}</p>
+                </div>
+              }
               <p class="event-actor">
-                <app-icon name="profile" />{{ userLabel(event.actor_user_id) }}
+                <app-icon name="profile" /><span class="identity-label">{{ userLabel(event.actor_user_id) }}</span>
               </p>
               <div class="transition">
                 <span class="sr-only">Statut précédent :</span

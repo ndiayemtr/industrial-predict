@@ -1,0 +1,58 @@
+<nb-card
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="decision-title"
+  aria-describedby="decision-context"
+>
+  <nb-card-header
+    ><h3 id="decision-title">
+      {{ rejecting ? 'Rejeter la recommandation' : 'Confirmer l’action de maintenance' }}
+    </h3></nb-card-header
+  >
+  <nb-card-body>
+    <p id="decision-context">
+      Recommandation #{{ recordId }}. Cette décision est définitive ; aucune intervention ne sera
+      créée.
+    </p>
+    <form [formGroup]="form" (ngSubmit)="confirm()">
+      <label for="decision-comment">{{
+        rejecting ? 'Justification du rejet (obligatoire)' : 'Commentaire (facultatif)'
+      }}</label>
+      <textarea
+        id="decision-comment"
+        rows="5"
+        formControlName="comment"
+        [attr.aria-required]="rejecting"
+        [readOnly]="submitted()"
+        aria-describedby="decision-help decision-error decision-count"
+        [attr.aria-invalid]="comment.touched && !valid() ? 'true' : null"
+      ></textarea>
+      <p id="decision-help" class="help">
+        {{ max }} caractères maximum après normalisation des espaces aux extrémités et des retours à
+        la ligne.
+      </p>
+      <p id="decision-count" class="help">{{ count() }} caractère(s) saisi(s)</p>
+      @if (comment.touched && !valid()) {
+        <p id="decision-error" role="alert">
+          {{
+            comment.invalid
+              ? 'Commentaire invalide ou trop long (500 caractères maximum).'
+              : 'Une justification non vide est obligatoire pour rejeter.'
+          }}
+        </p>
+      }
+      <div class="actions">
+        <button type="button" class="secondary-button" [disabled]="submitted()" (click)="cancel()">
+          Annuler
+        </button>
+        <button
+          type="submit"
+          [class]="rejecting ? 'danger-button' : 'primary-button'"
+          [disabled]="!valid() || submitted()"
+        >
+          {{ rejecting ? 'Confirmer le rejet' : 'Confirmer la décision' }}
+        </button>
+      </div>
+    </form>
+  </nb-card-body>
+</nb-card>

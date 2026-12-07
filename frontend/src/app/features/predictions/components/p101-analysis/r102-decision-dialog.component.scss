@@ -1,0 +1,109 @@
+@use 'sass:map';
+@use '@nebular/theme/styles/themes/default' as nebular;
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+:host {
+  display: block;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  min-width: 0;
+  color: tokens.$text-primary;
+  overflow-wrap: anywhere;
+}
+nb-card {
+  margin: 0;
+  max-height: calc(100dvh - 2rem);
+  border-radius: tokens.$border-radius;
+}
+nb-card-header,
+nb-card-body {
+  padding: tokens.$space-lg;
+}
+nb-card-body {
+  overflow: auto;
+}
+h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+p {
+  line-height: tokens.$line-height-body;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: tokens.$space-sm;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: tokens.$space-md;
+  border: 1px solid tokens.$text-secondary;
+  border-radius: tokens.$border-radius;
+  font: inherit;
+  color: inherit;
+  background: tokens.$surface-background;
+}
+.help {
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+  margin-block: tokens.$space-sm;
+}
+[role='alert'] {
+  color: map.get(nebular.$theme, color-danger-900);
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: tokens.$space-sm;
+  margin-top: tokens.$space-lg;
+}
+.primary-button {
+  @include actions.navigation-action($primary: true);
+}
+.secondary-button,
+.danger-button {
+  @include actions.navigation-action();
+}
+.danger-button {
+  color: tokens.$sidebar-text;
+  background: map.get(nebular.$theme, color-danger-800);
+  border-color: map.get(nebular.$theme, color-danger-800);
+}
+.danger-button:hover:not(:disabled),
+.danger-button:active:not(:disabled) {
+  color: tokens.$sidebar-text;
+  background: map.get(nebular.$theme, color-danger-900);
+}
+button {
+  cursor: pointer;
+}
+button:disabled,
+button:disabled:hover,
+button:disabled:active {
+  cursor: not-allowed;
+  color: tokens.$text-secondary;
+  background: tokens.$content-background;
+  border-color: tokens.$border-color;
+}
+:focus-visible {
+  outline: 2px solid tokens.$navigation-active;
+  outline-offset: 3px;
+}
+@media (max-width: 30rem) {
+  nb-card-header,
+  nb-card-body {
+    padding: tokens.$space-md;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .actions button {
+    width: 100%;
+  }
+}

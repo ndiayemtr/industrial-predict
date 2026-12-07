@@ -17,7 +17,7 @@ import { PermissionManagementRead, PermissionPatchRequest, PermissionPatchRespon
 import { InvitationOperation, parseInvitationResponse } from './company-invitations.model';
 import { P101AnalysisRequest, P101AnalysisResponse, parseP101Response, validateP101Request } from '../predictions/models/p101-analysis.model';
 import { R102Operation, parseR102Record, parseR102Page, parseR102Result } from '../predictions/models/r102-history.model';
-import { TrackingOperation, parseTracking, R102Tracking } from '../predictions/models/r102-tracking.model';
+import { TrackingOperation, parseTracking, R102Tracking, trackingCommand } from '../predictions/models/r102-tracking.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessionalAuthService {
@@ -333,14 +333,18 @@ export class ProfessionalAuthService {
   r102Tracking(companyId: number, equipmentId: number, recordId: number, operation: TrackingOperation): Observable<R102Tracking> {
     return defer(()=>{
       const token=this.token, generation=this.generation, companyGeneration=this.companyGeneration;
-      const allowed=()=>operation.kind==='take'?this.canTakeR102(companyId):this.canReadR102(companyId);
+      const allowed=()=>operation.kind==='read'?this.canReadR102(companyId):this.canTakeR102(companyId);
       if (!allowed() || !token || Date.now()>=this.expiresAt) return throwError(()=>new HttpErrorResponse({status:403}));
       if (!this.backend?.r102Tracking) return throwError(()=>new HttpErrorResponse({status:503}));
       return this.backend.r102Tracking(token,companyId,equipmentId,recordId,operation).pipe(map(value=>{
         if (generation!==this.generation || companyGeneration!==this.companyGeneration || !allowed()) throw new HttpErrorResponse({status:403});
         const result=parseTracking(value,companyId,equipmentId,recordId);
-        if (operation.kind==='take' && (result.status!=='UNDER_REVIEW' || result.version!==operation.expectedVersion+1
-          || result.owner_user_id!==this.profile()?.userId)) throw new TypeError('Prise en charge non confirmée.');
+        if (operation.kind!=='read') {
+          const sent=trackingCommand(operation),last=result.events.at(-1);
+          if (result.version!==operation.expectedVersion+1 || last?.action!==sent.action
+            || last.actor_user_id!==this.profile()?.userId
+            || (last.comment??null)!==('comment' in sent?sent.comment:null)) throw new TypeError('Modification du suivi non confirmée.');
+        }
         return result;
       }),catchError(error=>{
         if (error instanceof HttpErrorResponse && error.status===401 && generation===this.generation) this.fail({status:'expired'});
