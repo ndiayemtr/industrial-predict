@@ -1,0 +1,16 @@
+{
+  "offline_only": true,
+  "manifest_sha256": "1583caa29a858c41533ef3f83926a5f6e8a1ac7a82bf8bee193eecf967fdb9f7",
+  "strict_manifest_validation": true,
+  "sql_not_executed": true,
+  "measurement_ids_are_offline_witnesses_not_dev_ids": true,
+  "statistics": {
+    "mean": 40.0,
+    "sample_std": 1.4907119849998598,
+    "absolute_deviation": 25.0,
+    "threshold": 4.47213595499958
+  },
+  "p101_score": 1,
+  "recommendation_status": "RECOMMENDED",
+  "synthetic": true
+}

@@ -1,27 +1,64 @@
 # Industrial Predict AI - Project Status
 
-## État consolidé — R102.3-A et R102.3-A-UI
+## État consolidé — R102.3-B et USER-IDENTITY-01
 
-R102.3-A est développé, testé, activé et validé dans Angular/FastAPI DEV réel.
-La recommandation synthétique #1 a été prise en charge par l'utilisateur 1 :
-UNDER_REVIEW, date affichée 05/12/2026 à 18:14, version 1 et un événement. Les
-informations persistent après publication du nouveau build ; le design est
-validé humainement. Migration r102_0002_tracking appliquée, sans changement RBAC.
+R102.3-B, son affichage des identités et USER-IDENTITY-01 sont développés, activés
+et validés humainement dans Angular/FastAPI DEV. #1 est REJECTED, version 2,
+responsable 1, deux événements ; #4 est ACTION_REQUIRED, version 1, responsable 1,
+un événement et candidate pour une future mission R102.4, non commencée.
 
-Qualification acquise : 84 cas backend distincts, 95 tests Angular initiaux,
-13 contrôles PostgreSQL dont concurrence réelle avec premier gagnant commité
-et événement unique, puis 22 tests Angular ciblés après amélioration graphique.
-L'admission du harnais SQL reste simulée, distincte du parcours authentifié
-effectué par l'utilisateur. Voir [fonctionnalité et activation](r102-3-a-tracking.md)
-et [présentation du suivi](r102-3-a-ui.md).
+Les résultats restent séparés par mission, avec recouvrements possibles :
 
-Consolidation Git et publication de main autorisées, sans nouveau développement,
-test, build ou changement DEV. Les fixtures PostgreSQL synthétiques sont conservées.
-Restent reportés : restauration effective des sauvegardes, révocation Schannel
-stricte, 13 anciens tests SQLite, présentation structurée des preuves P101 et de
-la provenance, simplification du démarrage/arrêt DEV. Aucun travail R102.3-B/R102.4
-n'est commencé. Les entrées ci-dessous conservent les étapes historiques et
-ne remplacent pas ce statut final.
+| Mission | Backend | Angular | Autres validations |
+| --- | ---: | ---: | --- |
+| R102.3-B | 113 cas distincts | 113 cas distincts | 16 contrôles PostgreSQL, quatre concurrences avec gagnant commité ; rejet #1 et confirmation #4 réels, styling validé. |
+| R102.3-B-IDENTITY | 83 cas distincts | 123 tests | E-mails autorisés validés ; incident d'ancien onglet résolu par actualisation, sans correction de code supplémentaire. |
+| USER-IDENTITY-01 | 205 cas distincts | 234 tests ciblés | Recette humaine 9/9 : utilisateurs, accès, éditeur RBAC, Mes accès, connexion, plateforme, #1, #4 et console Chrome sans nouvelle erreur. |
+
+Ces nombres ne doivent pas être additionnés en un total de cas uniques entre missions.
+Les rapports détaillent les tests exécutés et les limites :
+[décisions](r102-3-b-decisions.md), [second cas synthétique](r102-3-b-second-case.md),
+[identités globales](user-identity-01.md). Les étapes R102.3-A/UI restent historiques
+et disponibles dans leurs rapports.
+
+DEV à préserver : PID 22492, bundle main-LHQFLWZG.js, 75 ressources HTTPS vérifiées,
+santé/readiness HTTP 200 ; révision R102 r102_0003_decisions, révisions AUTH/RBAC et
+ADMIN inchangées, manifeste du second cas actif. La consolidation n'introduit aucun
+changement de code, style, donnée, permission, manifeste, TLS, service ou build.
+Les branches et worktrees existants sont conservés.
+
+### Règle d'identité pour les développements futurs
+
+Privilégier le nom complet disponible, sinon l'e-mail dont la consultation est
+autorisée, et seulement en dernier recours l'identifiant technique. Réutiliser
+`backend/app/services/user_identity.py` et
+`frontend/src/app/shared/identity/user-identity.ts` / `UserIdentityPipe`.
+Vérifier l'autorisation et la confidentialité propres au contexte avant résolution,
+borner et grouper les requêtes ; ne pas créer un résolveur spécifique inutile ou
+un annuaire global. Les libellés sont actuels, les IDs historiques restent stables.
+Le modèle actuel ne stocke pas de nom ; aucun nom n'est inventé.
+
+### Limitations conservées
+
+Restauration effective des sauvegardes non testée ; admission simulée des harnais
+PostgreSQL et concurrence HTTP authentifiée non qualifiée ; limitation Schannel ;
+13 anciens tests SQLite hors périmètre ; un seul manifeste P101 actif, ancienne
+cible #29 non réanalysable actuellement ; présentation structurée des preuves et
+provenance P101, simplification du démarrage/arrêt DEV reportées. La qualification
+comparative des 12 attentes de routage est consignée dans le rapport d'identités.
+Elle reproduit exactement les douze échecs sur la référence 97de87b et l'état
+actuel, mêmes assertions/routes et emplacements (seuls les attributs de style
+Angular générés diffèrent). Ces attentes anciennes restent ouvertes, sans
+nouvelle régression constatée sur ce périmètre et sans correction opportuniste.
+Aucun nouveau chantier n'est ouvert pour ces réserves. Les entrées suivantes
+conservent les étapes historiques et ne remplacent pas ce statut.
+
+Les périmètres fonctionnels sont consolidés séparément :
+`12ade37015683c5e40eb2071b63a73915d4d6c2c` pour les décisions et identités R102,
+`12fafbac1e1990c6cdb46cfc013b8027afad2765` pour l'harmonisation globale,
+puis le commit de ces rapports et de la recette synthétique de revue. L'avance
+rapide de main et sa publication GitHub sont autorisées ; leurs hashes finaux
+et la propreté des worktrees sont vérifiés dans le compte rendu de livraison.
 
 P101-UI-01 : page Prédictions raccordée au shell professionnel dans les sources,
 avec permissions distinctes de lecture et d'analyse, capteur thermique, mesure

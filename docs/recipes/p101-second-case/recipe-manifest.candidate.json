@@ -1,0 +1,92 @@
+{
+  "schema": "p101-synthetic-recipe-v1",
+  "source_id": "p101-dev-recipe-thermal-20261202",
+  "synthetic": true,
+  "scope": {
+    "company_id": 2,
+    "site_id": 3,
+    "equipment_id": 4,
+    "sensor_id": 5
+  },
+  "sensor_type": "temperature",
+  "unit": "°C",
+  "rows": [
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-21T08:00:00.000000+00:00",
+      "value": 40,
+      "quality": "good",
+      "sha256": "c33967f6ffe3a71c518c1551aff8c94f36b81d84ded32d121f0fa1e16c51f01b"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-22T08:00:00.000000+00:00",
+      "value": 41,
+      "quality": "good",
+      "sha256": "74f9c4cb389b28a35b86a2abaf21a6530fb5b9225b73b148a4eb9f141102b0ba"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-23T08:00:00.000000+00:00",
+      "value": 39,
+      "quality": "good",
+      "sha256": "9ce78601f252e96e28e15388af495e99af53d01883a84c68cd284d3b767c1445"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-24T08:00:00.000000+00:00",
+      "value": 42,
+      "quality": "good",
+      "sha256": "a0a90a0bfbee4c732fc5854e4a61979a916fdd5da71fe2c2b1ddf6733a6eb691"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-25T08:00:00.000000+00:00",
+      "value": 38,
+      "quality": "good",
+      "sha256": "28c9214fe7c65682714098b142e5d915f4eac643b01100294392f97c4d4534a9"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-26T08:00:00.000000+00:00",
+      "value": 40,
+      "quality": "good",
+      "sha256": "3b761b613c9f87bc2a4b6c3c26a69b2d4f05c89c83a329c184b6fa410237ccc0"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-27T08:00:00.000000+00:00",
+      "value": 41,
+      "quality": "good",
+      "sha256": "c5abedac9c489df163d2ba3925c188f292224a915d0b9bf6fada70c373ac0673"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-28T08:00:00.000000+00:00",
+      "value": 39,
+      "quality": "good",
+      "sha256": "8851de9a0c4f2959dcc49fdbc9efb0958e9fb3a92bb98d6ed6589aeb54280dd1"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-29T08:00:00.000000+00:00",
+      "value": 42,
+      "quality": "good",
+      "sha256": "fcbd194965477d2fff0e9bf655eab05b11c3c4317d1ab13447be64241ba46fd1"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-11-30T08:00:00.000000+00:00",
+      "value": 38,
+      "quality": "good",
+      "sha256": "d156dcaa8aa5350e671d4ab4a69dd0f28bf4e594f2fdd4e26fe73b8edd99552b"
+    },
+    {
+      "sensor_id": 5,
+      "timestamp": "2026-12-01T08:00:00.000000+00:00",
+      "value": 65,
+      "quality": "good",
+      "sha256": "737d2dddfd0e7fc21e8289d7368d87e15f780e2a38739fe71a82d1fb1e6699f6"
+    }
+  ]
+}
