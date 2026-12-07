@@ -68,7 +68,7 @@ describe('Company users in the existing professional shell', () => {
     expect(request.request.credentials).toBe('omit'); expect(request.request.cache).toBe('no-store');
     request.flush(PAGE, { headers: HEADERS }); fixture.detectChanges();
     const text = fixture.nativeElement.textContent;
-    for (const expected of ['Utilisateur nº 17', 'Administrateur d’entreprise', 'company_admin', 'future_role', 'Suspendu', 'Inactive', '2 résultat']) expect(text).toContain(expected);
+    for (const expected of ['Utilisateur nº17', 'Administrateur d’entreprise', 'company_admin', 'future_role', 'Suspendu', 'Inactive', '2 résultat']) expect(text).toContain(expected);
     expect(fixture.nativeElement.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(text).not.toMatch(/Inviter|Supprimer|Modifier le rôle/);
     expect(fixture.nativeElement.querySelector('.table-scroll').getAttribute('tabindex')).toBe('0');

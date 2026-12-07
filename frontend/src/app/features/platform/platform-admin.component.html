@@ -140,7 +140,7 @@
                 <tbody>
                   @for (item of page.items; track item.user_id) {
                     <tr [class.selected-row]="user() === item.user_id">
-                      <th scope="row">Utilisateur nº{{ item.user_id }}</th>
+                      <th scope="row"><span class="identity-label">{{ item.user_id | userIdentity:item.displayName }}</span></th>
                       <td>
                         <span
                           class="status-badge"
@@ -165,7 +165,7 @@
                           class="secondary-button"
                           [disabled]="busy()"
                           [attr.aria-pressed]="user() === item.user_id"
-                          [attr.aria-label]="'Détail des accès de l’utilisateur nº ' + item.user_id"
+                          [attr.aria-label]="'Détail des accès de ' + (item.user_id | userIdentity:item.displayName)"
                           (click)="selectUser(item.user_id)"
                         >
                           Détail des accès
@@ -202,7 +202,7 @@
     <nb-card class="permission-editor" aria-labelledby="platform-permissions">
       <nb-card-header class="editor-header">
         <div>
-          <h2 id="platform-permissions">Permissions — utilisateur nº{{ a.userId }}</h2>
+          <h2 id="platform-permissions">Permissions — <span class="identity-label">{{ a.userId | userIdentity:userLabel(a.userId) }}</span></h2>
           <p class="supporting-text">Entreprise nº{{ a.companyId }} · version {{ a.version }}</p>
         </div>
         <span class="step">{{ confirming() ? '2 · Confirmation' : '1 · Modification' }}</span>
@@ -301,7 +301,7 @@
           <section class="confirmation" aria-labelledby="platform-confirm">
             <h3 id="platform-confirm">Confirmer la modification</h3>
             <p class="supporting-text">
-              Entreprise nº{{ a.companyId }}, utilisateur nº{{ a.userId }} · version {{ a.version }}
+              Entreprise nº{{ a.companyId }}, <span class="identity-label">{{ a.userId | userIdentity:userLabel(a.userId) }}</span> · version {{ a.version }}
             </p>
             <div class="delta-grid">
               <div>

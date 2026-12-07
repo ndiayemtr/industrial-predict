@@ -1,4 +1,5 @@
 """Explicit record command: recompute, revalidate locked sources, insert atomically."""
+from app.services.user_identity import member_labels
 from hashlib import sha256
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -112,7 +113,7 @@ class R102HistoryService:
                 R102Record.equipment_id == equipment_id, R102Record.deduplication_key == values['deduplication_key']))
             if row is None:
                 raise CallerProviderUnavailable()
-            result = RecordResult(created=new_id is not None, record=RecordRead.model_validate(row))
+            result = RecordResult(created=new_id is not None, record=display_record(db, row))
             db.commit()  # Existing runtime rechecks caller/grants at this boundary.
             return result
 
@@ -126,9 +127,15 @@ class R102HistoryService:
                 row = db.scalar(select(R102Record).where(*filters, R102Record.id == record_id))
                 if row is None:
                     raise LookupError()
-                return RecordRead.model_validate(row)
+                return display_record(db, row)
             total = db.scalar(select(func.count()).select_from(R102Record).where(*filters)) or 0
             rows = db.scalars(select(R102Record).where(*filters).order_by(R102Record.id.desc())
                 .offset((page-1)*page_size).limit(page_size)).all()
-            return dict(items=[RecordRead.model_validate(row) for row in rows], total=total,
+            labels = member_labels(db,company_id,{row.author_user_id for row in rows})
+            return dict(items=[display_record(db, row, labels=labels) for row in rows], total=total,
                 page=page, page_size=page_size, pages=(total+page_size-1)//page_size)
+
+def display_record(db, row, *, labels=None):
+    if labels is None:
+        labels=member_labels(db,row.company_id,{row.author_user_id})
+    return RecordRead.model_validate(row).model_copy(update={'author_label':labels.get(row.author_user_id)})

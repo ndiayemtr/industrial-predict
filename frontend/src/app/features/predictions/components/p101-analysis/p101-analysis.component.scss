@@ -45,3 +45,5 @@ dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   dd { margin-bottom: tokens.$space-md; }
   .actions button { width: 100%; }
 }
+
+.identity-label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

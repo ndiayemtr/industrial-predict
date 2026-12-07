@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
@@ -17,7 +18,7 @@ type UsersState = { status: 'loading' } | { status: 'ready'; data: CompanyUsersP
   | { status: 'error'; message: string };
 
 @Component({ standalone: true,
-  imports: [PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent, ReactiveFormsModule, DatePipe, CompanyUserAccessComponent],
+  imports: [UserIdentityPipe,PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent, ReactiveFormsModule, DatePipe, CompanyUserAccessComponent],
   templateUrl: './company-users.component.html', styleUrl: './company-users.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class CompanyUsersComponent {

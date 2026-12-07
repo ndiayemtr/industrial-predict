@@ -1,3 +1,4 @@
+import { identityKeys } from '../../shared/identity/user-identity';
 import { authExactKeys as keys, authJsonRecord as record } from '../auth/professional-auth.model';
 export const PLATFORM_CAPABILITIES = [
   'directory:read',
@@ -55,6 +56,7 @@ export interface CompanyRow {
   code: string;
 }
 export interface AdminRow {
+  displayName?: string | null;
   user_id: number;
   account_state: 'active' | 'suspended';
   membership_state: 'active' | 'inactive';
@@ -259,13 +261,14 @@ export function admins(v: unknown, company: number, page: number): Slice<AdminRo
   const items: AdminRow[] = v['items'].map((row) => {
     if (
       !record(row) ||
-      !keys(row, ['user_id', 'account_state', 'membership_state']) ||
+      !identityKeys(row, ['user_id', 'account_state', 'membership_state']) ||
       !positive(row['user_id']) ||
       !['active', 'suspended'].includes(String(row['account_state'])) ||
       !['active', 'inactive'].includes(String(row['membership_state']))
     )
       return fail();
     return {
+      ...('displayName' in row ? {displayName: row['displayName'] as string | null} : {}),
       user_id: row['user_id'],
       account_state: row['account_state'] === 'active' ? 'active' : 'suspended',
       membership_state: row['membership_state'] === 'active' ? 'active' : 'inactive',

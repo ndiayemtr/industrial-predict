@@ -3,6 +3,7 @@
 The authenticated actor is authorized by B2BRouteRuntime before this reader.
 The subject is a database projection, NOT a fabricated authenticated identity.
 """
+from app.services.user_identity import member_labels
 from dataclasses import dataclass, replace
 
 from sqlalchemy import select
@@ -135,7 +136,8 @@ def read_collaborator_access(db, *, company_id, user_id, invitations_installed=F
         capabilities.append(dict(module=item.module, action=item.action, label=item.label,
             requiredPermissions=[p.value for p in item.permissions], roleCompatible=eligible,
             permissionStatus=permission_status, availability=availability, status=status, reason=reason))
-    return dict(catalogVersion=CATALOG_VERSION, userId=user_id, companyId=company_id,
+    label = member_labels(db,company_id,{user_id},active_only=False).get(user_id)
+    return dict(**({'displayName':label} if label else {}),catalogVersion=CATALOG_VERSION, userId=user_id, companyId=company_id,
         membershipId=subject['membershipId'], role=subject['role'], accountState=subject['accountState'],
         membershipState=subject['membershipState'], assignedPermissions=assigned,
         effectivePermissions=sorted(p.value for p in effective), incompatibilities=sorted(set(issues)),

@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { Component, ChangeDetectionStrategy, computed, effect, inject, input, signal, untracked, OnDestroy } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
@@ -7,7 +8,7 @@ import { R102Page, R102Record } from '../../models/r102-history.model';
 import { SimulationEquipment } from '../../models/p101-simulation.model';
 import { R102TrackingComponent } from './r102-tracking.component';
 
-@Component({selector:'app-r102-history',standalone:true,imports:[R102TrackingComponent],changeDetection:ChangeDetectionStrategy.OnPush,
+@Component({selector:'app-r102-history',standalone:true,imports:[UserIdentityPipe,R102TrackingComponent],changeDetection:ChangeDetectionStrategy.OnPush,
   templateUrl:'./r102-history.component.html',styleUrl:'./p101-analysis.component.scss'})
 export class R102HistoryComponent implements OnDestroy {
   readonly equipment=input<SimulationEquipment|null>(null);

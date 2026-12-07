@@ -1,4 +1,5 @@
 """Pure evaluator + PostgreSQL statement doubles; no new DB/environment."""
+from copy import deepcopy
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
@@ -47,6 +48,8 @@ def case():
             created=state.stored is None
             if created: state.stored=NS(id=1,**statement.compile().params)
             result.scalar_one_or_none.return_value=1 if created else None
+        elif 'identity_user_id' in sql:
+            result.mappings.return_value.all.return_value=[]
         elif 'JOIN public.equipments' in sql:
             result.mappings.return_value.all.return_value=[dict(company_id=2,site_company_id=2,site_id=3,equipment_site_id=3,
                 equipment_id=4,sensor_equipment_id=4,sensor_id=5,sensor_type='temperature',unit='°C')]
@@ -75,6 +78,21 @@ def case():
 
 
 def record(case):return case.service.record(reference='server-test',equipment_id=4,company_id=2,request=case.request)
+
+
+def test_author_display_is_current_scoped_metadata_not_a_snapshot_write(case,monkeypatch):
+    from app.services import r102_history
+    labels=Mock(return_value={17:'author@example.test'})
+    monkeypatch.setattr(r102_history,'member_labels',labels)
+    result=record(case)
+    assert result.record.author_label=='author@example.test'
+    assert not hasattr(case.state.stored,'author_label')
+    snapshot=deepcopy(case.state.stored.snapshot)
+    labels.reset_mock()
+    page=case.service.read(reference='server-test',equipment_id=4,company_id=2)
+    assert page['items'][0].author_label=='author@example.test'
+    labels.assert_called_once_with(case.db,2,{17})
+    assert case.state.stored.snapshot==snapshot
 
 
 def test_record_snapshot_and_duplicate_keep_first_author_and_date(case):

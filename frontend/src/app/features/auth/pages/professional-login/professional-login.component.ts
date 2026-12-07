@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -9,7 +10,7 @@ import { GoogleIdentityTestService } from '../../google-identity-test.service';
 @Component({
   selector: 'app-professional-login',
   standalone: true,
-  imports: [NbCardModule, IconComponent, ReactiveFormsModule],
+  imports: [UserIdentityPipe,NbCardModule, IconComponent, ReactiveFormsModule],
   templateUrl: './professional-login.component.html',
   styleUrl: './professional-login.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

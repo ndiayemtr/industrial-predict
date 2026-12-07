@@ -1,4 +1,5 @@
 """Scoped platform reads and bounded SQL writer. No tenant authorization shortcut."""
+from app.services.user_identity import member_labels
 from uuid import uuid4
 from sqlalchemy import select,text
 from app.core.platform_policy import CAPABILITIES,COMPANY_ACCESS,POLICY_VERSION,AUTH_FRESHNESS,delegation_error
@@ -53,7 +54,8 @@ class PlatformService:
             if target_id is None:
                 rows=db.execute(select(MembershipRecord.user_id,LocalUserRecord.state.label('account_state'),MembershipRecord.state.label('membership_state')).join(LocalUserRecord,LocalUserRecord.id==MembershipRecord.user_id)
                     .where(MembershipRecord.company_id==company_id,MembershipRecord.role=='company_admin').order_by(MembershipRecord.user_id).offset((page-1)*20).limit(21)).mappings().all()
-                return dict(items=[dict(r) for r in rows[:20]],companyId=company_id,page=page,hasMore=len(rows)>20)
+                labels=member_labels(db,company_id,{r['user_id'] for r in rows[:20]},active_only=False,role='company_admin')
+                return dict(items=[dict(r) | ({'displayName':labels[r['user_id']]} if r['user_id'] in labels else {}) for r in rows[:20]],companyId=company_id,page=page,hasMore=len(rows)>20)
             return self.detail(db,actor,caps,rights,company_id,target_id)
     def detail(self,db,actor,caps,rights,company,target):
         if (company,COMPANY_ACCESS) not in rights:raise CallerForbidden()

@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -13,7 +14,7 @@ type AccessState = { status: 'loading' } | { status: 'ready'; data: Professional
 
 @Component({
   standalone: true,
-  imports: [PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent],
+  imports: [UserIdentityPipe,PageHeaderComponent, LoadingStateComponent, ErrorStateComponent, EmptyStateComponent],
   templateUrl: './my-access.component.html', styleUrl: './my-access.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

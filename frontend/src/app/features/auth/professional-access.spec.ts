@@ -76,7 +76,7 @@ describe('Mes accès in the existing professional application', () => {
     expect(fixture.nativeElement.textContent).toContain('Chargement de vos accès');
     http.expectOne(ORIGIN + '/api/v1/auth/access').flush(ACCESS, { headers: HEADERS }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('company_admin');
-    expect(fixture.nativeElement.textContent).toContain('Utilisateur nº 17');
+    expect(fixture.nativeElement.textContent).toContain('Utilisateur nº17');
     expect(fixture.nativeElement.textContent).toContain('Affectations de site non disponibles');
     expect([...fixture.nativeElement.querySelectorAll('[data-permission-code]')].map((n: HTMLElement) => n.textContent?.trim())).toEqual(['companies:read']);
     expect(fixture.nativeElement.textContent).toContain('Consulter les entreprises');

@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -5,10 +6,11 @@ import { ProfessionalAuthService } from '../../professional-auth.service';
 import { ACCESS_PERMISSION_LABELS } from '../../professional-access.model';
 import { PermissionManagementRead, PermissionPatchRequest } from '../../company-user-permissions.model';
 
-@Component({selector:'app-company-user-permissions-editor', standalone:true,
+@Component({selector:'app-company-user-permissions-editor', standalone:true, imports:[UserIdentityPipe],
   templateUrl:'./company-user-permissions-editor.component.html', styleUrl:'./company-user-permissions-editor.component.scss',
   changeDetection:ChangeDetectionStrategy.OnPush})
 export class CompanyUserPermissionsEditorComponent {
+  readonly displayName = input<string | null>();
   readonly data = input.required<PermissionManagementRead>();
   readonly saved = output<void>(); readonly reloadRequested = output<void>();
   readonly auth = inject(ProfessionalAuthService);

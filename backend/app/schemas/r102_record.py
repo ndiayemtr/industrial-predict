@@ -19,6 +19,7 @@ class RecordRead(BaseModel):
     rule_id: str
     rule_version: str
     synthetic: bool
+    author_label: str | None = Field(default=None,max_length=254,exclude_if=lambda v:v is None)
     author_user_id: int
     recorded_at: datetime
     snapshot: ComputedAnalysis

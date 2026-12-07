@@ -6,7 +6,7 @@
   <div class="identity-grid">
     <section class="access-card" aria-labelledby="access-identity-title">
       <h2 id="access-identity-title">Identité de l’utilisateur</h2>
-      <p class="summary-value">{{ auth.profile()?.displayName || ('Utilisateur nº ' + auth.profile()?.userId) }}</p>
+      <p class="summary-value">{{ auth.profile()?.userId | userIdentity:auth.profile()?.displayName }}</p>
       <p class="supporting-text">Compte professionnel connecté</p>
     </section>
     <section class="access-card" aria-labelledby="access-company-title">

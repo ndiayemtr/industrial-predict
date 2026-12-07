@@ -88,6 +88,7 @@ class B2BRouteRuntime:
                 or sql.engine.logger.isEnabledFor(logging.DEBUG)):
             raise CallerProviderUnavailable()
         self.sql, self.sessions, self.clock = sql, sessions, clock
+        self.identity_display_enabled = False
         self.analysis = None
         if provenance_verifier is not None:
             from app.services.p101_analysis import P101AnalysisService
@@ -128,7 +129,14 @@ class B2BRouteRuntime:
 
     def browser_profile(self, *, reference):
         from app.core.b2b_browser import browser_profile
-        return browser_profile(self.current_caller(reference=reference, now=self.clock()))
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db,reference,self.clock())
+            result = browser_profile(caller)
+            if self.identity_display_enabled:
+                from app.services.user_identity import self_identity
+                result['displayName'] = self_identity(db,caller.identity.user_id)
+            return result
 
     def access_overview(self, *, reference, company_id):
         """Self-service view of a fresh membership, never a role-derived grant."""

@@ -27,6 +27,7 @@ def install_local_auth(app, *, login, profile):
         raise ValueError('EXPLICIT_LOCAL_AUTH_RUNTIME_REQUIRED')
     profile.check(login.runtime.sql)
     login.check()
+    login.runtime.identity_display_enabled = True
     router = APIRouter()
 
     def qualified(request):

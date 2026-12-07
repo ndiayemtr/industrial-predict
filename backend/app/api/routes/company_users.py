@@ -12,6 +12,8 @@ from app.core.b2b_browser import BrowserAuthProfile
 from app.core.caller_session import CallerForbidden, CallerProviderUnavailable
 from app.models.professional_account import MembershipRecord, LocalUserRecord
 
+from app.services.user_identity import member_labels
+
 COMPANY_USERS_PATH = '/api/v1/professional/users'
 
 
@@ -23,7 +25,8 @@ def read_company_users(db, company_id, page=1, page_size=20):
     total = db.execute(select(func.count()).select_from(statement.subquery())).scalar_one()
     rows = db.execute(statement.order_by(LocalUserRecord.id).offset((page - 1) * page_size)
                       .limit(page_size)).mappings().all()
-    return {'companyId': company_id, 'items': [dict(row) for row in rows], 'total': total,
+    labels = member_labels(db, company_id, {r['userId'] for r in rows}, active_only=False)
+    return {'companyId': company_id, 'items': [dict(row) | ({'displayName':labels[row['userId']]} if row['userId'] in labels else {}) for row in rows], 'total': total,
             'page': page, 'page_size': page_size, 'pages': (total + page_size - 1) // page_size}
 
 

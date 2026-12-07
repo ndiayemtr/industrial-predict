@@ -336,3 +336,11 @@ textarea[aria-invalid='true'] {
     gap: tokens.$space-sm;
   }
 }
+
+.identity-label {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

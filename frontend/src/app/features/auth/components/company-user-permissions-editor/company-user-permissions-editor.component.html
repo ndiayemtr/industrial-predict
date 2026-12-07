@@ -8,7 +8,7 @@
     <p>Vérifiez les droits et leur périmètre dans le détail des accès avant de les modifier.</p>
     <button type="button" class="secondary-button" data-edit [disabled]="busy() || requiresReload()" (click)="edit()">Modifier les permissions</button>
   } @else {
-    <p class="context">Collaborateur nº {{data().userId}} · Entreprise nº {{data().companyId}} · Entreprise entière</p>
+    <p class="context">Collaborateur <span class="identity-label">{{ data().userId | userIdentity:displayName() }}</span> · Entreprise nº {{data().companyId}} · Entreprise entière</p>
     @if(stage() === 'edit') {
       <p id="permission-choice-help" class="help">Les cases cochées représentent les permissions attribuées. Les accès effectifs restent évalués par le serveur.</p>
       <fieldset class="permission-fields" [disabled]="busy() || requiresReload()" aria-describedby="permission-choice-help">

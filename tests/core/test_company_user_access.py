@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.routes import company_user_access as api_module
 from app.api.routes.professional_business import Company
+from app.models.local_credential import LocalCredentialRecord
 from app.models.professional_account import LocalUserRecord, MembershipRecord, MembershipPermissionRecord
 from app.services import professional_capabilities as catalog_module
 from app.services.professional_capabilities import read_collaborator_access
@@ -17,7 +18,7 @@ from core.test_local_auth import case, authenticate
 @pytest.fixture
 def catalog():
     engine = create_engine('sqlite://', connect_args={'check_same_thread': False})
-    for model in (Company, LocalUserRecord, MembershipRecord, MembershipPermissionRecord):
+    for model in (Company, LocalUserRecord, MembershipRecord, MembershipPermissionRecord, LocalCredentialRecord):
         model.__table__.create(engine)
     with engine.connect() as connection, Session(connection) as db:
         db.add_all([Company(id=101, name='One', code='ONE'), Company(id=102, name='Two', code='TWO')])
@@ -47,7 +48,8 @@ def test_real_scoped_query_minimal_dto_no_write(catalog):
         assert result['scope'] == dict(companyId=101, level='COMPANY', siteIds=None, equipmentIds=None)
         assert result['resourceAuthorization'] == 'NOT_EVALUATED'
         assert result['assignedPermissions'] == result['effectivePermissions']
-        assert all(s.lstrip().startswith('SELECT') for s in statements) and len(statements) == 1
+        assert all(s.lstrip().startswith('SELECT') for s in statements) and len(statements) == 2
+        assert 'password_hash' not in statements[1] and 'credential_id' not in statements[1]
         query = statements[0].lower()
         assert not any(word in query for word in ('credential', 'email', 'session', 'password', 'subject'))
         assert set(result) == {'catalogVersion', 'userId', 'companyId', 'membershipId', 'role', 'accountState',
@@ -96,6 +98,7 @@ def test_zero_grants_and_role_ceiling(catalog):
 
 
 def test_incoherent_snapshot_fails_closed_without_fabricated_identity(monkeypatch):
+    monkeypatch.setattr(catalog_module,'member_labels',lambda *a,**kw:{})
     db = Mock()
     db.execute.return_value.mappings.return_value.all.return_value = [dict(membershipId=51, userId=17,
         role='reader', membershipState='active', accountState='active', permission='predictions:analyze', grantRole='reader')]

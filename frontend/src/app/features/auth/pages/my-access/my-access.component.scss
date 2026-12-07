@@ -36,3 +36,11 @@ select:focus-visible { outline: 2px solid tokens.$navigation-active; outline-off
 }
 @media (min-width: 70rem) { .identity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 30rem) { .access-card { padding: tokens.$space-md; } .permission-count { margin-left: 0; } }
+
+.identity-label {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

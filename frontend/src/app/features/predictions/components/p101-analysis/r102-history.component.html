@@ -24,7 +24,7 @@
   @if (detail(); as record) {
     <article aria-labelledby="r102-record-title">
       <h3 id="r102-record-title">Recommandation enregistrée #{{ record.id }}</h3>
-      <p>Auteur #{{ record.author_user_id }} · enregistrement UTC {{ record.recorded_at }} · cible #{{ record.target_measurement_id }} · capteur #{{ record.sensor_id }}</p>
+      <p>Auteur <span class="identity-label">{{ record.author_user_id | userIdentity:record.author_label }}</span> · enregistrement UTC {{ record.recorded_at }} · cible #{{ record.target_measurement_id }} · capteur #{{ record.sensor_id }}</p>
       @if (record.synthetic) { <p class="notice synthetic">Données synthétiques de recette. Aucune acquisition physique.</p> }
       @if (record.snapshot.recommendation; as advice) {
         <h4>{{ advice.title }}</h4><p>{{ advice.explanation }}</p>

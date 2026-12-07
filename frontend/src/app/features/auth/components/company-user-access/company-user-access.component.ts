@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
@@ -8,7 +9,7 @@ import { PermissionManagementRead } from '../../company-user-permissions.model';
 import { CompanyUserPermissionsEditorComponent } from '../company-user-permissions-editor/company-user-permissions-editor.component';
 
 type AccessState = { status: 'idle' | 'loading' } | { status: 'ready'; data: CompanyUserAccess } | { status: 'error'; message: string };
-@Component({ selector: 'app-company-user-access', standalone: true, imports: [CdkTrapFocus, CompanyUserPermissionsEditorComponent],
+@Component({ selector: 'app-company-user-access', standalone: true, imports: [UserIdentityPipe,CdkTrapFocus, CompanyUserPermissionsEditorComponent],
   templateUrl: './company-user-access.component.html', styleUrl: './company-user-access.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class CompanyUserAccessComponent {

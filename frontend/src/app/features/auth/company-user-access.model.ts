@@ -1,3 +1,4 @@
+import { identityKeys } from '../../shared/identity/user-identity';
 import { authExactKeys, authJsonRecord, PROFESSIONAL_PERMISSIONS } from './professional-auth.model';
 
 export type CapabilityStatus = 'AUTHORIZED' | 'FORBIDDEN' | 'UNAVAILABLE' | 'PRECONDITION_REQUIRED';
@@ -15,6 +16,7 @@ export interface ProfessionalCapability {
 export interface CompanyUserAccess {
   readonly catalogVersion: 'auth-mvp-capabilities-v1';
   readonly userId: number;
+  readonly displayName?: string | null;
   readonly companyId: number;
   readonly membershipId: number;
   readonly role: string;
@@ -34,7 +36,7 @@ export function parseCompanyUserAccess(value: unknown, userId: number, companyId
   const fail = () => { throw new TypeError('Invalid collaborator access response'); };
   const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 200 && !/[\x00-\x1f\x7f]/.test(v);
   const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every(text) && new Set(v).size === v.length;
-  if (!authJsonRecord(value) || !authExactKeys(value, ['catalogVersion', 'userId', 'companyId', 'membershipId', 'role', 'accountState',
+  if (!authJsonRecord(value) || !identityKeys(value, ['catalogVersion', 'userId', 'companyId', 'membershipId', 'role', 'accountState',
     'membershipState', 'assignedPermissions', 'effectivePermissions', 'incompatibilities', 'scope', 'resourceAuthorization', 'capabilities'])
     || value['catalogVersion'] !== 'auth-mvp-capabilities-v1' || value['userId'] !== userId || value['companyId'] !== companyId
     || !Number.isSafeInteger(value['membershipId']) || (value['membershipId'] as number) <= 0 || !text(value['role'])

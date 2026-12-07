@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.models.local_credential import LocalCredentialRecord
 from app.api.routes import company_users as users
 from app.api.routes.professional_business import Company, create_professional_business_router
 from core.test_local_auth import case, authenticate
@@ -14,7 +15,7 @@ from core.test_local_auth import case, authenticate
 @pytest.fixture
 def catalog():
     engine = create_engine('sqlite://', connect_args={'check_same_thread': False})
-    for model in (Company, users.LocalUserRecord, users.MembershipRecord): model.__table__.create(engine)
+    for model in (Company, users.LocalUserRecord, users.MembershipRecord, LocalCredentialRecord): model.__table__.create(engine)
     with engine.connect() as connection, Session(connection) as db:
         db.add_all([Company(id=101, name='One', code='ONE'), Company(id=102, name='Two', code='TWO')])
         db.add_all([users.LocalUserRecord(id=i, state='suspended' if i == 19 else 'active') for i in (17, 18, 19)])

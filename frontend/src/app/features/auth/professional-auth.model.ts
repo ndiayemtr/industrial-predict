@@ -1,3 +1,4 @@
+import { validIdentityLabel } from '../../shared/identity/user-identity';
 import { InjectionToken, Signal, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Observable } from 'rxjs';
@@ -101,7 +102,7 @@ function label(value: unknown): value is string | null {
 }
 export function parseProfessionalProfile(value: unknown): ProfessionalProfile {
   if (!authJsonRecord(value) || !authExactKeys(value, ['userId', 'displayName', 'companies'])
-    || !positiveId(value['userId']) || !label(value['displayName']) || !Array.isArray(value['companies'])
+    || !positiveId(value['userId']) || !(value['displayName'] === null || validIdentityLabel(value['displayName'])) || !Array.isArray(value['companies'])
     || value['companies'].length === 0) throw new TypeError('Invalid server profile');
   const seen = new Set<number>();
   const companies = value['companies'].map((company: unknown) => {

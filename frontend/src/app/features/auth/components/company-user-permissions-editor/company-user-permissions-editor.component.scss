@@ -48,3 +48,11 @@ textarea:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:
   .actions button { width:100%; }
   .permission-editor, .permission-group { padding-inline:tokens.$space-sm; }
 }
+
+.identity-label {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

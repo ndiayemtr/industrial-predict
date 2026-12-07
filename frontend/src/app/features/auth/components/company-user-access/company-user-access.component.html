@@ -6,7 +6,7 @@
     [attr.aria-busy]="result.status === 'loading'" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
     (keydown.escape)="$event.stopPropagation(); closed.emit()">
     <header class="panel-header">
-      <div><h2 id="collaborator-access-title">Détail des accès</h2><p>Collaborateur — utilisateur nº {{ userId() }}</p></div>
+      <div><h2 id="collaborator-access-title">Détail des accès</h2><p>Collaborateur — <span class="identity-label">{{ userId() | userIdentity:(result.status === 'ready' ? result.data.displayName : null) }}</span></p></div>
       <button type="button" class="secondary-button" cdkFocusInitial (click)="closed.emit()" aria-label="Fermer le détail des accès">Fermer</button>
     </header>
     <div class="panel-content">
@@ -70,7 +70,7 @@
         }
         <div role="region" aria-label="Gestion des permissions" data-permission-administration>
           @if(management(); as permissions) {
-            <app-company-user-permissions-editor [data]="permissions" (saved)="refresh()" (reloadRequested)="refresh()" />
+            <app-company-user-permissions-editor [data]="permissions" [displayName]="result.data.displayName" (saved)="refresh()" (reloadRequested)="refresh()" />
           } @else if (managementState() === 'loading') {
             <p class="notice" role="status">Vérification de la disponibilité de la modification des permissions…</p>
           } @else if (managementState() === 'disabled') {

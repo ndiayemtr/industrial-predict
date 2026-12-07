@@ -51,7 +51,7 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
     api.mockReturnValueOnce(of(historyRecord));component.open(1);fixture.detectChanges();
     expect(component.detail()?.snapshot).toEqual(historyRecord.snapshot);
     expect(api.mock.calls.at(-1)?.[2]).toEqual({kind:'detail',id:1});
-    expect(text()).toContain('Auteur #17');expect(text()).toContain('Preuves P101');
+    expect(text()).toContain('Auteur Utilisateur nº17');expect(text()).toContain('Preuves P101');
     expect(fixture.nativeElement.querySelector('app-r102-tracking')).not.toBeNull();
     expect(text()).toContain('Suivi de maintenance');expect(text()).toContain('Prendre en charge');
   });

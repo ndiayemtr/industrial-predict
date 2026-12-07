@@ -48,3 +48,11 @@ code { display: block; margin-top: tokens.$space-xs; color: tokens.$text-seconda
   .section-actions button, .form-actions button { width: 100%; }
   th, td { padding: tokens.$space-sm; }
 }
+
+.identity-label {
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

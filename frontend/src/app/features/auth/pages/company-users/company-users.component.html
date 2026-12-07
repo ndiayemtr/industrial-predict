@@ -83,11 +83,11 @@
         <table><caption>Utilisateurs de l’entreprise nº {{ result.data.companyId }}</caption>
           <thead><tr><th scope="col">Utilisateur</th><th scope="col">Rôle enregistré</th><th scope="col">Compte</th><th scope="col">Appartenance</th><th scope="col">Accès</th></tr></thead>
           <tbody>@for (user of result.data.items; track user.userId) {
-            <tr><th scope="row">Utilisateur nº {{ user.userId }}</th>
+            <tr><th scope="row"><span class="identity-label">{{ user.userId | userIdentity:user.displayName }}</span></th>
               <td>{{ roleLabel(user.role) }}<code>{{ user.role }}</code></td>
               <td><span class="status-badge" [class.status-current]="user.accountState === 'active'">{{ user.accountState === 'active' ? 'Actif' : 'Suspendu' }}</span></td>
               <td><span class="status-badge" [class.status-current]="user.membershipState === 'active'">{{ user.membershipState === 'active' ? 'Active' : 'Inactive' }}</span></td>
-              <td><button type="button" class="secondary-button" [attr.aria-label]="'Détail des accès de l’utilisateur nº ' + user.userId"
+              <td><button type="button" class="secondary-button" [attr.aria-label]="'Détail des accès de ' + (user.userId | userIdentity:user.displayName)"
                 [attr.aria-expanded]="selectedUserId() === user.userId" aria-controls="collaborator-access-panel"
                 (click)="selectedUserId.set(selectedUserId() === user.userId ? null : user.userId)">Détail des accès</button></td></tr>
           }</tbody>

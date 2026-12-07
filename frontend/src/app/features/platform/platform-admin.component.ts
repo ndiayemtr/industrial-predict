@@ -1,3 +1,4 @@
+import { UserIdentityPipe } from '../../shared/identity/user-identity.pipe';
 import { Component, inject, signal, effect, OnInit, OnDestroy } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -13,7 +14,7 @@ import { PlatformAccess, CompanyRow, AdminRow, Slice, PlatformDelta } from './pl
 @Component({
   selector: 'app-platform-admin',
   standalone: true,
-  imports: [
+  imports: [UserIdentityPipe,
     ReactiveFormsModule,
     RouterLink,
     NbCardModule,
@@ -56,6 +57,7 @@ export class PlatformAdminComponent implements OnInit, OnDestroy {
       }
     });
   }
+  userLabel(id: number): string | null | undefined { return this.administrators()?.items.find(user => user.user_id === id)?.displayName; }
   ngOnInit() {
     this.loadCompanies();
   }

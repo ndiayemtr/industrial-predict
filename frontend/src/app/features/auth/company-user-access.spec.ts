@@ -115,7 +115,7 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
     const panel: HTMLElement = f.nativeElement.querySelector('[role="dialog"]');
     expect(panel.getAttribute('aria-modal')).toBe('true');
     expect(panel.querySelector('h2')?.textContent).toBe('Détail des accès');
-    for (const text of ['utilisateur nº 17', 'company_admin', 'Compte', 'Actif', 'Appartenance', 'Active',
+    for (const text of ['Utilisateur nº17', 'company_admin', 'Compte', 'Actif', 'Appartenance', 'Active',
       'Entreprise entière nº 101', 'Permissions attribuées', 'Permissions effectives', 'Consultation uniquement',
       'ressource précise n’a pas été évaluée']) expect(panel.textContent).toContain(text);
     const summary = panel.querySelector('.collaborator-summary')!;
@@ -187,7 +187,7 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
     expect(f.nativeElement.querySelector('.collaborator-summary')).toBeNull();
     expect(f.nativeElement.querySelectorAll('.capability-group')).toHaveLength(0);
     accessRequest(20).flush(detail(20), { headers: HEADERS }); f.detectChanges();
-    expect(f.nativeElement.textContent).toContain('utilisateur nº 20');
+    expect(f.nativeElement.textContent).toContain('Utilisateur nº20');
     expect(f.nativeElement.querySelectorAll('.capability-group[open]')).toHaveLength(1);
     expect(f.nativeElement.querySelector('.capability-group[open]').dataset.module).toBe('predictions'); f.destroy();
   });
@@ -221,7 +221,7 @@ describe('RBAC-04.1 collaborator access — real auth transport, simulated respo
     buttons[1].click(); f.detectChanges(); expect(old.cancelled).toBe(true);
     accessRequest(20).flush(detail(20), { headers: HEADERS }); f.detectChanges();
     const panel = f.nativeElement.querySelector('#collaborator-access-panel');
-    expect(panel.textContent).toContain('utilisateur nº 20'); expect(panel.textContent).not.toContain('utilisateur nº 17');
+    expect(panel.textContent).toContain('Utilisateur nº20'); expect(panel.textContent).not.toContain('Utilisateur nº17');
     buttons[1].click(); f.detectChanges(); expect(f.nativeElement.querySelector('#collaborator-access-panel')).toBeNull(); f.destroy();
   });
   it('clears the open details and cancels its pending read on logout', () => {

@@ -60,7 +60,7 @@
             <div class="session-status">
               <app-icon name="profile" />
               <div>
-                <p>Connecté : {{ profile.displayName ?? ('Compte professionnel nº' + profile.userId) }}</p>
+                <p>Connecté : <span class="identity-label">{{ profile.userId | userIdentity:profile.displayName }}</span></p>
                 <ul class="company-list" aria-label="Entreprises autorisées">
                   @for (company of profile.companies; track company.companyId) {
                     <li>{{ company.displayName ?? ('Entreprise nº' + company.companyId) }}</li>
