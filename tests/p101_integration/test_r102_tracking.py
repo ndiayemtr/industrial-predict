@@ -162,7 +162,7 @@ def test_offline_migration_adds_only_tracking_and_events_with_retention_guards()
     from r102_migrate import configuration
     from alembic.script import ScriptDirectory
     sql=render()
-    assert ScriptDirectory.from_config(configuration()).get_heads()==['r102_0003_decisions']
+    assert ScriptDirectory.from_config(configuration()).get_heads()==['r102_0004_intervention']
     assert sql.count('CREATE TABLE public.')==2
     assert 'DEFERRABLE INITIALLY DEFERRED' in sql and 'r102_event_matches' in sql
     assert 'uq_r102_event_version UNIQUE' in sql and 'BEFORE UPDATE OR DELETE' in sql

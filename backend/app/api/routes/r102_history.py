@@ -7,12 +7,15 @@ from app.schemas.pagination import Page
 from app.services.r102_history import R102HistoryService, RecordConflict
 from app.services.r102_tracking import R102TrackingService
 from app.schemas.r102_tracking import TrackingRead, TrackingCommand
+from app.services.r102_intervention import R102InterventionService
+from app.schemas.r102_intervention import InterventionCreate,InterventionView
 
 
 def create_r102_history_router(*, runtime, admission, origin):
     router = APIRouter(prefix='/api/v1/equipments', tags=['R102'])
     service = R102HistoryService(runtime)
     tracking = R102TrackingService(runtime)
+    interventions = R102InterventionService(runtime)
 
     def call(request, operation, *, allowed=()):
         try:
@@ -64,5 +67,17 @@ def create_r102_history_router(*, runtime, admission, origin):
             return tracking.execute(reference=ref, company_id=company, equipment_id=equipment_id,
                 record_id=record_id, command=data)
         return call(request, take)
+
+    @router.get('/{equipment_id}/r102-recommendations/{record_id}/maintenance',response_model=InterventionView)
+    def intervention_read(request:Request,equipment_id:int=Path(gt=0),record_id:int=Path(gt=0)):
+        return call(request,lambda ref,company:interventions.execute(reference=ref,company_id=company,
+            equipment_id=equipment_id,record_id=record_id))
+
+    @router.post('/{equipment_id}/r102-recommendations/{record_id}/maintenance',response_model=InterventionView,status_code=201)
+    def intervention_create(request:Request,data:InterventionCreate,equipment_id:int=Path(gt=0),record_id:int=Path(gt=0)):
+        def create(ref,company):
+            if request.headers.getlist('origin')!=[origin]:raise CallerForbidden()
+            return interventions.execute(reference=ref,company_id=company,equipment_id=equipment_id,record_id=record_id,command=data)
+        return call(request,create)
 
     return router

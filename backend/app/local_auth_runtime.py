@@ -115,8 +115,8 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
             and re.fullmatch(r'/api/v1/professional/users/[1-9][0-9]*/permissions', path) is not None)
         prediction_read = request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/predictions', path) is not None
         p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
-        r102_history = (request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*(?:/tracking)?)?', path) is not None
-            or request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*/tracking)?', path) is not None)
+        r102_history = (request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*(?:/(?:tracking|maintenance))?)?', path) is not None
+            or request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*/(?:tracking|maintenance))?', path) is not None)
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:

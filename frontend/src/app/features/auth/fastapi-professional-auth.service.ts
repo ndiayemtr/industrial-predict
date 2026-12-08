@@ -1,3 +1,4 @@
+import { InterventionOperation, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { FetchBackend, HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { catchError, defer, map, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
@@ -195,6 +196,19 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
               || response.body['created']!==(response.status===201))) throw new TypeError('Confirmation R102 incohérente.');
           return response.body;
         })),true,true);
+    });
+  }
+
+  r102Intervention(sessionToken:string,companyId:number,equipmentId:number,recordId:number,operation:InterventionOperation):Observable<unknown> {
+    return defer(()=>{
+      if(![companyId,equipmentId,recordId].every(v=>Number.isSafeInteger(v)&&v>0&&v<=2147483647))throw new TypeError('Périmètre invalide');
+      if(operation.kind==='create')validateInterventionCommand(operation.body);
+      const path=`/api/v1/equipments/${equipmentId}/r102-recommendations/${recordId}/maintenance`;
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='read'?'GET':'POST',url,{
+        body:operation.kind==='create'?operation.body:undefined,headers:headers.set('X-Company-ID',String(companyId)),observe:'response',
+        credentials:'omit',mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+      }).pipe(map(response=>{this.response(response,url,operation.kind==='create'?201:200);
+        if(response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw new TypeError();return response.body;})),true,true);
     });
   }
 

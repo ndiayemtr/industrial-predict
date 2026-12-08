@@ -1,3 +1,5 @@
+import { measurementInstant } from '../measurements/utils/measurement-time';
+import { InterventionOperation, InterventionView, parseIntervention, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { catchError, defer, finalize, forkJoin, map, Observable, shareReplay, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
@@ -330,6 +332,28 @@ export class ProfessionalAuthService {
   canTakeR102(companyId: number): boolean {
     return this.canReadR102(companyId) && !!this.activeCompany()?.permissions.some(p=>p==='maintenance:write');
   }
+  r102Intervention(companyId:number,equipmentId:number,recordId:number,operation:InterventionOperation):Observable<InterventionView> {
+    return defer(()=>{
+      const token=this.token,generation=this.generation,companyGeneration=this.companyGeneration;
+      const allowed=()=>operation.kind==='read'?this.canReadR102(companyId):this.canTakeR102(companyId);
+      if(!allowed()||!token||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
+      if(!this.backend?.r102Intervention)throw new HttpErrorResponse({status:503});
+      if(operation.kind==='create')validateInterventionCommand(operation.body);
+      return this.backend.r102Intervention(token,companyId,equipmentId,recordId,operation).pipe(map(value=>{
+        if(generation!==this.generation||companyGeneration!==this.companyGeneration||!allowed())throw new HttpErrorResponse({status:403});
+        const result=parseIntervention(value,companyId,equipmentId,recordId);
+        const link=result.intervention;
+        if(operation.kind==='create'&&(link===null||result.tracking_version!==operation.body.expected_tracking_version
+          ||link.created_by_user_id!==this.profile()?.userId||link.status!=='planned'
+          ||link.title!==operation.body.title||link.maintenance_type!==operation.body.maintenance_type
+          ||link.priority!==operation.body.priority
+          ||(link.planned_at===null)!==(operation.body.planned_at===null)
+          ||link.planned_at!==null&&operation.body.planned_at!==null&&measurementInstant(link.planned_at)!==measurementInstant(operation.body.planned_at)))throw new TypeError('Création non confirmée');
+        return result;
+      }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});return throwError(()=>error);}));
+    });
+  }
+
   r102Tracking(companyId: number, equipmentId: number, recordId: number, operation: TrackingOperation): Observable<R102Tracking> {
     return defer(()=>{
       const token=this.token, generation=this.generation, companyGeneration=this.companyGeneration;

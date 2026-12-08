@@ -1,3 +1,4 @@
+import { interventionBody,withoutIntervention,withIntervention } from '../predictions/models/r102-intervention.fixture';
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
 import { historyRecord, historyPage, historyHash } from '../predictions/models/r102-history.fixture';
@@ -97,6 +98,33 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('creates an intervention with the existing private scoped transport and validates the receipt',()=>{
+    r102Login();let result:unknown;
+    auth.r102Intervention(2,4,1,{kind:'create',body:interventionBody}).subscribe(v=>result=v);
+    const request=http.expectOne(ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/maintenance');
+    expect(request.request.method).toBe('POST');expect(request.request.body).toEqual(interventionBody);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer '+token);
+    expect(request.request.headers.get('X-Company-ID')).toBe('2');expect(request.request.credentials).toBe('omit');
+    request.flush(withIntervention,{status:201,statusText:'Created',headers:HEADERS});expect(result).toEqual(withIntervention);
+  });
+  it('rejects a misleading intervention success and a late read after company switch',()=>{
+    r102Login(true,true);let errors=0;const url=ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/maintenance';
+    auth.r102Intervention(2,4,1,{kind:'create',body:interventionBody}).subscribe({error:()=>errors++});
+    http.expectOne(url).flush(withoutIntervention,{status:201,statusText:'Created',headers:HEADERS});
+    auth.r102Intervention(2,4,1,{kind:'read'}).subscribe({error:()=>errors++});auth.selectCompany(3);
+    http.expectOne(url).flush(withIntervention,{headers:HEADERS});expect(errors).toBe(2);
+  });
+  it('refuses intervention writes for readers before any HTTP request',()=>{
+    r102Login(false);let errors=0;
+    auth.r102Intervention(2,4,1,{kind:'create',body:interventionBody}).subscribe({error:()=>errors++});
+    http.expectNone(r=>r.url.endsWith('/maintenance'));expect(errors).toBe(1);
+  });
+  it.each([409,503])('does not expire the session or repeat a failed intervention request %s',status=>{
+    r102Login();let code=0;const url=ORIGIN+'/api/v1/equipments/4/r102-recommendations/1/maintenance';
+    auth.r102Intervention(2,4,1,{kind:'create',body:interventionBody}).subscribe({error:e=>code=e.status});
+    http.expectOne(url).flush({},{status,statusText:'Unavailable',headers:HEADERS});expect(code).toBe(status);
+    expect(auth.authenticated()).toBe(true);http.expectNone(url);
+  });
   it('uses scoped session transport and confirms tracking owner/version from the server only',()=>{
     r102Login();let result:unknown;
     auth.r102Tracking(2,4,1,{kind:'read'}).subscribe(v=>result=v);
