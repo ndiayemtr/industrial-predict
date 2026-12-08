@@ -4,7 +4,12 @@ export type MaintenanceType = 'preventive' | 'corrective' | 'predictive';
 export type MaintenanceStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
 export type MaintenancePriority = 'low' | 'medium' | 'high' | 'critical';
 
+export interface MaintenanceOrigin {
+  recommendation_id: number; company_id: number; site_id: number; equipment_id: number; source_synthetic: boolean;
+}
 export interface MaintenanceRead {
+  // Absent when R102 reading is not authorized; null when authorized and no link exists.
+  r102_origin?: MaintenanceOrigin | null;
   id: number;
   equipment_id: number;
   maintenance_type: MaintenanceType;

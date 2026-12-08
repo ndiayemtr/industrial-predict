@@ -12,7 +12,7 @@ import {
 } from '../../models/r102-tracking.fixture';
 import { R102Tracking } from '../../models/r102-tracking.model';
 import { R102TrackingComponent } from './r102-tracking.component';
-import { NbToastrService, NbDialogService } from '@nebular/theme';
+import { NbToastrService, NbDialogService, NbThemeModule } from '@nebular/theme';
 
 describe('Tracking in the real R102 detail', () => {
   let f: ComponentFixture<R102TrackingComponent>;
@@ -36,6 +36,7 @@ describe('Tracking in the real R102 detail', () => {
     profile.set({ userId: 17, displayName: null });
     api.mockReset().mockReturnValue(of(pendingTracking));
     TestBed.configureTestingModule({
+      imports:[NbThemeModule.forRoot({name:'default'})],
       providers: [
         { provide: NbToastrService, useValue: toastr },
         { provide: NbDialogService, useValue: dialogs },
@@ -60,6 +61,11 @@ describe('Tracking in the real R102 detail', () => {
     [...f.nativeElement.querySelectorAll('button')].find((b: any) =>
       b.textContent.includes('Prendre en charge'),
     );
+  it('explains that decisions do not create interventions automatically and keeps the timezone notice',()=>{
+    const text=f.nativeElement.textContent;
+    expect(text).toContain('Les décisions de suivi ne créent pas automatiquement d’intervention.');
+    expect(text).toContain('Dates affichées dans votre fuseau horaire.');expect(text).not.toContain('Aucune intervention n’est créée.');
+  });
   it('renders logical pending, unassigned owner and empty history', () => {
     expect(text()).toContain('Suivi de maintenance');
     expect(text()).toContain('À traiter');

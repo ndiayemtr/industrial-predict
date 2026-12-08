@@ -41,10 +41,18 @@ describe('MaintenanceApiService read-only data contract', () => {
     expect(error).toBeInstanceOf(TypeError); http.expectNone(() => true);
   }
 
-  it('defines eighteen exact fields, nullable types, strict enums, Page and only two public operations', () => {
+  it('accepts the bounded read-only origin and refuses mismatched or fabricated origin data',()=>{
+    const origin={recommendation_id:4,company_id:7,site_id:8,equipment_id:9,source_synthetic:true};
+    let result:MaintenanceRead|undefined;api.getById(12).subscribe(value=>result=value);
+    http.expectOne('/api/v1/maintenance/12').flush({...ROW,r102_origin:origin});expect(result?.r102_origin).toEqual(origin);
+    for(const wrong of [{...origin,equipment_id:99},{...origin,source_synthetic:'true'},{...origin,admin:true},{...origin,recommendation_id:0}]){
+      let failed=false;api.getById(12).subscribe({error:()=>failed=true});http.expectOne('/api/v1/maintenance/12').flush({...ROW,r102_origin:wrong});expect(failed).toBe(true);
+    }
+  });
+  it('defines eighteen base fields and the optional R102 origin, nullable types, strict enums, Page and only two public operations', () => {
     expectTypeOf<keyof MaintenanceRead>().toEqualTypeOf<'id' | 'equipment_id' | 'maintenance_type' | 'status' | 'priority' | 'title'
       | 'description' | 'failure_code' | 'root_cause' | 'action_taken' | 'technician' | 'planned_at' | 'started_at' | 'completed_at'
-      | 'downtime_minutes' | 'cost' | 'created_at' | 'updated_at'>();
+      | 'downtime_minutes' | 'cost' | 'created_at' | 'updated_at' | 'r102_origin'>();
     expectTypeOf<MaintenanceRead['planned_at']>().toEqualTypeOf<string | null>();
     expectTypeOf<MaintenanceRead['description']>().toEqualTypeOf<string | null>();
     expectTypeOf<MaintenanceRead['created_at']>().toEqualTypeOf<string>();

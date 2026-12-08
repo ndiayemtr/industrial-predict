@@ -15,11 +15,19 @@
       <div class="intervention-title" data-field="title"><dt>Titre de l’intervention</dt><dd><h2 id="intervention-title">{{ display(current.data.title) }}</h2></dd></div>
       <div data-field="id"><dt>Identifiant de l’intervention</dt><dd>{{ current.data.id }}</dd></div>
       <div data-field="maintenance_type"><dt>Type déclaré</dt><dd>{{ typeLabels[current.data.maintenance_type] }}</dd></div>
-      <div data-field="status"><dt>Statut</dt><dd><span class="badge status-badge">{{ statusLabels[current.data.status] }}</span></dd></div>
-      <div data-field="priority"><dt>Priorité</dt><dd><span class="badge priority-badge">{{ priorityLabels[current.data.priority] }}</span></dd></div>
+      <div data-field="status"><dt>Statut</dt><dd><app-maintenance-badge kind="status" [value]="current.data.status" class="status-badge" /></dd></div>
+      <div data-field="priority"><dt>Priorité</dt><dd><app-maintenance-badge kind="priority" [value]="current.data.priority" class="priority-badge" /></dd></div>
     </dl>
     <p class="note">Le type « Prédictive » est une classification déclarée, pas la preuve d’une prédiction IA.</p>
   </section>
+  @if (current.data.r102_origin; as origin) {
+    <section class="maintenance-detail origin" aria-labelledby="origin-title">
+      <h2 id="origin-title"><app-icon name="recommendations" /> Origine de l’intervention</h2>
+      <p>Créée depuis la recommandation R102 <strong>#{{ origin.recommendation_id }}</strong>, équipement #{{ origin.equipment_id }}.</p>
+      @if (origin.source_synthetic) { <p class="synthetic-notice"><app-icon name="reports" /> Provenance synthétique de recette confirmée par la recommandation. Aucun diagnostic physique réel.</p> }
+      <a class="maintenance-back" routerLink="/predictions" [queryParams]="{company_id:origin.company_id,site_id:origin.site_id,equipment_id:origin.equipment_id,r102_id:origin.recommendation_id}" fragment="r102-record-title"><app-icon name="recommendations" /> Consulter la recommandation #{{ origin.recommendation_id }}</a>
+    </section>
+  }
   <section class="maintenance-detail" aria-labelledby="diagnostic-title">
     <h2 id="diagnostic-title">Description et diagnostic</h2>
     <dl>@for (field of diagnosticFields; track field.key) {
@@ -31,7 +39,7 @@
     <dl>@for (field of businessDates; track field.key) {
       <div class="timestamp" [attr.data-field]="field.key"><dt>{{ field.label }}</dt><dd>
         @if (current.data[field.key]; as raw) {
-          <time [attr.datetime]="raw">{{ formatTime(raw) }}</time><code class="source-timestamp">{{ raw }}</code>
+          <time [attr.datetime]="raw">{{ formatTime(raw) }}</time><details class="timestamp-source"><summary>Valeur source exacte</summary><code class="source-timestamp">{{ raw }}</code></details>
         } @else { Non renseignée }
       </dd></div>
     }</dl>
@@ -52,7 +60,7 @@
       @for (field of administrativeDates; track field.key) {
       @let raw = current.data[field.key];
       <div class="timestamp" [attr.data-field]="field.key"><dt>{{ field.label }}</dt><dd>
-        <time [attr.datetime]="raw">{{ formatTime(raw) }}</time><code class="source-timestamp">{{ raw }}</code>
+        <time [attr.datetime]="raw">{{ formatTime(raw) }}</time><details class="timestamp-source"><summary>Valeur source exacte</summary><code class="source-timestamp">{{ raw }}</code></details>
         @if (!hasOffset(raw)) { <p class="note">Fuseau non fourni par la source. Aucune conversion UTC ni ajout de Z.</p> }
       </dd></div>
     }</dl>

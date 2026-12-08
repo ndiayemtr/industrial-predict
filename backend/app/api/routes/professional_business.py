@@ -173,6 +173,12 @@ def create_professional_business_router(*, runtime, profile):
                 with runtime.authorized_company_read(reference=reference, company_id=company,
                         permissions=(RESOURCES[resource][2],)) as db:
                     result = read_business(db, resource, company, dict(request.query_params), resource_id)
+                    if resource == 'maintenance' and resource_id is not None:
+                        from app.services.r102_history import READ
+                        from app.services.r102_intervention import read_maintenance_origin
+                        if runtime._allowed(runtime._caller(db, reference, runtime.clock()), company, READ):
+                            result['r102_origin'] = read_maintenance_origin(db, company_id=company,
+                                equipment_id=result['equipment_id'], maintenance_id=resource_id)
             return JSONResponse(jsonable_encoder(result), headers=HEADERS)
         except HTTPException as error:
             return JSONResponse({'detail': error.detail}, status_code=error.status_code, headers=HEADERS)

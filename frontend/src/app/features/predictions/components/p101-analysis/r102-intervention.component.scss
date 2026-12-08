@@ -1,0 +1,48 @@
+@use 'sass:map';
+@use '@nebular/theme/styles/themes/default' as nebular;
+@use '../../../../../styles/tokens' as tokens;
+@use '../../../../../styles/actions' as actions;
+:host { display:block; min-width:0; margin-top:tokens.$space-lg; overflow-wrap:anywhere; }
+nb-card { margin:0; }
+h4,h5 { margin:0; line-height:1.5; }
+label { display:block; margin-block:tokens.$space-md tokens.$space-sm; font-weight:600; }
+input,select,textarea { box-sizing:border-box; width:100%; min-width:0; padding:tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; font:inherit; background:tokens.$surface-background; color:tokens.$text-primary; }
+textarea { resize:vertical; }
+.fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:tokens.$space-md; }
+.actions { display:flex; flex-wrap:wrap; gap:tokens.$space-sm; margin-top:tokens.$space-lg; }
+.primary-button { @include actions.navigation-action($primary:true); }
+.secondary-button { @include actions.navigation-action(); }
+button { cursor:pointer; }
+button:disabled,button:disabled:hover,button:disabled:active { cursor:not-allowed; color:tokens.$text-secondary; background:tokens.$content-background; border-color:tokens.$border-color; }
+:focus-visible { outline:2px solid tokens.$navigation-active; outline-offset:3px; }
+.feedback { padding:tokens.$space-md; background:tokens.$content-background; border-radius:tokens.$border-radius; }
+.description { white-space:pre-wrap; }
+.help { color:tokens.$text-secondary; }
+.identity-label { overflow-wrap:anywhere; }
+@media(max-width:40rem) { .fields { grid-template-columns:minmax(0,1fr); } .actions { flex-direction:column; } .actions button { width:100%; } }
+
+nb-card-header,nb-card-body { padding:tokens.$space-md; }
+.intervention-header,.heading { display:flex; align-items:center; gap:tokens.$space-md; min-width:0; }
+.intervention-header { justify-content:space-between; flex-wrap:wrap; }
+.heading > div { min-width:0; }
+.section-icon { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:0 0 2.5rem; border-radius:tokens.$border-radius; color:tokens.$navigation-active; background:tokens.$content-background; }
+.reference,.supporting-text { margin:tokens.$space-xs 0; color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+.intervention-title { margin:0 0 tokens.$space-md; font-size:1.125rem; }
+.information-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:tokens.$space-md; margin:tokens.$space-md 0; }
+.information-grid > div { min-width:0; padding:tokens.$space-sm tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; }
+dt { display:flex; align-items:center; gap:tokens.$space-sm; margin-bottom:tokens.$space-xs; color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+dd { margin:0; line-height:tokens.$line-height-body; font-weight:600; }
+.full-width { grid-column:1/-1; }
+.synthetic-notice { display:flex; align-items:flex-start; gap:tokens.$space-sm; padding:tokens.$space-md; margin:tokens.$space-md 0 0; border-left:3px solid map.get(nebular.$theme,color-warning-500); border-radius:tokens.$border-radius; color:map.get(nebular.$theme,color-warning-900); background:map.get(nebular.$theme,color-warning-100); font-size:tokens.$font-size-small; }
+.synthetic-notice p { margin:tokens.$space-xs 0 0; }
+.help,.optional { color:tokens.$text-secondary; font-size:tokens.$font-size-small; font-weight:400; }
+.help { margin:tokens.$space-xs 0; }
+.field-error { color:map.get(nebular.$theme,color-danger-900); font-size:tokens.$font-size-small; margin:tokens.$space-xs 0; }
+.field-error:empty { display:none; }
+[aria-invalid="true"] { border-color:map.get(nebular.$theme,color-danger-500); }
+.primary-button,.secondary-button { gap:tokens.$space-sm; }
+.review { border-top:1px solid tokens.$border-color; padding-top:tokens.$space-md; }
+summary { cursor:pointer; font-size:tokens.$font-size-small; font-weight:400; }
+code { white-space:pre-wrap; overflow-wrap:anywhere; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+@media(max-width:40rem) { .information-grid { grid-template-columns:minmax(0,1fr); } .primary-button,.secondary-button { max-width:100%; } }

@@ -98,6 +98,9 @@
         en charge.
       </p>
     }
+    @if (tracking.status === 'ACTION_REQUIRED') {
+      <app-r102-intervention [record]="record()" [trackingVersion]="tracking.version" />
+    }
     <div class="history-heading">
       <h4 id="tracking-history-title">Historique de traitement</h4>
       <span class="event-count"
@@ -152,7 +155,7 @@
       </ol>
     }
     <p class="supporting-text history-note">
-      Dates affichées dans votre fuseau horaire. Aucune intervention n’est créée.
+      Dates affichées dans votre fuseau horaire. Les décisions de suivi ne créent pas automatiquement d’intervention.
     </p>
   }
 </section>

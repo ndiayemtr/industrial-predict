@@ -1,0 +1,65 @@
+<nb-card [attr.aria-busy]="loading() || saving()">
+  <nb-card-header class="intervention-header">
+    <div class="heading"><span class="section-icon"><app-icon name="maintenance" /></span><div><h4>Intervention de maintenance</h4>
+      @if (view()?.intervention; as link) { <p class="reference">Intervention #{{ link.maintenance_id }}</p> } @else { <p class="reference">Recommandation #{{ record().id }}</p> }
+    </div></div>
+    @if (view()?.intervention; as link) { <app-maintenance-badge kind="status" [value]="link.status" /> }
+  </nb-card-header>
+  <nb-card-body>
+    @if (!readable()) { <p role="status">Accès à l’intervention non autorisé.</p> }
+    @if (loading()) { <p role="status">Vérification du lien avec une intervention…</p> }
+    @if (error()) { <p class="feedback feedback-error" role="alert">{{ error() }}</p><button type="button" class="secondary-button" [disabled]="loading() || saving() || !readable()" (click)="retry()">Recharger le lien</button> }
+    @if (notice() && !useToast && !saving()) { <p class="feedback" role="status">{{ notice() }}</p> }
+    @if (view(); as value) {
+      @if (value.intervention; as link) {
+        <h5 class="intervention-title">{{ link.title }}</h5>
+        <dl class="information-grid">
+          <div><dt><app-icon name="maintenance" /> Type</dt><dd>{{ types[link.maintenance_type] }}</dd></div>
+          <div><dt><app-icon name="notifications" /> Priorité</dt><dd><app-maintenance-badge kind="priority" [value]="link.priority" /></dd></div>
+          <div><dt><app-icon name="profile" /> Créateur</dt><dd class="identity-label">{{ link.created_by_user_id | userIdentity:link.creator_label }}</dd></div>
+          <div><dt><app-icon name="reports" /> Création</dt><dd><time [attr.datetime]="link.created_at">{{ formatTime(link.created_at) }}</time></dd></div>
+          @if (link.planned_at) { <div><dt>Date prévue</dt><dd><time [attr.datetime]="link.planned_at">{{ formatTime(link.planned_at) }}</time></dd></div> }
+        </dl>
+        <a class="primary-button" [routerLink]="['/maintenance',link.maintenance_id]" [queryParams]="{company_id:record().company_id}"><app-icon name="maintenance" /> Consulter l’intervention</a>
+      } @else if (value.decision_status !== 'ACTION_REQUIRED') { <p role="status">Une décision « Action requise » est nécessaire pour créer une intervention.</p>
+      } @else if (!writable()) { <p>Consultation uniquement. La permission maintenance:write est nécessaire pour créer une intervention.</p>
+      } @else if (!editing()) {
+        <p class="supporting-text">Aucune intervention liée. Créez une intervention après évaluation des vérifications proposées.</p>
+        <button class="primary-button" type="button" [disabled]="!canCreate()" (click)="open()"><app-icon name="maintenance" /> Créer une intervention</button>
+      }
+      @if (value.source_synthetic) { <aside class="synthetic-notice" aria-label="Provenance des données"><app-icon name="reports" /><div><strong>Source synthétique de recette</strong><p>Le lien conserve cette provenance. Ces données ne constituent pas un diagnostic physique réel.</p></div></aside> }
+    }
+    @if (editing()) {
+      @if (draft(); as body) {
+        <section class="review" aria-label="Confirmer la création">
+          <h5>Vérifier avant de créer</h5>
+          <p class="supporting-text">Contrôlez les informations avant la création réelle de l’intervention.</p>
+          <dl class="information-grid">
+            <div class="full-width"><dt>Titre</dt><dd>{{ body.title }}</dd></div>
+            <div><dt>Équipement</dt><dd>#{{ record().equipment_id }}</dd></div><div><dt>Recommandation source</dt><dd>#{{ record().id }}</dd></div>
+            <div><dt>Type</dt><dd>{{ types[body.maintenance_type] }}</dd></div><div><dt>Priorité évaluée</dt><dd><app-maintenance-badge kind="priority" [value]="body.priority" /></dd></div>
+            <div><dt>État initial</dt><dd><app-maintenance-badge kind="status" value="planned" /></dd></div>
+            <div><dt>Date prévue</dt><dd>@if (body.planned_at) { <time [attr.datetime]="body.planned_at">{{ formatTime(body.planned_at) }}</time><details><summary>Valeur source exacte</summary><code>{{ body.planned_at }}</code></details> } @else { Non renseignée }</dd></div>
+            <div class="full-width"><dt>Description</dt><dd class="description">{{ body.description ?? 'Non renseignée' }}</dd></div>
+          </dl>
+          <div class="actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="draft.set(null)"><app-icon name="reports" /> Modifier le formulaire</button>
+            <button type="button" class="secondary-button" [disabled]="saving()" (click)="cancel()">Annuler</button>
+            <button type="button" class="primary-button" [disabled]="!canCreate()" (click)="confirm()"><app-icon name="maintenance" /> {{ saving() ? 'Création en cours…' : 'Confirmer la création' }}</button></div>
+        </section>
+      } @else {
+        <form [formGroup]="form" (ngSubmit)="review()">
+          <h5>Nouvelle intervention</h5><p class="supporting-text">Les champs marqués * sont obligatoires. L’intervention sera créée à l’état Planifiée.</p>
+          <label for="intervention-title">Titre <span aria-hidden="true">*</span><span class="sr-only">obligatoire</span></label><input id="intervention-title" formControlName="title" required [attr.aria-invalid]="!!fieldError('title')" aria-describedby="title-help title-error" />
+          <p id="title-help" class="help">255 caractères maximum.</p><p id="title-error" class="field-error" aria-live="polite">{{ fieldError('title') }}</p>
+          <div class="fields">
+            <div><label for="intervention-type">Type <span aria-hidden="true">*</span><span class="sr-only">obligatoire</span></label><select id="intervention-type" formControlName="maintenance_type" required [attr.aria-invalid]="!!fieldError('maintenance_type')" aria-describedby="type-error"><option value="">Sélectionner un type</option><option value="preventive">Préventive</option><option value="corrective">Corrective</option><option value="predictive">Prédictive</option></select><p id="type-error" class="field-error" aria-live="polite">{{ fieldError('maintenance_type') }}</p></div>
+            <div><label for="intervention-priority">Priorité <span aria-hidden="true">*</span><span class="sr-only">obligatoire</span></label><select id="intervention-priority" formControlName="priority" required [attr.aria-invalid]="!!fieldError('priority')" aria-describedby="priority-help priority-error"><option value="">Évaluer la priorité</option><option value="low">Basse</option><option value="medium">Moyenne</option><option value="high">Haute</option><option value="critical">Critique</option></select><p id="priority-help" class="help">À évaluer humainement selon le contexte de l’équipement. Aucune priorité n’est déduite automatiquement de P101.</p><p id="priority-error" class="field-error" aria-live="polite">{{ fieldError('priority') }}</p></div>
+          </div>
+          <label for="intervention-description">Description <span class="optional">(facultative)</span></label><textarea id="intervention-description" formControlName="description" rows="3" [attr.aria-invalid]="!!fieldError('description')" aria-describedby="description-help description-error"></textarea><p id="description-help" class="help">2000 caractères maximum.</p><p id="description-error" class="field-error" aria-live="polite">{{ fieldError('description') }}</p>
+          <label for="intervention-planned">Date prévue UTC <span class="optional">(facultative)</span></label><input id="intervention-planned" formControlName="planned_at" type="datetime-local" step="1" min="0001-01-01T00:00" max="9999-12-31T23:59:59" [attr.aria-invalid]="!!fieldError('planned_at')" aria-describedby="planned-help planned-error" /><p id="planned-help" class="help">Saisissez la date et l’heure en UTC.</p><p id="planned-error" class="field-error" aria-live="polite">{{ fieldError('planned_at') }}</p>
+          <div class="actions"><button class="secondary-button" type="button" (click)="cancel()">Annuler</button><button class="primary-button" type="submit" [disabled]="!command() || !canCreate()"><app-icon name="reports" /> Vérifier la création</button></div>
+        </form>
+      }
+    }
+  </nb-card-body>
+</nb-card>

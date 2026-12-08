@@ -1,3 +1,5 @@
+import { MaintenanceBadgeComponent } from '../../components/maintenance-badge.component';
+import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -29,7 +31,7 @@ const waiting = (): References => ({ equipment: { status: 'waiting' }, site: { s
 
 @Component({
   selector: 'app-maintenance-detail', standalone: true,
-  imports: [RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [MaintenanceBadgeComponent, IconComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
   templateUrl: './maintenance-detail.component.html', styleUrl: './maintenance-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -59,7 +61,11 @@ export class MaintenanceDetailComponent {
     .map(key => [key, this.params().getAll(key)])));
   readonly display = (value: string | number | null): string => value === null ? 'Non renseigné' : value === '' ? 'Texte vide' : String(value);
   readonly hasOffset = (raw: string): boolean => /(Z|[+-]\d{2}:\d{2})$/.test(raw);
-  readonly formatTime = (raw: string): string => this.hasOffset(raw) ? formatMeasurementUtc(raw) : raw + ' (fuseau non fourni)';
+  readonly formatTime = (raw: string): string => {
+    if(this.hasOffset(raw))return formatMeasurementUtc(raw);
+    const [date,time]=raw.split('T'),[year,month,day]=date.split('-');
+    return `${day}/${month}/${year} à ${time} (fuseau non fourni)`;
+  };
   readonly state = toSignal(this.route.paramMap.pipe(map(params => params.get('maintenanceId')), distinctUntilChanged(), switchMap(raw => {
     const id = parseId(raw);
     if (id === undefined) return of<DetailState>({ status: 'error', title: 'Identifiant invalide',

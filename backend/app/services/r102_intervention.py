@@ -11,6 +11,24 @@ from app.services.user_identity import member_labels
 from app.schemas.r102_intervention import InterventionView,LinkedIntervention
 
 
+def read_maintenance_origin(db, *, company_id, equipment_id, maintenance_id):
+    """One scoped read, only after the caller's R102 read authorization."""
+    from app.models.equipment import Equipment
+    from app.models.site import Site
+    row = db.execute(select(R102Record.id, R102Record.synthetic, Site.id.label('site_id'))
+        .select_from(R102MaintenanceLink)
+        .join(R102Record, R102Record.id == R102MaintenanceLink.recommendation_id)
+        .join(MaintenanceRecord, MaintenanceRecord.id == R102MaintenanceLink.maintenance_id)
+        .join(Equipment, Equipment.id == MaintenanceRecord.equipment_id)
+        .join(Site, Site.id == Equipment.site_id)
+        .where(R102MaintenanceLink.maintenance_id == maintenance_id,
+            R102MaintenanceLink.company_id == company_id, R102MaintenanceLink.equipment_id == equipment_id,
+            R102Record.company_id == company_id, R102Record.equipment_id == equipment_id,
+            MaintenanceRecord.equipment_id == equipment_id, Site.company_id == company_id)).one_or_none()
+    return None if row is None else dict(recommendation_id=row.id, company_id=company_id,
+        equipment_id=equipment_id, site_id=row.site_id, source_synthetic=row.synthetic)
+
+
 def postgres_create(db,reference,company,record,command):
     return db.execute(text('''SELECT public.r102_create_intervention_v1(
         CAST(:reference AS text),CAST(:company AS integer),CAST(:record AS integer),

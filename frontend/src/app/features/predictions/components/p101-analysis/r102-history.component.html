@@ -5,17 +5,24 @@
   @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
   @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
   <h2 id="r102-history-title">Historique des recommandations</h2>
-  <p>Instantanés enregistrés explicitement. Aucun enregistrement automatique ni création d’intervention.</p>
+  <p>Instantanés enregistrés explicitement. Les décisions de suivi ne créent pas automatiquement d’intervention.</p>
   @if (!readable()) { <p class="notice">Sélectionnez un équipement et une entreprise avec les droits de lecture nécessaires.</p> }
   @if (loading()) { <p role="status">Chargement de l’historique…</p> }
   @if (historyError()) { <p class="notice error" role="alert">{{ historyError() }}</p><button type="button" class="secondary-button" (click)="load(1)">Réessayer l’historique</button> }
   @if (history(); as page) {
     @if (!page.items.length) { <p class="notice">Aucune recommandation enregistrée.</p> }
-    <ul>@for (record of page.items; track record.id) {
-      <li><button type="button" class="secondary-button" [disabled]="detailBusy() || saving()" (click)="open(record.id)">#{{ record.id }} — {{ record.snapshot.recommendation?.title }} — {{ record.recorded_at }}</button>
-        @if (record.synthetic) { <strong> Données synthétiques de recette</strong> }
-      </li>
-    }</ul>
+    @if (page.items.length) {
+      <div class="history-table" role="region" aria-label="Historique des recommandations, tableau défilant" tabindex="0"><table><caption class="sr-only">Recommandations enregistrées de l’équipement sélectionné</caption>
+        <thead><tr><th scope="col">Référence</th><th scope="col">Recommandation</th><th scope="col">Enregistrée le (UTC)</th><th scope="col">Provenance</th><th scope="col">Détail</th></tr></thead>
+        <tbody>@for (record of page.items; track record.id) {
+          <tr><th scope="row" class="history-reference">#{{ record.id }}</th><td>{{ record.snapshot.recommendation?.title }}</td>
+            <td><time [attr.datetime]="record.recorded_at">{{ formatTime(record.recorded_at) }}</time></td>
+            <td><span class="provenance-badge">{{ qualification(record) ? 'Synthétique · qualification PostgreSQL' : record.synthetic ? 'Données synthétiques de recette' : 'Source déclarée' }}</span>
+              <details><summary>Identifiant de source</summary><code>{{ record.snapshot.provenance_source }}</code></details></td>
+            <td class="history-action"><button type="button" class="secondary-button" [attr.aria-label]="'Consulter la recommandation #'+record.id" [disabled]="detailBusy() || saving()" (click)="open(record.id)">Consulter</button></td></tr>
+        }</tbody>
+      </table></div>
+    }
     <p>Page {{ page.page }} sur {{ page.pages }} · {{ page.total }} enregistrement(s)</p>
     <button type="button" class="secondary-button" [disabled]="loading() || page.page <= 1" (click)="load(page.page-1)">Page précédente</button>
     <button type="button" class="secondary-button" [disabled]="loading() || page.page >= page.pages" (click)="load(page.page+1)">Page suivante</button>
@@ -31,8 +38,31 @@
         <p>Priorité non déterminée · motif {{ advice.reason }} · règle {{ record.rule_id }} / {{ record.rule_version }}</p>
         <ol>@for (action of advice.actions; track $index) { <li><strong>{{ action.title }}</strong><p>{{ action.justification }}</p></li> }</ol>
         <h4>Limites</h4><ul>@for (limit of advice.limits; track $index) { <li>{{ limit }}</li> }</ul>
-        <h4>Preuves P101</h4><p>{{ show(advice.evidence) }}</p>
-        <h4>Provenance</h4><p>{{ show(advice.provenance) }}</p>
+        <section class="evidence-card" aria-labelledby="p101-evidence-title">
+          <h4 id="p101-evidence-title">Preuves P101</h4>
+          <dl class="evidence-grid">@for (fact of p101Facts(record); track fact.label) {
+            <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>
+          }</dl>
+          <p class="supporting-text">Résultat statistique fourni par P101, sans recalcul. Une anomalie ne constitue ni un diagnostic de panne ni une prédiction de défaillance.</p>
+          <details class="technical-details p101-technical"><summary>Détails techniques P101</summary>
+            <p>Instantané source enregistré, avec ses preuves, références et empreintes.</p>
+            <pre>{{ show(record.snapshot) }}</pre>
+          </details>
+        </section>
+        <section class="evidence-card" aria-labelledby="r102-provenance-title">
+          <h4 id="r102-provenance-title">Provenance</h4>
+          <dl class="evidence-grid">
+            <div><dt>Nature des données</dt><dd>{{ provenanceNature(record) }}</dd></div>
+            @if (qualification(record)) { <div><dt>Contexte déclaré</dt><dd>Jeu synthétique de qualification PostgreSQL</dd></div> }
+          </dl>
+          @if (record.snapshot.synthetic === true) { <p class="notice synthetic">Source synthétique de recette : ces données ne constituent pas une acquisition physique ni une conclusion sur un équipement réel.</p> }
+          @else if (record.snapshot.synthetic === false) { <p class="supporting-text">La source déclare ces données non synthétiques. Cette déclaration n’atteste pas à elle seule leur authenticité.</p> }
+          @else { <p class="supporting-text">La nature de la source n’est pas disponible.</p> }
+          <details class="technical-details provenance-technical"><summary>Détails techniques de provenance</summary>
+            <p>Identifiants, référence de déclaration, preuves, empreintes et révision tels que fournis par la source.</p>
+            <pre>{{ show(advice.provenance) }}</pre>
+          </details>
+        </section>
       }
       <app-r102-tracking [record]="record" />
     </article>

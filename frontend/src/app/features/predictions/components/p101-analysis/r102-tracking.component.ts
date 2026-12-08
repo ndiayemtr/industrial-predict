@@ -28,12 +28,13 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { NbToastrService, NbDialogService, NbDialogRef } from '@nebular/theme';
 import { R102DecisionDialogComponent } from './r102-decision-dialog.component';
+import { R102InterventionComponent } from './r102-intervention.component';
 
 @Component({
   selector: 'app-r102-tracking',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, LoadingStateComponent, EmptyStateComponent, IconComponent],
+  imports: [DatePipe, LoadingStateComponent, EmptyStateComponent, IconComponent, R102InterventionComponent],
   templateUrl: './r102-tracking.component.html',
   styleUrl: './r102-tracking.component.scss',
 })

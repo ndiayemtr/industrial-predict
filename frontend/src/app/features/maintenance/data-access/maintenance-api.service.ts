@@ -1,3 +1,4 @@
+import { authExactKeys, authJsonRecord } from '../../auth/professional-auth.model';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { defer, map, Observable } from 'rxjs';
@@ -74,6 +75,12 @@ export class MaintenanceApiService {
   private record(item: MaintenanceRead): void {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new TypeError('Invalid Maintenance record.');
     this.integer(item.id, 1); this.integer(item.equipment_id, 1);
+    if (Object.prototype.hasOwnProperty.call(item,'r102_origin') && item.r102_origin !== null) {
+      const origin=item.r102_origin;
+      if (!authJsonRecord(origin)||!authExactKeys(origin,['recommendation_id','company_id','site_id','equipment_id','source_synthetic'])
+        || typeof origin.source_synthetic!=='boolean' || origin.equipment_id!==item.equipment_id) throw new TypeError('Invalid Maintenance origin.');
+      for (const key of ['recommendation_id','company_id','site_id','equipment_id'] as const) this.integer(origin[key],1,2147483647);
+    }
     this.enumValue(item.maintenance_type, types); this.enumValue(item.status, statuses); this.enumValue(item.priority, priorities);
     if (typeof item.title !== 'string') throw new TypeError('Maintenance title must be a string.');
     for (const key of ['description', 'failure_code', 'root_cause', 'action_taken', 'technician'] as const) {

@@ -51,7 +51,17 @@ describe('Maintenance read-only detail', () => {
     const tracking = root().querySelector('[aria-labelledby="tracking-title"]')!;
     expect([...tracking.querySelectorAll('[data-field]')].map(e => e.getAttribute('data-field'))).toEqual(['technician', 'created_at', 'updated_at']);
     expect(root().querySelector('[aria-labelledby="technician-title"]')).toBeNull(); expect(root().querySelectorAll('section.maintenance-detail')).toHaveLength(6);
-    expect(root().querySelector('.badge.status-badge')?.textContent).toBe('Planifiée'); expect(root().querySelector('.badge.priority-badge')?.textContent).toBe('Critique');
+    expect(root().querySelector('app-maintenance-badge.status-badge')?.textContent).toBe('Planifiée'); expect(root().querySelector('app-maintenance-badge.priority-badge')?.textContent).toBe('Critique');
+  });
+  it('shows only confirmed R102 origin and returns to the exact source recommendation', async () => {
+    await loaded('/maintenance/17?company_id=7',{r102_origin:{recommendation_id:4,company_id:7,site_id:9,equipment_id:12,source_synthetic:true}});
+    const origin=root().querySelector('[aria-labelledby="origin-title"]')!;
+    expect(origin.textContent).toContain('recommandation R102');expect(origin.textContent).toContain('#4');expect(origin.textContent).toContain('synthétique');
+    expect(origin.querySelector('a')?.getAttribute('href')).toBe('/predictions?company_id=7&site_id=9&equipment_id=12&r102_id=4#r102-record-title');
+  });
+  it.each([undefined,null])('does not invent an R102 origin when the API supplies %s',async r102_origin=>{
+    const changes=r102_origin===undefined?{}:{r102_origin};await loaded('/maintenance/17',changes);
+    expect(root().querySelector('[aria-labelledby="origin-title"]')).toBeNull();
   });
   it('offers a safe explicit list destination on a direct visit with no return history', async () => {
     await loaded('/maintenance/17?returnUrl=https://example.invalid');
@@ -64,8 +74,9 @@ describe('Maintenance read-only detail', () => {
   it('retains precise ISO offsets and never assigns UTC to naive administrative dates', async () => {
     await loaded(); const date = root().querySelector('[data-field="planned_at"] time')!;
     expect(date.textContent).toBe('23/10/2026 à 12:00:00.123456 UTC'); expect(date.getAttribute('datetime')).toBe(record.planned_at);
-    expect(value('created_at')).toContain(record.created_at + ' (fuseau non fourni)'); expect(value('created_at')).not.toContain(record.created_at + 'Z');
+    expect(value('created_at')).toContain('23/10/2026 à 12:00:00.654321 (fuseau non fourni)'); expect(value('created_at')).not.toContain(record.created_at + 'Z');
     expect(root().querySelector('[data-field="created_at"] code')?.textContent).toBe(record.created_at);
+    expect(root().querySelector('[data-field="created_at"] details')?.hasAttribute('open')).toBe(false);
     expect(value('updated_at')).toContain('12:00:00.000001 UTC'); expect(value('started_at')).toBe('Non renseignée');
   });
   it.each([null, 0, 0.000001, 123456.789012, 1e25])('preserves cost %s without rounding or currency', async cost => {

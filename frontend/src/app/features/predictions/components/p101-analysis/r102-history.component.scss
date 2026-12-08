@@ -1,0 +1,27 @@
+@use '../../../../../styles/tokens' as tokens;
+.history-table { max-width:100%; overflow-x:auto; margin-block:tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; }
+table { width:100%; border-collapse:collapse; background:tokens.$surface-background; }
+th,td { padding:tokens.$space-md; text-align:left; vertical-align:top; border-bottom:1px solid tokens.$border-color; overflow-wrap:anywhere; }
+thead { background:tokens.$content-background; }
+tr:last-child td,tr:last-child th { border-bottom:0; }
+.provenance-badge { display:inline-block; padding:tokens.$space-xs tokens.$space-sm; background:tokens.$content-background; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; font-size:tokens.$font-size-small; }
+summary { cursor:pointer; font-size:tokens.$font-size-small; margin-top:tokens.$space-xs; }
+code { display:block; max-width:20rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+time { font-variant-numeric:tabular-nums; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+@media(max-width:40rem) { th,td { padding:tokens.$space-sm; } td:nth-child(2) { min-width:10rem; } }
+
+// Keep identifiers and action labels intact; overflow stays inside the table region.
+.history-reference,.history-action { width:1%; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
+.history-action button { white-space:nowrap; overflow-wrap:normal; word-break:normal; width:auto; min-width:max-content; margin-top:0; }
+.history-table:focus-visible { outline:2px solid tokens.$navigation-active; outline-offset:3px; }
+.evidence-card { margin-top:tokens.$space-md; padding:tokens.$space-md; }
+.evidence-card h4 { margin:0; font-size:tokens.$font-size-body; }
+.evidence-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:tokens.$space-md; margin-block:tokens.$space-md; }
+.evidence-grid > div { min-width:0; padding:tokens.$space-sm tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; }
+dt { font-size:tokens.$font-size-small; }
+dd { margin-top:tokens.$space-xs; overflow-wrap:anywhere; }
+.supporting-text { color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+.technical-details { margin-top:tokens.$space-md; }
+pre { max-width:100%; overflow-x:auto; padding:tokens.$space-md; background:tokens.$content-background; border-radius:tokens.$border-radius; font-size:tokens.$font-size-small; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:40rem) { .evidence-grid { grid-template-columns:minmax(0,1fr); } }
