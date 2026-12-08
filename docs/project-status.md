@@ -1,11 +1,67 @@
 # Industrial Predict AI - Project Status
 
-## État consolidé — R102.3-B et USER-IDENTITY-01
+## État consolidé — R102.4-A, 8 décembre 2026
+
+R102.4-A permet la création explicite d'une intervention réelle `planned` depuis
+une recommandation `ACTION_REQUIRED`, dans Angular/FastAPI DEV existant. Le lien
+et la trace de création sont immuables ; entreprise, droits, version et doublon
+sont contrôlés. `MaintenanceRecord` est réutilisé ; la décision et l'instantané
+R102 restent conservés. La migration séparée `r102_0004_intervention` est appliquée,
+à la suite de `r102_0003_decisions`, sans réapplication AUTH/RBAC ou ADMIN.
+
+Validation humaine : formulaire et confirmation, persistance, historique, carte
+Intervention, fiche Maintenance et navigation bidirectionnelle validés. L'intervention
+**#8 est liée à #4** ; l'intervention synthétique **#9 a été créée manuellement le
+08/12/2026 depuis #1900004102**. #1 reste REJECTED. Les principales améliorations
+UI/UX sont validées visuellement ; les quatre corrections ergonomiques finales
+sont couvertes par des contrôles automatisés, sans revendiquer une recette visuelle
+humaine supplémentaire non effectuée.
+
+| Phase | Résultats acquis, à ne pas additionner |
+| --- | --- |
+| Métier Angular R102.4-A | 99 tests ciblés réussis |
+| Qualification PostgreSQL | 15 contrôles réussis ; deux créations concurrentes, gagnant réellement commité, second refusé, une seule intervention et un seul lien |
+| UI/UX Angular | 342 tests distincts ciblés réussis |
+| Adaptation backend UI | 16 tests ciblés réussis ; origine R102 en lecture seule, bornée par entreprise et permissions |
+| Corrections ergonomiques finales | 39 tests Angular ciblés réussis |
+| Publication finale | 76 ressources HTTPS vérifiées par empreinte ; health/readiness 200 et refus des API protégées sans session |
+
+Ces ensembles peuvent se chevaucher. Les autres passages backend métier/routage
+sont détaillés dans le [rapport R102.4-A](r102-4-a-intervention.md), sans total
+artificiel inter-suites. Aucun test/build n'est relancé pour cette consolidation.
+
+Les preuves P101 et la provenance sont désormais structurées, avec JSON source
+intégral dans des volets fermés par défaut, valeurs absentes explicites et aucun
+recalcul statistique. Les références longues et boutons de l'historique restent
+non sécables dans une région défilante accessible. La note de suivi indique que
+les décisions ne créent pas automatiquement d'intervention.
+
+DEV à préserver : **PID 1132**, bundle **main-AYCJCB5C.js**, HTTPS
+`https://127.0.0.1:4443`, révision R102 **r102_0004_intervention** ; AUTH/RBAC
+**rbac_042_permissions**, ADMIN **admin_0001**. La consolidation ne redémarre ni ne
+republie les services, et ne modifie aucune donnée, permission, configuration ou
+TLS. Les données synthétiques et les branches/worktrees sont conservés.
+
+Limitations maintenues : sauvegarde PostgreSQL vérifiée (catalogue et lecture
+intégrale), **restauration effective non testée** ; harnais SQL avec sessions de
+qualification, sans concurrence HTTP authentifiée ; droits DML Maintenance
+historiques constatés et inchangés ; révocation stricte Schannel non satisfaite ;
+**12 anciennes attentes de routage toujours en échec**, comparées à l'identique
+sur 97de87b et l'état R102.3-B/identités, sans les déclarer réussies ni les
+requalifier ici ; **13 anciens tests d'intégration SQLite bloqués et hors
+périmètre**. Un seul manifeste P101 est actif, l'ancienne cible #29 n'est pas
+réanalysable dans ce manifeste. Démarrage/arrêt DEV simplifié reporté. Les contrôles
+DOM/styles finaux ne remplacent pas une inspection réelle de tous les viewports.
+R102.4-B (exécution/clôture) n'est pas commencé.
+
+## Historique consolidé — R102.3-B et USER-IDENTITY-01
+
 
 R102.3-B, son affichage des identités et USER-IDENTITY-01 sont développés, activés
 et validés humainement dans Angular/FastAPI DEV. #1 est REJECTED, version 2,
 responsable 1, deux événements ; #4 est ACTION_REQUIRED, version 1, responsable 1,
-un événement et candidate pour une future mission R102.4, non commencée.
+un événement et candidate à R102.4 lors de cette consolidation historique ;
+R102.4-A est désormais livré comme décrit ci-dessus.
 
 Les résultats restent séparés par mission, avec recouvrements possibles :
 
@@ -43,8 +99,9 @@ Le modèle actuel ne stocke pas de nom ; aucun nom n'est inventé.
 Restauration effective des sauvegardes non testée ; admission simulée des harnais
 PostgreSQL et concurrence HTTP authentifiée non qualifiée ; limitation Schannel ;
 13 anciens tests SQLite hors périmètre ; un seul manifeste P101 actif, ancienne
-cible #29 non réanalysable actuellement ; présentation structurée des preuves et
-provenance P101, simplification du démarrage/arrêt DEV reportées. La qualification
+cible #29 non réanalysable dans le manifeste courant ; simplification du
+démarrage/arrêt DEV reportée. La présentation des preuves et de la provenance
+a depuis été livrée avec R102.4-A-UI-FINAL. La qualification
 comparative des 12 attentes de routage est consignée dans le rapport d'identités.
 Elle reproduit exactement les douze échecs sur la référence 97de87b et l'état
 actuel, mêmes assertions/routes et emplacements (seuls les attributs de style

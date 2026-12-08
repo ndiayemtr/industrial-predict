@@ -1,5 +1,33 @@
 # Frontend Architecture - Industrial Predict AI
 
+## Parcours R102/Maintenance actif — R102.4-A
+
+Dans l'application professionnelle existante, le détail de recommandation compose
+le suivi R102 et la carte Intervention. Un GET autorisé du lien précède l'ouverture
+du formulaire ; type et priorité sont choisis explicitement, puis relecture et
+confirmation. Seul le reçu API validé après commit déclenche le succès. Les doubles
+soumissions et réponses tardives après changement de contexte restent protégées ;
+un conflit déclenche une relecture, sans POST répété automatiquement.
+
+Les modèles/validateurs stricts et le transport professionnel existant sont
+réutilisés. L'origine Maintenance optionnelle est validée avant affichage ; absence
+d'autorisation ou de champ ne crée pas de provenance fictive. Le retour utilise
+un périmètre issu de l'API et `r102_id`, vérifié avant ouverture du détail source.
+Le tableau d'historique conserve sa pagination sans appels N+1.
+
+La carte, la confirmation et le détail Maintenance partagent les badges sémantiques
+locaux fondés sur le thème Nebular. Icônes, tokens, mixins d'actions, états et
+UserIdentityPipe existants sont conservés ; aucun redesign du Shell ni style global.
+Les dates source restent précises et consultables, sans assigner UTC à une date
+naïve. Les preuves P101 utilisent les valeurs reçues et l'alerte serveur, sans
+recalcul, avec JSON complet et provenance dans des volets fermés. Références et
+boutons sont non sécables dans un tableau défilant accessible au clavier.
+
+Les recettes fonctionnelle et UI principale sont humaines ; les corrections
+finales sont validées par 39 tests ciblés et 76 ressources HTTPS contrôlées, sans
+revendiquer une observation réelle de tous les viewports. Voir le
+[rapport](r102-4-a-intervention.md). Les sections suivantes restent historiques.
+
 ## Contrats P101-REAL-UI-1
 
 `features/predictions/models/p101-analysis.model.ts` distingue les résultats

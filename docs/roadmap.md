@@ -1,5 +1,30 @@
 # Industrial Predict AI - Roadmap
 
+## Livraison actuelle — R102.4-A
+
+- [x] Création explicite d'une intervention `planned` depuis `ACTION_REQUIRED`.
+- [x] Réutilisation MaintenanceRecord, lien/audit immuables, isolation entreprise,
+  contrôle des droits/version, déduplication et concurrence PostgreSQL réelle.
+- [x] Migration `r102_0004_intervention` qualifiée et active dans DEV existant.
+- [x] Parcours Angular/Nebular, formulaire et confirmation, origine Maintenance en
+  lecture seule et navigation bidirectionnelle.
+- [x] Recette humaine : #8 liée à #4 et #9 créée depuis #1900004102 le 08/12/2026 ;
+  principales améliorations UI/UX validées visuellement.
+- [x] Preuves et provenance structurées, JSON technique conservé, historique
+  responsive et message de suivi corrigé, couverts par les contrôles finaux automatisés.
+
+La consolidation et la publication main sont autorisées. Les résultats 99/342/39
+Angular, 16 backend ciblés et 15 contrôles PostgreSQL restent séparés, sans addition
+inter-suites. Les 76 ressources du build final sont vérifiées en HTTPS.
+La dernière inspection visuelle des corrections finales n'est pas déclarée faite.
+Voir [statut actuel](project-status.md) et [rapport détaillé](r102-4-a-intervention.md).
+
+**R102.4-B n'est pas commencé** : l'exécution et la clôture des interventions
+nécessitent une mission distincte. Aucune ouverture de chantier pour les limites
+préexistantes : restauration réelle non testée, 12 attentes de routage en échec,
+13 tests SQLite bloqués, révocation Schannel, simplification du démarrage/arrêt DEV.
+Les sections ci-dessous retracent les livraisons historiques et leurs réserves.
+
 AUTH-B2B-RUNTIME-1 : les raccordements backend OIDC/session et les dépendances
 d'autorisation des routes prioritaires sont implémentés. Prochaine validation,
 distinctement autorisée : schéma/rôle/destination B2B, client Google et callback

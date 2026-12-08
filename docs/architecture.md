@@ -1,5 +1,32 @@
 # Architecture - Industrial Predict AI
 
+## R102.4-A — intervention traçable depuis une décision (8 décembre 2026)
+
+Le parcours actuel s'appuie sur R102.2/R102.3 : depuis `ACTION_REQUIRED`, un POST
+explicite crée un `MaintenanceRecord` à l'état `planned`. GET/POST utilisent
+`/api/v1/equipments/{equipment_id}/r102-recommendations/{record_id}/maintenance`.
+Le runtime professionnel existant contrôle session, origine en écriture, entreprise
+et permissions de lecture R102 ; la création exige aussi `maintenance:write`.
+Aucun droit industriel implicite n'est accordé à une session plateforme.
+
+`r102_0004_intervention` ajoute `r102_maintenance_links` : FK RESTRICT, unicité par
+recommandation et par intervention, acteur/horodatage/version et formulaire initial
+immuables. Le writer PostgreSQL SECURITY DEFINER à search_path fixé vérifie les
+autorités et l'état sous verrous puis insère intervention et trace dans une seule
+transaction. Une première création commitée exclut une seconde création dans ce
+parcours. Aucun nouveau DML général n'est accordé ; les ACL Maintenance historiques
+constatées restent inchangées. La décision, ses événements et l'instantané R102
+ne sont pas réécrits. Un downgrade destructif automatique est refusé.
+
+Le GET professionnel Maintenance peut exposer une origine R102, par lecture jointe
+bornée et après contrôle supplémentaire des droits R102. Aucun annuaire global,
+requête par ligne d'historique, nouvelle permission ou schéma supplémentaire pour
+l'UI. Les provenances synthétiques restent explicites. Exécution et clôture de
+l'intervention sont hors périmètre. Qualification, recettes et limites :
+[rapport R102.4-A](r102-4-a-intervention.md).
+
+Les sections suivantes conservent les étapes d'architecture historiques.
+
 ## Première campagne P101 REAL-1
 
 Le chemin reste CampaignExecutor → PostgresBackend. Une entrée dédiée
