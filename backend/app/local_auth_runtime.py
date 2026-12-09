@@ -96,6 +96,9 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         platform_login=PlatformPasswordLogin(runtime=runtime,qualification_guard=platform_guard,enabled=True)
         app.include_router(create_platform_router(runtime=runtime,profile=platform_profile,login=platform_login))
 
+    from app.api.routes.maintenance_execution import create_maintenance_execution_router
+    app.include_router(create_maintenance_execution_router(runtime=runtime,profile=profile))
+
     # Specific AUTH/ADMIN routes must precede the generic resource/id matcher.
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
 
@@ -117,11 +120,13 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         p101_analysis = request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/p101-analysis', path) is not None
         r102_history = (request.method == 'GET' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*(?:/(?:tracking|maintenance))?)?', path) is not None
             or request.method == 'POST' and re.fullmatch(r'/api/v1/equipments/[1-9][0-9]*/r102-recommendations(?:/[1-9][0-9]*/(?:tracking|maintenance))?', path) is not None)
+        maintenance_execution = (request.method in ('GET','POST') and re.fullmatch(r'/api/v1/maintenance/[1-9][0-9]*/execution',path) is not None
+            or request.method=='GET' and re.fullmatch(r'/api/v1/maintenance/[1-9][0-9]*/execution-assignees',path) is not None)
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)

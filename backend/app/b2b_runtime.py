@@ -253,6 +253,25 @@ class B2BRouteRuntime:
             finally:
                 event.remove(db, 'before_commit', before_commit)
 
+    @contextmanager
+    def authorized_maintenance(self, *, reference, company_id, maintenance_id, permissions, write=False):
+        from app.models.maintenance_record import MaintenanceRecord
+        with self.sql.session() as db:
+            self._configure(db)
+            caller=self._caller(db,reference,self.clock())
+            if not self._allowed(caller,company_id,permissions):raise CallerForbidden()
+            scope=db.execute(select(MaintenanceRecord.equipment_id,Site.company_id)
+                .join(Equipment,Equipment.id==MaintenanceRecord.equipment_id).join(Site,Site.id==Equipment.site_id)
+                .where(MaintenanceRecord.id==maintenance_id,Site.company_id==company_id)
+                .with_for_update(read=True,of=(Equipment,Site))).one_or_none()
+            if scope is None:raise LookupError()
+            def before_commit(session):
+                refreshed=self._caller(session,reference,self.clock())
+                if not write or refreshed.identity!=caller.identity or not self._allowed(refreshed,company_id,permissions):raise CallerForbidden()
+            event.listen(db,'before_commit',before_commit)
+            try:yield db,scope
+            finally:event.remove(db,'before_commit',before_commit)
+
     def analyze(self, *, reference, equipment_id, request):
         if self.analysis is not None:
             return self.analysis.analyze(reference=reference, equipment_id=equipment_id, request=request)
