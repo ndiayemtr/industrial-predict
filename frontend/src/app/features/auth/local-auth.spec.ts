@@ -30,6 +30,7 @@ import { ISOLATED_AUTH_DEPLOYMENT } from './isolated-auth-configuration';
 import { PROFESSIONAL_AUTH_HTTP } from './fastapi-professional-auth.service';
 import { B2B_BROWSER_BRIDGE, PROFESSIONAL_AUTH_WINDOW } from './professional-auth.model';
 import { ProfessionalAuthService } from './professional-auth.service';
+import { effectivenessFixture } from '../maintenance/models/maintenance-effectiveness.fixture';
 import { ProfessionalLoginComponent } from './pages/professional-login/professional-login.component';
 import { captureRbac03Preview } from './testing/rbac03-ui-preview';
 
@@ -99,6 +100,28 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('transports R102.5 history, detail and explicit abstention with scoped session headers',()=>{
+    r102Login();const url=ORIGIN+'/api/v1/maintenance/8/effectiveness';const value=effectivenessFixture('INSUFFICIENT_DATA');let result:unknown;
+    auth.maintenanceEffectiveness(2,8,{kind:'history',page:1}).subscribe(v=>result=v);
+    const history=http.expectOne(url+'?page=1');expect(history.request.headers.get('X-Company-ID')).toBe('2');expect(history.request.headers.get('Authorization')).toBe('Bearer '+token);history.flush({items:[value],page:1,has_more:false},{headers:HEADERS});
+    expect((result as {items:unknown[]}).items).toEqual([value]);
+    auth.maintenanceEffectiveness(2,8,{kind:'detail',id:1}).subscribe(v=>result=v);http.expectOne(url+'/1').flush(value,{headers:HEADERS});expect(result).toEqual(value);
+    const body={expected_version:2,before_hours:72,after_hours:72};auth.maintenanceEffectiveness(2,8,{kind:'evaluate',body}).subscribe(v=>result=v);
+    const post=http.expectOne(url);expect(post.request.method).toBe('POST');expect(post.request.body).toEqual(body);expect(post.request.credentials).toBe('omit');post.flush(value,{status:201,statusText:'Created',headers:HEADERS});expect(result).toEqual(value);
+  });
+  it('refuses R102.5 writes without existing grants and stale company responses',()=>{
+    r102Login(false,true);let errors=0;const url=ORIGIN+'/api/v1/maintenance/8/effectiveness';
+    auth.maintenanceEffectiveness(2,8,{kind:'evaluate',body:{expected_version:2,before_hours:72,after_hours:72}}).subscribe({error:()=>errors++});http.expectNone(url);
+    auth.maintenanceEffectiveness(2,8,{kind:'history',page:1}).subscribe({error:()=>errors++});const request=http.expectOne(url+'?page=1');auth.selectCompany(3);request.flush({items:[effectivenessFixture()],page:1,has_more:false},{headers:HEADERS});expect(errors).toBe(2);
+  });
+  it('rejects incorrect R102.5 receipts and preserves 409 without retry',()=>{
+    r102Login();let errors=0;const url=ORIGIN+'/api/v1/maintenance/8/effectiveness';const operation={kind:'evaluate' as const,body:{expected_version:2,before_hours:72,after_hours:72}};
+    auth.maintenanceEffectiveness(2,8,operation).subscribe({error:()=>errors++});http.expectOne(url).flush({...effectivenessFixture(),actor_user_id:99},{status:201,statusText:'Created',headers:HEADERS});
+    auth.maintenanceEffectiveness(2,8,operation).subscribe({error:e=>{expect(e.status).toBe(409);errors++;}});http.expectOne(url).flush({detail:'conflict'},{status:409,statusText:'Conflict'});expect(errors).toBe(2);http.expectNone(url);
+  });
+  it('rejects R102.5 invalid windows before HTTP',()=>{
+    r102Login();let errors=0;auth.maintenanceEffectiveness(2,8,{kind:'evaluate',body:{expected_version:2,before_hours:0,after_hours:72}}).subscribe({error:()=>errors++});expect(errors).toBe(1);http.expectNone(r=>r.url.includes('/effectiveness'));
+  });
   it('transports execution using only the professional session, validates actor and version, and keeps scope',()=>{
     r102Login();let result:unknown;const url=ORIGIN+'/api/v1/maintenance/8/execution';
     auth.maintenanceExecution(2,8,{kind:'read'}).subscribe(v=>result=v);http.expectOne(url).flush(executionPlanned,{headers:HEADERS});expect(result).toEqual(executionPlanned);

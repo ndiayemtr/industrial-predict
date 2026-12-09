@@ -67,6 +67,7 @@ export interface ProfessionalAuthBackend {
   analyzeP101?(sessionToken: string, equipmentId: number,
     body: import('../predictions/models/p101-analysis.model').P101AnalysisRequest): Observable<unknown>;
   maintenanceExecution?(sessionToken:string,companyId:number,maintenanceId:number,operation:import('../maintenance/models/maintenance-execution.model').ExecutionOperation):Observable<unknown>;
+  maintenanceEffectiveness?(sessionToken:string,companyId:number,maintenanceId:number,operation:import('../maintenance/models/maintenance-effectiveness.model').EffectivenessOperation):Observable<unknown>;
   r102Intervention?(sessionToken:string,companyId:number,equipmentId:number,recordId:number,
     operation:import('../predictions/models/r102-intervention.model').InterventionOperation):Observable<unknown>;
   r102History?(sessionToken: string, companyId: number, equipmentId: number,

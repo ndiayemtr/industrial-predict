@@ -199,6 +199,19 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  maintenanceEffectiveness(sessionToken:string,companyId:number,maintenanceId:number,operation:import('../maintenance/models/maintenance-effectiveness.model').EffectivenessOperation):Observable<unknown> {
+    return defer(()=>{
+      if(![companyId,maintenanceId].every(v=>Number.isInteger(v)&&v>0&&v<=2147483647))throw new TypeError('Périmètre invalide');
+      if(operation.kind==='history'&&(!Number.isInteger(operation.page)||operation.page<1||operation.page>1000000))throw new TypeError('Page invalide');
+      if(operation.kind==='detail'&&(!Number.isInteger(operation.id)||operation.id<1||operation.id>2147483647))throw new TypeError('Évaluation invalide');
+      const path=`/api/v1/maintenance/${maintenanceId}/effectiveness`+(operation.kind==='detail'?`/${operation.id}`:operation.kind==='history'?`?page=${operation.page}`:'');
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='evaluate'?'POST':'GET',url,{
+        body:operation.kind==='evaluate'?operation.body:undefined,headers:headers.set('X-Company-ID',String(companyId)),observe:'response',
+        credentials:'omit',mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+      }).pipe(map(response=>{this.response(response,url,operation.kind==='evaluate'?201:200);if(response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw new TypeError();return response.body;})),true,true);
+    });
+  }
+
   maintenanceExecution(sessionToken:string,companyId:number,maintenanceId:number,operation:import('../maintenance/models/maintenance-execution.model').ExecutionOperation):Observable<unknown> {
     return defer(()=>{
       if(![companyId,maintenanceId].every(v=>Number.isInteger(v)&&v>0&&v<=2147483647))throw new TypeError('Périmètre invalide');

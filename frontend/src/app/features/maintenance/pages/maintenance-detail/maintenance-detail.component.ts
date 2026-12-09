@@ -1,5 +1,6 @@
 import { maintenanceAmount, maintenanceMinutes, maintenanceTime } from '../../utils/maintenance-presentation';
 import { MaintenanceExecutionComponent } from '../../components/maintenance-execution.component';
+import { MaintenanceEffectivenessComponent } from '../../components/maintenance-effectiveness.component';
 import { MaintenanceBadgeComponent } from '../../components/maintenance-badge.component';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -32,7 +33,7 @@ const waiting = (): References => ({ equipment: { status: 'waiting' }, site: { s
 
 @Component({
   selector: 'app-maintenance-detail', standalone: true,
-  imports: [MaintenanceExecutionComponent,MaintenanceBadgeComponent, IconComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [MaintenanceEffectivenessComponent,MaintenanceExecutionComponent,MaintenanceBadgeComponent, IconComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
   templateUrl: './maintenance-detail.component.html', styleUrl: './maintenance-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

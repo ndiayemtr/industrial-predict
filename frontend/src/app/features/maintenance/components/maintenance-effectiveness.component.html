@@ -1,0 +1,91 @@
+<section class="effectiveness-panel" aria-labelledby="effectiveness-title" [attr.aria-busy]="loading() || saving()">
+  <header class="panel-header">
+    <div><p class="eyebrow">Analyse après maintenance</p><h3 id="effectiveness-title"><app-icon name="reports" /> Efficacité de l’intervention</h3></div>
+    @if (readable()) {
+      <button type="button" class="secondary-button" (click)="load()" [disabled]="loading() || saving()" [attr.aria-busy]="loading()">
+        <app-icon name="refresh" /><span>{{ loading() ? 'Actualisation…' : 'Actualiser l’historique' }}</span>
+      </button>
+    }
+  </header>
+  @if (!readable()) { <p>Les permissions de consultation des équipements, mesures et prédictions sont requises.</p> }
+  @else {
+    <div class="outcomes">
+      <div class="outcome-card"><h4>Résultat déclaré</h4>
+        @if (execution()?.outcome; as declared) { <app-maintenance-badge kind="outcome" [value]="declared" /> }
+        @else { <p>Non renseigné</p> }
+        <p class="help">Déclaration du compte rendu de clôture.</p>
+      </div>
+      <div class="outcome-card"><h4>Résultat observé</h4>
+        @if (latest(); as observed) {
+          <app-maintenance-badge kind="effectiveness" [value]="observed.outcome" />
+          <p class="help">Dernière évaluation n°{{ observed.sequence }} · <time [attr.datetime]="observed.evaluated_at" [title]="observed.evaluated_at">{{ time(observed.evaluated_at) }}</time></p>
+          @if (observed.outcome === 'INSUFFICIENT_DATA') { <p class="outcome-explanation">Les données disponibles ne permettent pas de conclure à une efficacité physique. Consultez les limitations de l’évaluation.</p> }
+        } @else { <p>Aucune évaluation disponible</p> }
+        <p class="help">Observation P101 distincte du résultat déclaré. Consulter un résultat historique ne modifie pas ce résumé.</p>
+      </div>
+    </div>
+    @if (loading()) { <app-loading-state message="Chargement des évaluations…" /> }
+    @if (error()) { <app-error-state title="Évaluation non disponible" [message]="error()" [retryable]="!loading() && !saving()" (retry)="load()" /> }
+    @if (notice()) { <p class="feedback" role="status">{{ notice() }}</p> }
+    @if (writable()) {
+      <form [formGroup]="form" (ngSubmit)="evaluate()">
+        <fieldset [disabled]="loading() || saving()">
+          <legend>Fenêtres d’observation</legend>
+          <div class="windows">
+            <div class="window-card"><p class="window-title"><app-icon name="measurements" /> Avant l’intervention</p><label for="effectiveness-before">Durée avant le début (heures)</label><input id="effectiveness-before" type="number" min="1" max="720" step="1" formControlName="before" aria-describedby="effectiveness-window-help" /></div>
+            <div class="window-card"><p class="window-title"><app-icon name="measurements" /> Après l’intervention</p><label for="effectiveness-after">Durée après la clôture (heures)</label><input id="effectiveness-after" type="number" min="1" max="720" step="1" formControlName="after" aria-describedby="effectiveness-window-help" /></div>
+          </div>
+          <p class="help" id="effectiveness-window-help">72 h proposées de chaque côté. La période d’exécution est exclue. Une fenêtre incomplète ne permet pas de conclure ; P101 exige dix références quotidiennes par mesure cible.</p>
+          @if (form.invalid) { <p class="field-error" role="status">Saisissez un nombre entier d’heures compris entre 1 et 720.</p> }
+          <div class="actions"><button class="primary-button primary" type="submit" [disabled]="form.invalid || !execution() || loading() || saving()" [attr.aria-busy]="saving()"><app-icon name="predictions" /><span>{{ saving() ? 'Évaluation en cours…' : 'Évaluer l’efficacité' }}</span></button></div>
+        </fieldset>
+      </form>
+    }
+    <section class="evaluation-history" aria-labelledby="effectiveness-history-title">
+      <h4 class="history-heading" id="effectiveness-history-title">Historique des évaluations
+        @if (total() !== null) { <span class="event-count" title="Total à la dernière actualisation de la première page">{{ total() }} évaluation(s)</span> }
+      </h4>
+      <p class="help">De la plus récente à la plus ancienne. Ouvrez une évaluation pour consulter son détail et ses preuves.</p>
+      @if (history(); as h) {
+        @if (!h.items.length) { <p class="empty-history">Aucune évaluation enregistrée.</p> }
+        <ol class="timeline">
+          @for (entry of h.items; track entry.id) {
+            <li [class.is-selected]="openId() === entry.id">
+              <span class="event-icon"><app-icon name="reports" /></span>
+              <div class="event-content">
+                <div class="event-heading"><h5 [id]="'evaluation-title-' + maintenance().id + '-' + entry.id">Évaluation n°{{ entry.sequence }}</h5><app-maintenance-badge kind="effectiveness" [value]="entry.outcome" />
+                  @if (openId() === entry.id) { <span class="selection-label">Détail ouvert</span> }
+                </div>
+                <p class="event-actor"><app-icon name="profile" /> {{ entry.actor_user_id | userIdentity:entry.actor_label }}</p>
+                <time [attr.datetime]="entry.evaluated_at" [title]="entry.evaluated_at">{{ time(entry.evaluated_at) }}</time>
+                <div class="actions"><button #detailTrigger type="button" class="secondary-button detail-toggle" [attr.aria-expanded]="openId() === entry.id" [attr.aria-controls]="'evaluation-detail-' + maintenance().id + '-' + entry.id" [attr.aria-label]="(openId() === entry.id ? 'Fermer le détail de l’évaluation n°' : 'Consulter le détail de l’évaluation n°') + entry.sequence" [disabled]="loading() || saving()" (click)="openId() === entry.id ? closeDetail() : detail(entry.id)"><app-icon name="reports" /><span>{{ openId() === entry.id ? 'Fermer le détail' : 'Consulter le détail' }}</span></button></div>
+                @if (openId() === entry.id) {
+                  <div class="evaluation-detail" [id]="'evaluation-detail-' + maintenance().id + '-' + entry.id" role="region" [attr.aria-labelledby]="'evaluation-title-' + maintenance().id + '-' + entry.id" [attr.aria-busy]="detailLoading()">
+                    @if (detailLoading()) { <app-loading-state [message]="'Chargement du détail de l’évaluation n°' + entry.sequence + '…'" /> }
+                    @if (detailError()) { <app-error-state title="Détail non disponible" [message]="detailError()" [retryable]="true" (retry)="detail(entry.id)" /> }
+                    @if (selected(); as v) {
+                      <header class="detail-heading"><h5>Détail de l’évaluation n°{{ v.sequence }}</h5><time [attr.datetime]="v.evaluated_at">{{ time(v.evaluated_at) }}</time></header>
+                      <dl class="periods"><div><dt>Avant le début</dt><dd>{{ time(v.evidence.periods.before.start_at) }} à {{ time(v.evidence.periods.before.end_at) }}</dd><dd class="help">Début inclus, fin exclue.</dd></div><div><dt>Après la clôture</dt><dd>{{ time(v.evidence.periods.after.start_at) }} à {{ time(v.evidence.periods.after.end_at) }}</dd><dd class="help">Bornes exclues.</dd></div></dl>
+                      @if (v.evidence.indicators.length) {
+                        <div class="table-scroll" tabindex="0" role="region" aria-label="Indicateurs avant et après intervention"><table><caption>Indicateurs avant / après — anomalies P101 et valeurs observées</caption><thead><tr><th>Capteur</th><th>Anomalies avant</th><th>Anomalies après</th><th>Moyenne avant</th><th>Moyenne après</th><th>Mesures par période</th></tr></thead><tbody>@for (i of v.evidence.indicators; track i.sensor_id) { <tr><th>#{{ i.sensor_id }}</th><td>{{ i.before_alert_fraction | percent:'1.0-1' }}</td><td>{{ i.after_alert_fraction | percent:'1.0-1' }}</td><td>{{ i.before_value_mean === null ? 'Non disponible' : (i.before_value_mean | number:'1.0-2') }} {{ i.unit }}</td><td>{{ i.after_value_mean === null ? 'Non disponible' : (i.after_value_mean | number:'1.0-2') }} {{ i.unit }}</td><td>{{ i.before_count }}</td></tr> }</tbody></table></div>
+                      }
+                      <section class="decision-criteria" aria-label="Critères de décision"><h5>Critères de décision</h5><p class="help">Comparer la fréquence des anomalies par capteur avec des effectifs avant/après égaux.</p><ul><li><strong>Efficace :</strong> disparition de toutes les anomalies initiales.</li><li><strong>Partiellement efficace :</strong> baisse sans aggravation sur un autre capteur.</li><li><strong>Inefficace :</strong> aucune amélioration selon ces critères, ou aggravation.</li><li><strong>Données insuffisantes :</strong> preuve manquante, couverture non comparable ou absence d’anomalie initiale.</li></ul></section>
+                      @if (v.evidence.limitations.length) { <aside class="limitations" [attr.aria-label]="'Limitations de l’évaluation n°' + v.sequence"><h5><app-icon name="reports" /> Limites de l’observation</h5><p>Ces données ne permettent pas de conclure à une efficacité physique.</p><ul>@for (reason of v.evidence.limitations; track reason) { <li>{{ limitation(reason) }}</li> }</ul></aside> }
+                      <p class="help">{{ v.evidence.interpretation }}</p>
+                      <details class="evaluation-evidence"><summary>Sources et preuves conservées — évaluation n°{{ v.sequence }}</summary>
+                        <dl class="source-facts"><div><dt>Règles d’efficacité</dt><dd>{{ v.rules_version }}</dd></div><div><dt>Version P101</dt><dd>{{ v.evidence.p101_version }}</dd></div><div><dt>Acteur</dt><dd>{{ v.actor_user_id | userIdentity:v.actor_label }}</dd></div><div><dt>Identifiant technique de la preuve</dt><dd>#{{ v.id }}</dd></div><div class="full"><dt>Empreinte SHA-256</dt><dd><code>{{ v.evidence_sha256 }}</code></dd></div></dl>
+                        <details class="raw-evidence"><summary>Instantané complet et horodatages sources (JSON)</summary><pre tabindex="0" [attr.aria-label]="'Preuve JSON de l’évaluation n°' + v.sequence">{{ v.evidence | json }}</pre></details>
+                      </details>
+                    }
+                    <div class="actions"><button type="button" class="secondary-button" (click)="closeDetail(detailTrigger)">Fermer le détail de l’évaluation n°{{ entry.sequence }}</button></div>
+                  </div>
+                }
+              </div>
+            </li>
+          }
+        </ol>
+        <nav class="history-pagination" aria-label="Pages des évaluations"><button type="button" class="secondary-button" [disabled]="h.page <= 1 || loading() || saving()" (click)="load(h.page - 1)">Précédente</button><span>Page {{ h.page }}</span><button type="button" class="secondary-button" [disabled]="!h.has_more || loading() || saving()" (click)="load(h.page + 1)">Suivante</button></nav>
+      }
+    </section>
+  }
+</section>

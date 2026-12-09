@@ -30,6 +30,9 @@
   }
   @if (current.references.site.status === 'success') {
     <app-maintenance-execution [maintenance]="current.data" [companyId]="current.references.site.data.company_id" (changed)="executionUpdated()" />
+    @if(current.data.status==='completed'){
+      <app-maintenance-effectiveness [maintenance]="current.data" [companyId]="current.references.site.data.company_id" />
+    }
   }
   <section class="maintenance-detail" aria-labelledby="diagnostic-title">
     <h2 id="diagnostic-title">Description et diagnostic</h2>

@@ -1,4 +1,5 @@
 import { ExecutionOperation,ExecutionView,AssigneePage,parseExecution,parseAssignees,validateExecutionCommand } from '../maintenance/models/maintenance-execution.model';
+import { EffectivenessOperation,EffectivenessView,EffectivenessPage,parseEffectiveness,parseEffectivenessPage,validateEffectivenessCommand } from '../maintenance/models/maintenance-effectiveness.model';
 import { measurementInstant } from '../measurements/utils/measurement-time';
 import { InterventionOperation, InterventionView, parseIntervention, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
@@ -338,6 +339,33 @@ export class ProfessionalAuthService {
   }
   canExecuteMaintenance(company:number):boolean {
     return this.canReadMaintenance(company)&&!!this.activeCompany()?.permissions.includes('maintenance:write');
+  }
+  canReadEffectiveness(company:number):boolean {
+    return this.canReadMaintenance(company) && (['measurements:read','predictions:read'] as const).every(p=>this.activeCompany()?.permissions.includes(p));
+  }
+  canEvaluateEffectiveness(company:number):boolean {
+    return this.canReadEffectiveness(company) && this.canExecuteMaintenance(company) && !!this.activeCompany()?.permissions.includes('predictions:analyze');
+  }
+  maintenanceEffectiveness(company:number,mid:number,operation:EffectivenessOperation):Observable<EffectivenessView|EffectivenessPage> {
+    return defer(()=>{
+      const token=this.token,generation=this.generation,companyGeneration=this.companyGeneration;
+      const allowed=()=>operation.kind==='evaluate'?this.canEvaluateEffectiveness(company):this.canReadEffectiveness(company);
+      if(!allowed()||!token||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
+      if(!this.backend?.maintenanceEffectiveness)throw new HttpErrorResponse({status:503});
+      if(operation.kind==='evaluate')validateEffectivenessCommand(operation.body);
+      return this.backend.maintenanceEffectiveness(token,company,mid,operation).pipe(map(value=>{
+        if(generation!==this.generation||companyGeneration!==this.companyGeneration||!allowed()||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
+        if(operation.kind==='history')return parseEffectivenessPage(value,company,mid,operation.page);
+        const result=parseEffectiveness(value,company,mid);
+        if(operation.kind==='detail'&&result.id!==operation.id)throw new TypeError('Évaluation incorrecte');
+        if(operation.kind==='evaluate'&&(result.actor_user_id!==this.profile()?.userId||result.evidence.intervention.execution_version!==operation.body.expected_version))throw new TypeError('Évaluation non confirmée');
+        if(operation.kind==='evaluate'&&(['before','after'] as const).some(side=>{
+          const period=result.evidence.periods[side];
+          return Date.parse(period.end_at)-Date.parse(period.start_at)!==operation.body[side==='before'?'before_hours':'after_hours']*3600000;
+        }))throw new TypeError('Fenêtres non confirmées');
+        return result;
+      }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});return throwError(()=>error);}));
+    });
   }
   maintenanceExecution(company:number,mid:number,operation:ExecutionOperation):Observable<ExecutionView|AssigneePage> {
     return defer(()=>{

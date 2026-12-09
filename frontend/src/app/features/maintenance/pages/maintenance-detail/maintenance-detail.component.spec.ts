@@ -1,4 +1,5 @@
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
+import { NbToastrService } from '@nebular/theme';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -28,7 +29,7 @@ describe('Maintenance read-only detail', () => {
   async function open(url = '/maintenance/17') { h = await RouterTestingHarness.create(); c = await h.navigateByUrl(url, MaintenanceDetailComponent); await settle(); }
   function parents() { paths.forEach((path, index) => read(path).flush(data[index])); }
   async function loaded(url = '/maintenance/17', override = {}) { await open(url); read('maintenance/17').flush({ ...record, ...override }); parents(); await settle(); }
-  beforeEach(() => { TestBed.configureTestingModule({ providers: [{provide:ProfessionalAuthService,useValue:{canReadMaintenance:()=>false,canExecuteMaintenance:()=>false}},provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'maintenance', children: MAINTENANCE_ROUTES }])] }); http = TestBed.inject(HttpTestingController); });
+  beforeEach(() => { TestBed.configureTestingModule({ providers: [{provide:NbToastrService,useValue:{}},{provide:ProfessionalAuthService,useValue:{canReadMaintenance:()=>false,canExecuteMaintenance:()=>false,canReadEffectiveness:()=>false,canEvaluateEffectiveness:()=>false}},provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'maintenance', children: MAINTENANCE_ROUTES }])] }); http = TestBed.inject(HttpTestingController); });
   afterEach(() => { try { http.expectNone(req => req.method !== 'GET'); http.verify(); } finally { TestBed.resetTestingModule(); } });
 
   it('renders all 18 actual fields, null, empty text and zero without invented units', async () => {

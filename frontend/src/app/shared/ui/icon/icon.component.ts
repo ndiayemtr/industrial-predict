@@ -12,6 +12,7 @@ const ICON_PATHS = {
   predictions: 'M3 20V4 M3 20h18 M6 16l5-6 4 2 6-8 M16 4h5v5',
   recommendations: 'M9 18h6 M9 21h6 M8 14a7 7 0 1 1 8 0l-1 4H9l-1-4Z',
   reports: 'M14 3H5v18h14V8l-5-5Z M14 3v5h5 M8 12h8 M8 16h6',
+  refresh: 'M20 7v5h-5 M4 17v-5h5 M6 7a7 7 0 0 1 12-2l2 3 M4 16l2 3a7 7 0 0 0 12-2',
   administration: 'M4 3v5 M4 12v9 M12 3v10 M12 17v4 M20 3v2 M20 9v12 M1 8h6v4H1z M9 13h6v4H9z M17 5h6v4h-6z',
   notifications: 'M6 9a6 6 0 0 1 12 0v5l2 3H4l2-3V9Z M9 20a3 3 0 0 0 6 0',
   profile: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M4 21v-2a8 8 0 0 1 16 0v2',
