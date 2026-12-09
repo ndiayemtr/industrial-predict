@@ -1,4 +1,4 @@
-<app-page-header title="Maintenance" description="Consultez les interventions réelles d’un équipement, en lecture seule." />
+<app-page-header title="Maintenance" description="Consultez, suivez et exécutez les interventions de maintenance de vos équipements industriels." />
 @if (urlNotice()) { <p role="status">{{ urlNotice() }}</p> }
 <section class="filters" aria-labelledby="maintenance-context-title">
   <h2 id="maintenance-context-title">Entreprise, site et équipement</h2>
@@ -55,9 +55,44 @@
       }
     </div>
   </div>
+  <div class="criteria">
+    <div><label for="maintenance-type">Type déclaré</label>
+      <select id="maintenance-type" [formControl]="maintenanceType"><option value="">Tous</option>
+        @for (value of types; track value) { <option [value]="value">{{ typeLabels[value] }}</option> }
+      </select>
+    </div>
+    <div><label for="maintenance-status">Statut</label>
+      <select id="maintenance-status" [formControl]="status"><option value="">Tous</option>
+        @for (value of statuses; track value) { <option [value]="value">{{ statusLabels[value] }}</option> }
+      </select>
+    </div>
+    <div><label for="maintenance-priority">Priorité</label>
+      <select id="maintenance-priority" [formControl]="priority"><option value="">Toutes</option>
+        @for (value of priorities; track value) { <option [value]="value">{{ priorityLabels[value] }}</option> }
+      </select>
+    </div>
+    <div><label for="maintenance-size">Interventions par page</label>
+      <select id="maintenance-size" [formControl]="size">
+        @for (value of sizes(); track value) { <option [ngValue]="value">{{ value }}</option> }
+      </select>
+    </div>
+  </div>
+  <form class="search-form" novalidate (submit)="applySearch($event)" aria-label="Recherche d’interventions">
+    <div class="search-field"><label for="maintenance-search">Rechercher dans les informations du dossier</label>
+    <p id="search-help">Recherchez une intervention par son titre ou sa description (100 caractères maximum).</p>
+    <input id="maintenance-search" type="search" placeholder="Titre ou description…" [formControl]="search" [attr.aria-describedby]="searchError() ? 'search-help search-error' : 'search-help'" [attr.aria-invalid]="searchError() ? 'true' : null" />
+    @if (searchError()) { <p class="field-error" id="search-error" role="alert">{{ searchError() }}</p> }
+    </div>
+    <button class="primary" type="submit" [disabled]="!canFilter()">Rechercher</button>
+    @if (searchDraft()) { <p class="draft-notice" role="status">Brouillon de recherche non appliqué. Validez avec Rechercher.</p> }
+    @if (facade.state().status === 'success' || facade.state().status === 'empty') {
+      <p class="applied-search">Recherche appliquée : {{ facade.query()?.search ?? 'aucune' }}.</p>
+    }
+  </form>
+  <details class="advanced-period"><summary>Filtres temporels avancés · UTC</summary>
   <form novalidate (submit)="$event.preventDefault()" aria-label="Période de création du dossier (UTC)">
     <h3 class="period-title">Période de création du dossier (UTC)</h3>
-    <p id="period-help">Filtre sur created_at uniquement. Début inclus, fin exclue. Heures en UTC. Une date doit être accompagnée d’une heure.</p>
+    <p id="period-help">Période de création du dossier. Début inclus, fin exclue. Heures en UTC. Une date doit être accompagnée d’une heure.</p>
     <div class="period-layout">
       <fieldset class="period-bound">
         <legend>Début UTC (inclus)</legend>
@@ -85,7 +120,7 @@
       </fieldset>
       <details class="advanced-precision">
         <summary>Précision avancée</summary>
-        <p>Les fractions complètent les secondes UTC, jusqu’à 6 décimales. L’ouverture ou la fermeture conserve les valeurs saisies.</p>
+        <p>Précision facultative, jusqu’à 6 décimales. Les valeurs sont conservées lorsque cette section est fermée.</p>
         <fieldset class="period-bound">
           <legend>Fractions de seconde (UTC)</legend>
           <div class="bound-controls">
@@ -113,46 +148,14 @@
       <p class="applied-period">Période appliquée à la liste : début {{ facade.query()?.start_time ?? 'sans borne' }} ; fin {{ facade.query()?.end_time ?? 'sans borne' }}.</p>
     }
   </form>
-  <div class="criteria">
-    <div><label for="maintenance-type">Type déclaré</label>
-      <select id="maintenance-type" [formControl]="maintenanceType"><option value="">Tous</option>
-        @for (value of types; track value) { <option [value]="value">{{ typeLabels[value] }}</option> }
-      </select>
-    </div>
-    <div><label for="maintenance-status">Statut</label>
-      <select id="maintenance-status" [formControl]="status"><option value="">Tous</option>
-        @for (value of statuses; track value) { <option [value]="value">{{ statusLabels[value] }}</option> }
-      </select>
-    </div>
-    <div><label for="maintenance-priority">Priorité</label>
-      <select id="maintenance-priority" [formControl]="priority"><option value="">Toutes</option>
-        @for (value of priorities; track value) { <option [value]="value">{{ priorityLabels[value] }}</option> }
-      </select>
-    </div>
-    <div><label for="maintenance-size">Interventions par page</label>
-      <select id="maintenance-size" [formControl]="size">
-        @for (value of sizes(); track value) { <option [ngValue]="value">{{ value }}</option> }
-      </select>
-    </div>
-  </div>
-  <form class="search-form" novalidate (submit)="applySearch($event)" aria-label="Recherche d’interventions">
-    <div class="search-field"><label for="maintenance-search">Rechercher dans les informations du dossier</label>
-    <p id="search-help">Titre, description, code de panne, cause, action ou technicien. Au plus 100 caractères bruts.</p>
-    <input id="maintenance-search" type="search" [formControl]="search" [attr.aria-describedby]="searchError() ? 'search-help search-error' : 'search-help'" [attr.aria-invalid]="searchError() ? 'true' : null" />
-    @if (searchError()) { <p class="field-error" id="search-error" role="alert">{{ searchError() }}</p> }
-    </div>
-    <button class="primary" type="submit" [disabled]="!canFilter()">Rechercher</button>
-    @if (searchDraft()) { <p class="draft-notice" role="status">Brouillon de recherche non appliqué. Validez avec Rechercher.</p> }
-    @if (facade.state().status === 'success' || facade.state().status === 'empty') {
-      <p class="applied-search">Recherche appliquée : {{ facade.query()?.search ?? 'aucune' }}.</p>
-    }
-  </form>
+  </details>
 </section>
 <section class="results" aria-labelledby="maintenance-results-title" [attr.aria-busy]="busy()">
-  <h2 id="maintenance-results-title">Interventions de l’équipement</h2>
+  <div class="results-header"><h2 id="maintenance-results-title">Interventions de l’équipement</h2>
+  @if(canFilter()){<button class="primary refresh-button" type="button" (click)="refresh()" [disabled]="busy()" [attr.aria-busy]="busy()"><app-icon name="maintenance" /> <span>{{busy() ? 'Actualisation…' : 'Actualiser'}}</span></button>}</div>
   @if (canFilter()) {
     <p class="context">{{ referenceLabel(facade.company()!) }} / {{ referenceLabel(facade.site()!) }} / {{ referenceLabel(facade.equipment()!) }}</p>
-    <button type="button" (click)="refresh()" [disabled]="busy()">Actualiser</button>
+
   }
   @let state = facade.state();
   @switch (state.status) {
@@ -173,14 +176,14 @@
         <p class="scroll-help">Sur petit écran, faites défiler le tableau horizontalement.</p>
         <div class="table-scroll" role="region" aria-label="Historique des interventions" tabindex="0">
           <table>
-            <caption>{{ state.data.total }} {{ state.data.total > 1 ? 'interventions' : 'intervention' }} - Page {{ page() }} sur {{ state.data.pages }}. Tri : création décroissante, puis identifiant décroissant. Les nouveaux dossiers peuvent déplacer les pages.</caption>
+            <caption>{{ state.data.total }} {{ state.data.total > 1 ? 'interventions' : 'intervention' }} — Page {{ page() }} sur {{ state.data.pages }}. Les plus récentes en premier.</caption>
             <thead><tr><th scope="col">Titre</th><th scope="col">Type</th><th scope="col">Statut</th><th scope="col">Priorité</th><th scope="col">Date planifiée</th><th scope="col">Date de création</th></tr></thead>
             <tbody>@for (item of state.data.items; track item.id) {
               <tr><td class="record-title"><a [routerLink]="['/maintenance', item.id]" [queryParams]="detailQuery" [fragment]="detailFragment"
                   [attr.aria-label]="'Consulter l’intervention : ' + (item.title === '' ? 'Titre vide' : item.title)">{{ item.title === '' ? 'Titre vide' : item.title }}</a></td>
-                <td>{{ typeLabels[item.maintenance_type] }}</td><td><span class="badge status-badge">{{ statusLabels[item.status] }}</span></td><td><span class="badge priority-badge">{{ priorityLabels[item.priority] }}</span></td>
-                <td><time [attr.datetime]="item.planned_at">{{ formatTime(item.planned_at) }}</time></td>
-                <td><time [attr.datetime]="item.created_at">{{ formatTime(item.created_at) }}</time></td></tr>
+                <td>{{ typeLabels[item.maintenance_type] }}</td><td><app-maintenance-badge class="status-badge" kind="status" [value]="item.status" /></td><td><app-maintenance-badge class="priority-badge" kind="priority" [value]="item.priority" /></td>
+                <td><time [attr.datetime]="item.planned_at" [title]="item.planned_at ?? ''">{{ formatTime(item.planned_at) }}</time></td>
+                <td><time [attr.datetime]="item.created_at" [title]="item.created_at">{{ formatTime(item.created_at) }}</time></td></tr>
             }</tbody>
           </table>
         </div>

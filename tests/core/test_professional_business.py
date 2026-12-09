@@ -113,3 +113,19 @@ def test_original_dashboard_router_preserves_all_professional_permissions(case, 
     case.h.permissions[:] = [p for p in case.h.permissions if p['permission'] != 'measurements:read']
     assert case.request('GET', path, token=token, headers={'X-Company-ID': '101'}).status_code == 403
     read.assert_not_called()
+
+
+def test_maintenance_creation_descending_ties_pagination_and_half_open_period(data):
+    # IDs intentionally disagree with creation dates; other company stays excluded.
+    old=datetime(2026,12,1,tzinfo=timezone.utc);new=datetime(2026,12,2,tzinfo=timezone.utc)
+    existing=data.get(business.MaintenanceRecord,101);existing.created_at=old
+    for mid,date,equipment in [(1,new,101),(2,new,101),(3,old,101),(4,new,102)]:
+        data.add(business.MaintenanceRecord(id=mid,equipment_id=equipment,title='SORT QUALIFICATION',maintenance_type='preventive',created_at=date))
+    data.flush()
+    query={'equipment_id':'101','page_size':'2'}
+    first=business.read_business(data,'maintenance',101,query)
+    second=business.read_business(data,'maintenance',101,query|{'page':'2'})
+    assert first['total']==4 and [r['id'] for r in first['items']]==[2,1]
+    assert [r['id'] for r in second['items']]==[101,3]
+    period=business.read_business(data,'maintenance',101,query|{'start_time':old.isoformat(),'end_time':new.isoformat()})
+    assert period['total']==2 and [r['id'] for r in period['items']]==[101,3]

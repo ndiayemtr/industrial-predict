@@ -1,3 +1,4 @@
+import { executionPlanned,executionStarted,executionCompleted,completionBody,assigneePage } from '../maintenance/models/maintenance-execution.fixture';
 import { interventionBody,withoutIntervention,withIntervention } from '../predictions/models/r102-intervention.fixture';
 import { HttpBackend, HttpClient } from '@angular/common/http';
 import { fastapiRecipeResponse } from '../predictions/models/p101-r102-fastapi.fixture';
@@ -98,6 +99,31 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('transports execution using only the professional session, validates actor and version, and keeps scope',()=>{
+    r102Login();let result:unknown;const url=ORIGIN+'/api/v1/maintenance/8/execution';
+    auth.maintenanceExecution(2,8,{kind:'read'}).subscribe(v=>result=v);http.expectOne(url).flush(executionPlanned,{headers:HEADERS});expect(result).toEqual(executionPlanned);
+    auth.maintenanceExecution(2,8,{kind:'assignees',page:1}).subscribe(v=>result=v);
+    http.expectOne(ORIGIN+'/api/v1/maintenance/8/execution-assignees?page=1').flush(assigneePage,{headers:HEADERS});
+    auth.maintenanceExecution(2,8,{kind:'write',body:{action:'START',expected_version:0,assignee_user_id:23}}).subscribe(v=>result=v);
+    const request=http.expectOne(url);expect(request.request.method).toBe('POST');expect(request.request.headers.get('X-Company-ID')).toBe('2');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer '+token);expect(request.request.credentials).toBe('omit');
+    request.flush(executionStarted,{headers:HEADERS});expect(result).toEqual(executionStarted);
+  });
+  it('refuses misleading execution success without claiming the transition',()=>{
+    r102Login();let errors=0;const url=ORIGIN+'/api/v1/maintenance/8/execution';
+    auth.maintenanceExecution(2,8,{kind:'write',body:completionBody}).subscribe({error:()=>errors++});
+    http.expectOne(url).flush(executionStarted,{headers:HEADERS});expect(errors).toBe(1);
+  });
+  it('refuses execution writes for readers and discards late responses after company changes',()=>{
+    r102Login(false,true);let errors=0;auth.maintenanceExecution(2,8,{kind:'write',body:{action:'START',expected_version:0,assignee_user_id:23}}).subscribe({error:()=>errors++});
+    http.expectNone(r=>r.url.endsWith('/execution'));auth.maintenanceExecution(2,8,{kind:'read'}).subscribe({error:()=>errors++});auth.selectCompany(3);
+    http.expectOne(ORIGIN+'/api/v1/maintenance/8/execution').flush(executionPlanned,{headers:HEADERS});expect(errors).toBe(2);
+  });
+  it.each([409,503])('keeps professional session after execution error %s and never retries a POST',status=>{
+    r102Login();let code=0;const url=ORIGIN+'/api/v1/maintenance/8/execution';
+    auth.maintenanceExecution(2,8,{kind:'write',body:completionBody}).subscribe({error:e=>code=e.status});
+    http.expectOne(url).flush({},{status,statusText:'Conflict',headers:HEADERS});expect(code).toBe(status);expect(auth.authenticated()).toBe(true);http.expectNone(url);
+  });
   it('creates an intervention with the existing private scoped transport and validates the receipt',()=>{
     r102Login();let result:unknown;
     auth.r102Intervention(2,4,1,{kind:'create',body:interventionBody}).subscribe(v=>result=v);

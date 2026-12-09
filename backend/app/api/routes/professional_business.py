@@ -103,7 +103,9 @@ def read_business(db, resource, company_id, query, resource_id=None):
     page, size = positive(query.get('page', '1')), positive(query.get('page_size', '20'))
     if size > 100: raise HTTPException(422, 'Page size exceeds 100')
     total = db.execute(select(func.count()).select_from(statement.subquery())).scalar_one()
-    rows = db.execute(statement.order_by(model.id).offset((page-1)*size).limit(size)).scalars().all()
+    # Maintenance's documented order must apply before pagination, across all pages.
+    order = (model.created_at.desc(), model.id.desc()) if resource == 'maintenance' else (model.id,)
+    rows = db.execute(statement.order_by(*order).offset((page-1)*size).limit(size)).scalars().all()
     return {'items': [schema.model_validate(row).model_dump(mode='json') for row in rows],
             'total': total, 'page': page, 'page_size': size, 'pages': (total+size-1)//size}
 

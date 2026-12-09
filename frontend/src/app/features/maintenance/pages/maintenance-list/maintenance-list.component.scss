@@ -1,3 +1,4 @@
+@use '../../../../../styles/actions' as actions;
 @use '../../../../../styles/tokens' as tokens;
 
 // This header override and all control styles remain local to Maintenance.
@@ -74,3 +75,24 @@ summary { cursor: pointer; min-height: 2.5rem; align-content: center; }
   .period-actions button { flex: 0 1 auto; }
 }
 @media (min-width: 75rem) { .parents { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.filters, .results { padding:tokens.$space-md; }
+.criteria, form { margin-top:tokens.$space-md; }
+.parents, .criteria { gap:tokens.$space-md; }
+.results-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:tokens.$space-sm; margin-bottom:tokens.$space-md; }
+.results-header h2 { margin:0; }
+button { @include actions.navigation-action(); }
+button.primary { @include actions.navigation-action($primary:true); }
+button:disabled,button:disabled:hover { background:tokens.$content-background; color:tokens.$text-secondary; border-color:tokens.$border-color; }
+.advanced-period { margin-top:tokens.$space-md; border-top:1px solid tokens.$border-color; padding-top:tokens.$space-sm; }
+.advanced-period > summary { color:tokens.$navigation-active; }
+input,select { box-sizing:border-box; }
+.table-scroll { border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; }
+table { table-layout:auto; min-width:58rem; }
+caption { padding:tokens.$space-md; color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+th { background:tokens.$content-background; }
+th,td { padding:tokens.$space-md tokens.$space-sm; }
+tbody tr:hover { background:tokens.$content-background; }
+tbody a { display:inline-flex; align-items:center; min-height:2.75rem; color:tokens.$navigation-active; }
+time { display:inline-block; min-width:11rem; }
+@media(min-width:75rem){.criteria { grid-template-columns:repeat(4,minmax(0,1fr)); }}

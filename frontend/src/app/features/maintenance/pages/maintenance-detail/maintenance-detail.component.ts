@@ -1,3 +1,5 @@
+import { maintenanceAmount, maintenanceMinutes, maintenanceTime } from '../../utils/maintenance-presentation';
+import { MaintenanceExecutionComponent } from '../../components/maintenance-execution.component';
 import { MaintenanceBadgeComponent } from '../../components/maintenance-badge.component';
 import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -13,7 +15,6 @@ import { ErrorStateComponent } from '../../../../shared/components/error-state/e
 import { businessReferenceLabel } from '../../../../shared/utils/business-reference-label';
 import { MaintenanceApiService } from '../../data-access/maintenance-api.service';
 import { MaintenanceRead } from '../../models/maintenance.model';
-import { formatMeasurementUtc } from '../../../measurements/utils/measurement-time';
 
 type ReadError = { status: 'error'; title: string; message: string; retryable: boolean };
 type ParentState<T> = { status: 'waiting' | 'loading' } | { status: 'success'; data: T } | ReadError;
@@ -31,7 +32,7 @@ const waiting = (): References => ({ equipment: { status: 'waiting' }, site: { s
 
 @Component({
   selector: 'app-maintenance-detail', standalone: true,
-  imports: [MaintenanceBadgeComponent, IconComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [MaintenanceExecutionComponent,MaintenanceBadgeComponent, IconComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
   templateUrl: './maintenance-detail.component.html', styleUrl: './maintenance-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -47,9 +48,11 @@ export class MaintenanceDetailComponent {
   readonly statusLabels = { planned: 'Planifiée', in_progress: 'En cours', completed: 'Terminée', cancelled: 'Annulée' } as const;
   readonly priorityLabels = { low: 'Basse', medium: 'Moyenne', high: 'Haute', critical: 'Critique' } as const;
   readonly referenceLabel = businessReferenceLabel;
+  readonly amount=maintenanceAmount;
+  readonly minutes=maintenanceMinutes;
   readonly diagnosticFields = [
     { key: 'description', label: 'Description' }, { key: 'failure_code', label: 'Code de panne' },
-    { key: 'root_cause', label: 'Cause racine' }, { key: 'action_taken', label: 'Action réalisée' }
+    { key: 'root_cause', label: 'Cause racine' }
   ] as const;
   readonly businessDates = [
     { key: 'planned_at', label: 'Date planifiée' }, { key: 'started_at', label: 'Date de début' },
@@ -61,11 +64,7 @@ export class MaintenanceDetailComponent {
     .map(key => [key, this.params().getAll(key)])));
   readonly display = (value: string | number | null): string => value === null ? 'Non renseigné' : value === '' ? 'Texte vide' : String(value);
   readonly hasOffset = (raw: string): boolean => /(Z|[+-]\d{2}:\d{2})$/.test(raw);
-  readonly formatTime = (raw: string): string => {
-    if(this.hasOffset(raw))return formatMeasurementUtc(raw);
-    const [date,time]=raw.split('T'),[year,month,day]=date.split('-');
-    return `${day}/${month}/${year} à ${time} (fuseau non fourni)`;
-  };
+  readonly formatTime = maintenanceTime;
   readonly state = toSignal(this.route.paramMap.pipe(map(params => params.get('maintenanceId')), distinctUntilChanged(), switchMap(raw => {
     const id = parseId(raw);
     if (id === undefined) return of<DetailState>({ status: 'error', title: 'Identifiant invalide',
@@ -92,6 +91,7 @@ export class MaintenanceDetailComponent {
       ...(refs.site.status === 'success' && validId(refs.site.data.company_id) ? { company_id: refs.site.data.company_id } : {}), page: 1, page_size: 20 };
   });
 
+  executionUpdated():void { this.refresh.next(); }
   retry(): void { const current = this.state(); if (current.status === 'error' && current.retryable) this.refresh.next(); }
   retryReferences(): void {
     const current = this.state();

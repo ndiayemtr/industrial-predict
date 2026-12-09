@@ -43,7 +43,7 @@ describe('Maintenance list and applied context', () => {
   expect(root().querySelector('h1')?.textContent).toBe('Maintenance');
   expect([...root().querySelectorAll('#maintenance-context-title, .period-title, #maintenance-results-title')].map(title=>title.textContent))
     .toEqual(['Entreprise, site et équipement','Période de création du dossier (UTC)','Interventions de l’équipement']);
-  expect(root().querySelector('#period-help')?.textContent).toContain('created_at uniquement');
+  expect(root().querySelector('#period-help')?.textContent).toContain('Début inclus, fin exclue');
   const details=root().querySelector<HTMLDetailsElement>('.advanced-precision')!,summary=details.querySelector<HTMLElement>('summary')!;
   expect(details.open).toBe(false);expect(summary.textContent).toBe('Précision avancée');
   expect(details.querySelectorAll('input')).toHaveLength(2);expect(root().querySelectorAll('.period-layout > .period-bound input')).toHaveLength(4);
@@ -61,7 +61,7 @@ describe('Maintenance list and applied context', () => {
   expect(details.open).toBe(false);c.applyPeriod();await settle();expect(details.open).toBe(true);expect(document.activeElement?.id).toBe('maintenance-start-fraction');
   details.querySelector<HTMLElement>('summary')!.click();expect(details.open).toBe(false);await settle();
   const error=root().querySelector('#start-fraction-error')!;
-  expect(error.closest('details')).toBeNull();expect(error.closest('.period-feedback')?.getAttribute('role')).toBe('alert');expect(error.textContent).toContain('0 à 6 chiffres');
+  expect(error.closest('.advanced-precision')).toBeNull();expect(error.closest('.period-feedback')?.getAttribute('role')).toBe('alert');expect(error.textContent).toContain('0 à 6 chiffres');
   expect(root().querySelector('#maintenance-start-fraction')?.getAttribute('aria-describedby')).toContain('start-fraction-error');
   expect(c.start.controls.fraction.value).toBe('1234567');expect(url()['start_time']).toBeUndefined();http.expectNone(()=>true);
  });
@@ -72,7 +72,7 @@ describe('Maintenance list and applied context', () => {
  });
  it('renders six real columns, null and naive dates without adding UTC, with an explicit detail action', async () => {
   await ready(); expect([...root().querySelectorAll('thead th')].map(e => e.textContent)).toEqual(['Titre', 'Type', 'Statut', 'Priorité', 'Date planifiée', 'Date de création']);
-  expect(root().textContent).toContain('Prédictive'); expect(root().textContent).toContain('Non renseignée'); expect(root().textContent).toContain(record.created_at + ' (fuseau non fourni)');
+  expect(root().textContent).toContain('Prédictive'); expect(root().textContent).toContain('Non renseignée'); expect(root().textContent).toContain('23/10/2026 à 12:00:00 (fuseau non fourni)');
   expect(root().querySelector('time[datetime="' + record.created_at + '"]')?.textContent).not.toContain('Z'); expect(root().querySelectorAll('a')).toHaveLength(1);
  });
  it('opens the actual id through the accessible title without an ID or Actions column', async () => {
@@ -213,7 +213,7 @@ describe('Maintenance list and applied context', () => {
  it('keeps incomplete initial input and implicit submission silent until Apply is activated', async () => {
   await ready(base + '&page=2&priority=high');
   c.start.controls.date.setValue('2026-10-24'); await settle();
-  const form = root().querySelector<HTMLFormElement>('form')!;
+  const form = root().querySelector<HTMLFormElement>('form[aria-label="Période de création du dossier (UTC)"]')!;
   const event = new Event('submit', { bubbles: true, cancelable: true }); form.dispatchEvent(event); await settle();
   expect(event.defaultPrevented).toBe(true); expect(c.periodError()).toBe('');
   expect(root().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
@@ -258,6 +258,15 @@ describe('Maintenance list and applied context', () => {
   c.start.controls.time.setValue('12:00:00'); await settle();
   expect(feedback.textContent?.trim()).toBe(''); expect(root().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
   http.expectNone(() => true);
+ });
+
+ it('uses the primary action for visible refresh text/icon, disables while loading and keeps applied context',async()=>{
+  await ready(base+'&priority=critical&page=2');const button=root().querySelector<HTMLButtonElement>('.refresh-button')!;
+  expect(button.classList.contains('primary')).toBe(true);expect(button.textContent).toContain('Actualiser');expect(button.querySelector('app-icon svg')).not.toBeNull();
+  button.focus();expect(document.activeElement).toBe(button);button.click();await settle();
+  const loading=root().querySelector<HTMLButtonElement>('.refresh-button')!;expect(loading.disabled).toBe(true);expect(loading.getAttribute('aria-busy')).toBe('true');expect(loading.textContent).toContain('Actualisation');
+  await reload();expect(root().querySelector<HTMLButtonElement>('.refresh-button')!.disabled).toBe(false);expect(url()['page']).toBe('2');expect(url()['priority']).toBe('critical');
+  const date=root().querySelector('time[datetime="'+record.created_at+'"]')!;expect(date.textContent).not.toContain('.123456');expect(date.getAttribute('title')).toBe(record.created_at);
  });
 
 });

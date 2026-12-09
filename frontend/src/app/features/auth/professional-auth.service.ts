@@ -1,3 +1,4 @@
+import { ExecutionOperation,ExecutionView,AssigneePage,parseExecution,parseAssignees,validateExecutionCommand } from '../maintenance/models/maintenance-execution.model';
 import { measurementInstant } from '../measurements/utils/measurement-time';
 import { InterventionOperation, InterventionView, parseIntervention, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
@@ -332,6 +333,35 @@ export class ProfessionalAuthService {
   canTakeR102(companyId: number): boolean {
     return this.canReadR102(companyId) && !!this.activeCompany()?.permissions.some(p=>p==='maintenance:write');
   }
+  canReadMaintenance(company:number):boolean {
+    return this.authenticated()&&this.backendReady()&&this.activeCompany()?.companyId===company&&!!this.activeCompany()?.permissions.includes('assets:read');
+  }
+  canExecuteMaintenance(company:number):boolean {
+    return this.canReadMaintenance(company)&&!!this.activeCompany()?.permissions.includes('maintenance:write');
+  }
+  maintenanceExecution(company:number,mid:number,operation:ExecutionOperation):Observable<ExecutionView|AssigneePage> {
+    return defer(()=>{
+      const token=this.token,generation=this.generation,companyGeneration=this.companyGeneration;
+      const allowed=()=>operation.kind==='read'?this.canReadMaintenance(company):this.canExecuteMaintenance(company);
+      if(!allowed()||!token||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
+      if(!this.backend?.maintenanceExecution)throw new HttpErrorResponse({status:503});
+      if(operation.kind==='write')validateExecutionCommand(operation.body);
+      if(operation.kind==='assignees'&&(!Number.isInteger(operation.page)||operation.page<1||operation.page>1000000))throw new TypeError('Page invalide');
+      return this.backend.maintenanceExecution(token,company,mid,operation).pipe(map(value=>{
+        if(generation!==this.generation||companyGeneration!==this.companyGeneration||!allowed())throw new HttpErrorResponse({status:403});
+        if(operation.kind==='assignees')return parseAssignees(value,company,mid,operation.page);
+        const view=parseExecution(value,company,mid);
+        if(operation.kind==='write'){
+          const last=view.events.at(-1),body=operation.body;
+          if(!last||view.version!==body.expected_version+1||last.actor_user_id!==this.profile()?.userId||last.action!==body.action)throw new TypeError('Transition non confirmée');
+          if(body.action==='START'&&view.assignee_user_id!==body.assignee_user_id)throw new TypeError('Affectation non confirmée');
+          if(body.action==='COMPLETE'&&['completion_report','action_taken','outcome','downtime_minutes','cost'].some(k=>last.payload[k]!==Reflect.get(body,k)))throw new TypeError('Clôture non confirmée');
+        }
+        return view;
+      }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});return throwError(()=>error);}));
+    });
+  }
+
   r102Intervention(companyId:number,equipmentId:number,recordId:number,operation:InterventionOperation):Observable<InterventionView> {
     return defer(()=>{
       const token=this.token,generation=this.generation,companyGeneration=this.companyGeneration;

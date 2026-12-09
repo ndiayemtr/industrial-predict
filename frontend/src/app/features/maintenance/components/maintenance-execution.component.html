@@ -1,0 +1,71 @@
+<section class="execution-panel" [attr.aria-busy]="loading() || saving()" aria-labelledby="execution-title">
+ <header class="panel-header"><div><p class="eyebrow">Suivi de maintenance</p><h3 id="execution-title"><app-icon name="maintenance" /> Exécution de l’intervention</h3></div>@if(view();as v){<app-maintenance-badge kind="status" [value]="v.status" />}</header>
+ @if(!readable()){<p>Consultation du suivi non autorisée.</p>}
+ @if(loading()){<p role="status">Chargement du suivi…</p>}
+ @if(error()){<p class="feedback error" role="alert">{{error()}}</p><button class="secondary-button" type="button" [disabled]="saving()" (click)="reload()">Recharger la fiche</button>}
+ @if(notice() && !useToast){<p class="feedback" role="status">{{notice()}}</p>}
+ @if(view();as v){
+  @if(v.managed){
+   <dl class="facts execution-facts"><div><dt><app-icon name="profile" /> Responsable d’exécution</dt><dd>{{v.assignee_user_id | userIdentity:v.assignee_label}}</dd></div>
+    <div><dt>Démarrage (UTC)</dt><dd><time [attr.datetime]="v.started_at" [title]="v.started_at ?? ''">{{formatTime(v.started_at!)}}</time></dd></div>
+    @if(v.status==='completed'){
+     <div><dt>Clôture (UTC)</dt><dd><time [attr.datetime]="v.completed_at" [title]="v.completed_at ?? ''">{{formatTime(v.completed_at!)}}</time></dd></div>
+     <div><dt>Résultat</dt><dd>@if(v.outcome){<app-maintenance-badge kind="outcome" [value]="v.outcome" />}@else{Non disponible}</dd></div>
+     <div class="full narrative"><dt>Compte rendu</dt><dd class="text-value">{{v.completion_report}}</dd></div>
+     <div class="full narrative"><dt>Actions réalisées</dt><dd class="text-value">{{v.action_taken}}</dd></div>
+     <div><dt>Indisponibilité déclarée</dt><dd>{{minutes(v.downtime_minutes)}}</dd></div><div><dt>Coût réel déclaré</dt><dd>{{amount(v.cost)}}</dd><p class="help">Devise non fournie</p></div>
+    }
+   </dl>
+  }@else if(v.status!=='planned'){<p>Intervention historique sans suivi d’exécution. Consultation uniquement.</p>}
+  @if(!editing()){
+   @if(canStart()){<button class="primary-button" type="button" (click)="open()"><app-icon name="maintenance" /> Démarrer l’intervention</button>}
+   @if(canComplete()){<button class="primary-button" type="button" (click)="open()"><app-icon name="reports" /> Clôturer l’intervention</button>}
+  }
+  @if(v.status==='completed'||v.status==='cancelled'){<p class="help terminal-note">État terminal : consultation uniquement.</p>}
+  @if(editing()){
+   @if(draft();as command){
+    <section class="review" aria-labelledby="execution-review-title"><p class="eyebrow">Vérification avant enregistrement</p><h4 id="execution-review-title">{{command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</h4>
+     <p class="review-record"><strong>Intervention #{{maintenance().id}}</strong> · {{maintenance().title}}</p>
+     <div class="transition" aria-label="Transition à confirmer"><app-maintenance-badge kind="status" [value]="command.action==='START'?'planned':'in_progress'" /><span aria-label="vers">→</span><app-maintenance-badge kind="status" [value]="command.action==='START'?'in_progress':'completed'" /></div>
+     @if(command.action==='START'){<dl class="facts"><div class="full"><dt>Responsable d’exécution</dt><dd>{{command.assignee_user_id | userIdentity:assigneeLabel(command.assignee_user_id)}}</dd></div></dl>}
+     @else{<dl class="facts"><div class="full"><dt>Compte rendu</dt><dd class="text-value">{{command.completion_report}}</dd></div><div class="full"><dt>Actions réalisées</dt><dd class="text-value">{{command.action_taken}}</dd></div><div><dt>Résultat</dt><dd><app-maintenance-badge kind="outcome" [value]="command.outcome" /></dd></div><div><dt>Indisponibilité déclarée</dt><dd>{{minutes(command.downtime_minutes)}}</dd></div><div><dt>Coût (devise non fournie)</dt><dd>{{amount(command.cost)}}</dd></div></dl><p class="help">La recommandation R102 ne sera pas clôturée automatiquement.</p>}
+     <p class="help">La date réelle et l’auteur seront enregistrés à la confirmation.</p>
+     <div class="actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="draft.set(null)">Modifier</button><button type="button" class="secondary-button" [disabled]="saving()" (click)="cancel()">Annuler</button><button type="button" class="primary-button" [disabled]="saving()" (click)="confirm()">{{saving()?'Enregistrement…':command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</button></div>
+    </section>
+   }@else{
+    <form [formGroup]="form" (ngSubmit)="review()" novalidate>
+     @if(canStart()){
+      <h4>Affecter un responsable</h4><p class="help">Choisissez un collaborateur autorisé à exécuter cette intervention.</p>
+      <div class="assignee-field"><label for="execution-assignee">Responsable <span aria-hidden="true">*</span></label>
+      @if(candidatesLoading()){<p role="status">Chargement des responsables…</p>}
+      <select id="execution-assignee" formControlName="assignee" required [attr.aria-busy]="candidatesLoading()" [attr.aria-invalid]="fieldError('assignee') ? 'true' : null" aria-describedby="assignee-help assignee-error"><option value="">Sélectionner un responsable</option>@for(person of assignees()?.items;track person.user_id){<option [value]="person.user_id">{{person.user_id | userIdentity:person.label}}</option>}</select>
+      <p id="assignee-help" class="help">Champ obligatoire. Les droits seront vérifiés à la confirmation.</p><p id="assignee-error" class="field-error">{{fieldError('assignee')}}</p></div>
+      @if(assignees();as page){
+       @if(!page.items.length){<p role="status">Aucun responsable éligible sur cette page.</p>}
+       @if(page.page>1||page.has_more){<nav class="actions candidate-pagination" aria-label="Pages des responsables"><button type="button" class="secondary-button" [disabled]="candidatesLoading()||page.page===1" (click)="loadAssignees(page.page-1)">Page précédente</button><span role="status">Page {{page.page}}</span><button type="button" class="secondary-button" [disabled]="candidatesLoading()||!page.has_more" (click)="loadAssignees(page.page+1)">Page suivante</button></nav>}
+      }
+     }@else{
+      <h4>Clôturer l’intervention</h4><p class="help">Les champs marqués * sont obligatoires.</p>
+      <div class="form-grid">
+       <div class="full"><label for="execution-report">Compte rendu *</label><textarea id="execution-report" formControlName="completion_report" rows="3" required [attr.aria-invalid]="fieldError('completion_report') ? 'true' : null" aria-describedby="report-count report-error"></textarea><div class="field-meta"><p class="field-error" id="report-error">{{fieldError('completion_report')}}</p><span id="report-count">{{textLength(form.controls.completion_report.value)}} / 5 000 caractères</span></div></div>
+       <div class="full"><label for="execution-actions">Actions réalisées *</label><textarea id="execution-actions" formControlName="action_taken" rows="3" required [attr.aria-invalid]="fieldError('action_taken') ? 'true' : null" aria-describedby="actions-count actions-error"></textarea><div class="field-meta"><p class="field-error" id="actions-error">{{fieldError('action_taken')}}</p><span id="actions-count">{{textLength(form.controls.action_taken.value)}} / 5 000 caractères</span></div></div>
+       <div class="full"><label for="execution-outcome">Résultat *</label><select id="execution-outcome" formControlName="outcome" required [attr.aria-invalid]="fieldError('outcome') ? 'true' : null" aria-describedby="outcome-error"><option value="">Sélectionner un résultat</option><option value="RESOLVED">Résolu</option><option value="PARTIALLY_RESOLVED">Partiellement résolu</option><option value="UNRESOLVED">Non résolu</option></select><p class="field-error" id="outcome-error">{{fieldError('outcome')}}</p></div>
+       <div><label for="execution-downtime">Indisponibilité en minutes (facultatif)</label><input id="execution-downtime" formControlName="downtime_minutes" type="text" inputmode="numeric" [attr.aria-invalid]="fieldError('downtime_minutes') ? 'true' : null" aria-describedby="downtime-help downtime-error" /><p class="help" id="downtime-help">Durée d’arrêt déclarée, indépendante de la durée d’exécution.</p><p class="field-error" id="downtime-error">{{fieldError('downtime_minutes')}}</p></div>
+       <div><label for="execution-cost">Coût réel (facultatif)</label><input id="execution-cost" formControlName="cost" type="text" inputmode="decimal" placeholder="Ex. 25 000.50" [attr.aria-invalid]="fieldError('cost') ? 'true' : null" aria-describedby="cost-help cost-error" /><p class="help" id="cost-help">Espaces de milliers acceptés, point décimal. Devise non fournie.</p><p class="field-error" id="cost-error">{{fieldError('cost')}}</p></div>
+      </div>
+     }
+     @if(!command()){<p class="help validation-summary" role="status">Pour continuer, {{canStart()?'sélectionnez un responsable autorisé.':'renseignez le compte rendu, les actions et le résultat, puis vérifiez les durées et montants saisis.'}}</p>}
+     <div class="actions"><button type="button" class="secondary-button" (click)="cancel()">Annuler</button><button type="submit" class="primary-button" [disabled]="!command()||candidatesLoading()">Continuer</button></div>
+    </form>
+   }
+  }
+  <section class="execution-history" aria-labelledby="execution-history-title"><h4 class="history-heading" id="execution-history-title">Historique d’exécution <span class="event-count">{{v.events.length}} événement(s)</span></h4>
+  @if(!v.events.length){<p class="empty-history">Aucun événement d’exécution enregistré.</p>}
+  <ol class="timeline">@for(event of v.events;track event.version){<li><span class="event-icon"><app-icon [name]="event.action==='START'?'maintenance':'reports'" /></span><div class="event-content"><strong>{{event.action==='START'?'Démarrage de l’intervention':'Clôture de l’intervention'}}</strong><p>{{event.actor_user_id | userIdentity:event.actor_label}}</p><time [attr.datetime]="event.occurred_at" [title]="event.occurred_at">{{formatTime(event.occurred_at)}}</time><div class="transition"><app-maintenance-badge kind="status" [value]="event.from_status" /><span aria-label="vers">→</span><app-maintenance-badge kind="status" [value]="event.to_status" /></div></div></li>}</ol><p class="help">Dates et heures en UTC.</p>
+  <details class="execution-source"><summary>Horodatages sources exacts</summary><dl class="facts">
+   @if(v.started_at){<div><dt>Démarrage</dt><dd><code>{{v.started_at}}</code></dd></div>}
+   @if(v.completed_at){<div><dt>Clôture</dt><dd><code>{{v.completed_at}}</code></dd></div>}
+   @for(event of v.events;track event.version){<div><dt>Événement {{event.version}}</dt><dd><code>{{event.occurred_at}}</code></dd></div>}
+  </dl></details></section>
+ }
+</section>

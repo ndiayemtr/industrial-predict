@@ -1,3 +1,6 @@
+import { MaintenanceBadgeComponent } from '../../components/maintenance-badge.component';
+import { maintenanceTime } from '../../utils/maintenance-presentation';
+import { IconComponent } from '../../../../shared/ui/icon/icon.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, WritableSignal, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -29,7 +32,7 @@ const same = (a: Readonly<MaintenanceQuery> | null, b: MaintenanceQuery) => a !=
 
 @Component({
   selector: 'app-maintenance-list', standalone: true,
-  imports: [RouterLink, ReactiveFormsModule, PageHeaderComponent, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent],
+  imports: [MaintenanceBadgeComponent, IconComponent, RouterLink, ReactiveFormsModule, PageHeaderComponent, LoadingStateComponent, EmptyStateComponent, ErrorStateComponent],
   providers: [MaintenanceListFacade], templateUrl: './maintenance-list.component.html',
   styleUrl: './maintenance-list.component.scss', changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -49,8 +52,7 @@ export class MaintenanceListComponent {
   readonly periodDraft = signal(false);
   readonly searchDraft = signal(false);
   private searchBaseline = '';
-  readonly formatTime = (raw: string | null): string => raw === null ? 'Non renseignée'
-    : raw + (/(Z|[+-]\d{2}:\d{2})$/.test(raw) ? ' (offset fourni)' : ' (fuseau non fourni)');
+  readonly formatTime = maintenanceTime;
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -212,6 +214,8 @@ export class MaintenanceListComponent {
       const input = this.element.nativeElement.querySelector<HTMLInputElement>(field ? '#maintenance-' + field : '#maintenance-end-date');
       const details = input?.closest<HTMLDetailsElement>('details');
       if (details) details.open = true;
+      const period = input?.closest<HTMLDetailsElement>('.advanced-period');
+      if (period) period.open = true;
       input?.focus();
       return;
     }

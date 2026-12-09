@@ -199,6 +199,17 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  maintenanceExecution(sessionToken:string,companyId:number,maintenanceId:number,operation:import('../maintenance/models/maintenance-execution.model').ExecutionOperation):Observable<unknown> {
+    return defer(()=>{
+      if(![companyId,maintenanceId].every(v=>Number.isInteger(v)&&v>0&&v<=2147483647))throw new TypeError('Périmètre invalide');
+      const path=`/api/v1/maintenance/${maintenanceId}/`+(operation.kind==='assignees'?`execution-assignees?page=${operation.page}`:'execution');
+      return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(operation.kind==='write'?'POST':'GET',url,{
+        body:operation.kind==='write'?operation.body:undefined,headers:headers.set('X-Company-ID',String(companyId)),observe:'response',
+        credentials:'omit',mode:'same-origin',redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+      }).pipe(map(response=>{this.response(response,url,200);if(response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw new TypeError();return response.body;})),true,true);
+    });
+  }
+
   r102Intervention(sessionToken:string,companyId:number,equipmentId:number,recordId:number,operation:InterventionOperation):Observable<unknown> {
     return defer(()=>{
       if(![companyId,equipmentId,recordId].every(v=>Number.isSafeInteger(v)&&v>0&&v<=2147483647))throw new TypeError('Périmètre invalide');

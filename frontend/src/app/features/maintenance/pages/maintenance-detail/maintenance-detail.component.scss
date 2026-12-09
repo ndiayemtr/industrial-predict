@@ -42,3 +42,11 @@ summary:focus-visible { outline:2px solid tokens.$navigation-active; outline-off
 .origin h2 { display:flex; align-items:center; gap:tokens.$space-sm; }
 .synthetic-notice { padding:tokens.$space-md; background:tokens.$content-background; border-left:3px solid tokens.$navigation-active; border-radius:tokens.$border-radius; }
 .maintenance-back { gap:tokens.$space-sm; }
+
+.eyebrow { display:flex; align-items:center; gap:tokens.$space-sm; color:tokens.$text-secondary; font-weight:600; font-size:tokens.$font-size-small; margin:0 0 tokens.$space-md; }
+.summary-card dl { grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:tokens.$space-md; }
+.summary-card .intervention-title { grid-column:1/-1; }
+.summary-card dt { color:tokens.$text-secondary; font-size:tokens.$font-size-small; }
+.record-source { margin-top:tokens.$space-lg; padding:tokens.$space-md; border:1px solid tokens.$border-color; border-radius:tokens.$border-radius; background:tokens.$content-background; }
+.record-source > summary { color:tokens.$navigation-active; font-weight:600; min-height:2.75rem; align-content:center; }
+.record-source section > h2 { font-size:1.125rem; }

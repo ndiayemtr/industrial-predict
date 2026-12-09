@@ -1,3 +1,4 @@
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -27,20 +28,20 @@ describe('Maintenance read-only detail', () => {
   async function open(url = '/maintenance/17') { h = await RouterTestingHarness.create(); c = await h.navigateByUrl(url, MaintenanceDetailComponent); await settle(); }
   function parents() { paths.forEach((path, index) => read(path).flush(data[index])); }
   async function loaded(url = '/maintenance/17', override = {}) { await open(url); read('maintenance/17').flush({ ...record, ...override }); parents(); await settle(); }
-  beforeEach(() => { TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'maintenance', children: MAINTENANCE_ROUTES }])] }); http = TestBed.inject(HttpTestingController); });
+  beforeEach(() => { TestBed.configureTestingModule({ providers: [{provide:ProfessionalAuthService,useValue:{canReadMaintenance:()=>false,canExecuteMaintenance:()=>false}},provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'maintenance', children: MAINTENANCE_ROUTES }])] }); http = TestBed.inject(HttpTestingController); });
   afterEach(() => { try { http.expectNone(req => req.method !== 'GET'); http.verify(); } finally { TestBed.resetTestingModule(); } });
 
   it('renders all 18 actual fields, null, empty text and zero without invented units', async () => {
     await loaded();
     expect(root().querySelector('h1')?.textContent).toBe('Détail intervention');
     expect([...root().querySelectorAll('section > h2')].map(title=>title.textContent)).toEqual([
-      'Description et diagnostic','Dates métier','Coût et indisponibilité déclarés','Informations de suivi','Rattachement industriel réel'
+      'Description et diagnostic','Dates métier','Coût et indisponibilité déclarés','Informations du dossier','Rattachement industriel réel'
     ]);
     expect([...root().querySelectorAll('[data-field]')].map(el => el.getAttribute('data-field')).sort()).toEqual(Object.keys(record).sort());
     expect(value('id')).toBe('17'); expect(value('equipment_id')).toBe('12'); expect(value('title')).toBe(record.title);
     expect(value('description')).toBe(record.description); expect(value('failure_code')).toBe('Texte vide'); expect(value('root_cause')).toBe('Non renseigné');
-    expect(value('cost')).toBe('0'); expect(value('downtime_minutes')).toBe('0'); expect(value('technician')).toBe('Équipe A');
-    expect(root().textContent).toContain('pas la preuve d’une prédiction IA'); expect(root().textContent).toContain('Aucune devise');
+    expect(value('cost')).toBe('0'); expect(value('downtime_minutes')).toBe('0 min'); expect(value('technician')).toBe('Équipe A');
+    expect(root().textContent).toContain('sans prédiction de panne implicite'); expect(root().textContent).toContain('Aucune devise');
     expect(root().querySelectorAll('h1')).toHaveLength(1); expect(root().querySelector('form,input,select,button')).toBeNull();
     expect(root().textContent).not.toMatch(/Supprimer|Modifier|Démarrer|Terminer/);
     const link = root().querySelector<HTMLAnchorElement>('.equipment-reference')!; link.focus(); expect(document.activeElement).toBe(link);
@@ -49,7 +50,7 @@ describe('Maintenance read-only detail', () => {
   it('emphasizes the actual title and groups the technician with administrative tracking without losing fields', async () => {
     await loaded(); expect(root().querySelector('h2#intervention-title')?.textContent).toBe(record.title);
     const tracking = root().querySelector('[aria-labelledby="tracking-title"]')!;
-    expect([...tracking.querySelectorAll('[data-field]')].map(e => e.getAttribute('data-field'))).toEqual(['technician', 'created_at', 'updated_at']);
+    expect([...tracking.querySelectorAll('[data-field]')].map(e => e.getAttribute('data-field'))).toEqual(['id', 'technician', 'created_at', 'updated_at']);
     expect(root().querySelector('[aria-labelledby="technician-title"]')).toBeNull(); expect(root().querySelectorAll('section.maintenance-detail')).toHaveLength(6);
     expect(root().querySelector('app-maintenance-badge.status-badge')?.textContent).toBe('Planifiée'); expect(root().querySelector('app-maintenance-badge.priority-badge')?.textContent).toBe('Critique');
   });
@@ -73,17 +74,17 @@ describe('Maintenance read-only detail', () => {
   });
   it('retains precise ISO offsets and never assigns UTC to naive administrative dates', async () => {
     await loaded(); const date = root().querySelector('[data-field="planned_at"] time')!;
-    expect(date.textContent).toBe('23/10/2026 à 12:00:00.123456 UTC'); expect(date.getAttribute('datetime')).toBe(record.planned_at);
-    expect(value('created_at')).toContain('23/10/2026 à 12:00:00.654321 (fuseau non fourni)'); expect(value('created_at')).not.toContain(record.created_at + 'Z');
+    expect(date.textContent).toBe('23/10/2026 à 12:00:00 UTC'); expect(date.getAttribute('datetime')).toBe(record.planned_at); expect(date.parentElement?.querySelector('code')?.textContent).toBe(record.planned_at);
+    expect(value('created_at')).toContain('23/10/2026 à 12:00:00 (fuseau non fourni)'); expect(value('created_at')).not.toContain(record.created_at + 'Z');
     expect(root().querySelector('[data-field="created_at"] code')?.textContent).toBe(record.created_at);
     expect(root().querySelector('[data-field="created_at"] details')?.hasAttribute('open')).toBe(false);
-    expect(value('updated_at')).toContain('12:00:00.000001 UTC'); expect(value('started_at')).toBe('Non renseignée');
+    expect(value('updated_at')).toContain('12:00:00 UTC'); expect(value('started_at')).toBe('Non renseignée');
   });
-  it.each([null, 0, 0.000001, 123456.789012, 1e25])('preserves cost %s without rounding or currency', async cost => {
-    await loaded('/maintenance/17', { cost }); expect(value('cost')).toBe(cost === null ? 'Non renseigné' : String(cost));
+  it.each([[null,'Non renseigné'], [0,'0'], [0.000001,'0,000001'], [123456.789012,'123\u202f456,789012'], [1e25,'10\u202f000\u202f000\u202f000\u202f000\u202f000\u202f000\u202f000\u202f000']])('preserves cost %s without rounding or currency', async (cost,expected) => {
+    await loaded('/maintenance/17', { cost }); expect(value('cost')).toBe(expected);
   });
   it.each([null, 0, 123456])('preserves declared minutes %s without calculation', async downtime_minutes => {
-    await loaded('/maintenance/17', { downtime_minutes }); expect(value('downtime_minutes')).toBe(downtime_minutes === null ? 'Non renseigné' : String(downtime_minutes));
+    await loaded('/maintenance/17', { downtime_minutes }); expect(value('downtime_minutes')).toBe(downtime_minutes === null ? 'Non renseigné' : downtime_minutes === 123456 ? '123\u202f456 min' : '0 min');
   });
   it.each(['preventive', 'corrective', 'predictive'])('renders actual type %s', async maintenance_type => {
     await loaded('/maintenance/17', { maintenance_type }); expect(value('maintenance_type')).toBe(c.typeLabels[maintenance_type as keyof typeof c.typeLabels]);

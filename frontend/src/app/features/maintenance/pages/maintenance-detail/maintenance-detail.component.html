@@ -1,4 +1,4 @@
-<app-page-header [title]="'Détail intervention'" description="Dossier de maintenance en consultation uniquement.">
+<app-page-header [title]="'Détail intervention'" description="Dossier de maintenance et suivi d’exécution.">
   <a class="maintenance-back" routerLink="/maintenance" [queryParams]="listQuery()" [fragment]="fragment() ?? undefined">Retour à la liste des interventions</a>
 </app-page-header>
 @let current = state();
@@ -10,15 +10,15 @@
   @if (differentContext()) {
     <p class="context-notice" role="status">Le rattachement réel de cette intervention diffère du contexte de retour. Celui-ci est conservé pour revenir à la liste.</p>
   }
-  <section class="maintenance-detail" aria-labelledby="intervention-title">
+  <section class="maintenance-detail summary-card" aria-labelledby="intervention-title">
+    <p class="eyebrow"><app-icon name="maintenance" /> Intervention #{{current.data.id}}</p>
     <dl>
       <div class="intervention-title" data-field="title"><dt>Titre de l’intervention</dt><dd><h2 id="intervention-title">{{ display(current.data.title) }}</h2></dd></div>
-      <div data-field="id"><dt>Identifiant de l’intervention</dt><dd>{{ current.data.id }}</dd></div>
       <div data-field="maintenance_type"><dt>Type déclaré</dt><dd>{{ typeLabels[current.data.maintenance_type] }}</dd></div>
       <div data-field="status"><dt>Statut</dt><dd><app-maintenance-badge kind="status" [value]="current.data.status" class="status-badge" /></dd></div>
       <div data-field="priority"><dt>Priorité</dt><dd><app-maintenance-badge kind="priority" [value]="current.data.priority" class="priority-badge" /></dd></div>
     </dl>
-    <p class="note">Le type « Prédictive » est une classification déclarée, pas la preuve d’une prédiction IA.</p>
+    @if(current.data.maintenance_type==='predictive'){<p class="note">Type déclaré par le dossier, sans prédiction de panne implicite.</p>}
   </section>
   @if (current.data.r102_origin; as origin) {
     <section class="maintenance-detail origin" aria-labelledby="origin-title">
@@ -28,12 +28,16 @@
       <a class="maintenance-back" routerLink="/predictions" [queryParams]="{company_id:origin.company_id,site_id:origin.site_id,equipment_id:origin.equipment_id,r102_id:origin.recommendation_id}" fragment="r102-record-title"><app-icon name="recommendations" /> Consulter la recommandation #{{ origin.recommendation_id }}</a>
     </section>
   }
+  @if (current.references.site.status === 'success') {
+    <app-maintenance-execution [maintenance]="current.data" [companyId]="current.references.site.data.company_id" (changed)="executionUpdated()" />
+  }
   <section class="maintenance-detail" aria-labelledby="diagnostic-title">
     <h2 id="diagnostic-title">Description et diagnostic</h2>
     <dl>@for (field of diagnosticFields; track field.key) {
       <div [attr.data-field]="field.key"><dt>{{ field.label }}</dt><dd class="text-value">{{ display(current.data[field.key]) }}</dd></div>
     }</dl>
   </section>
+  <details class="record-source"><summary>Données du dossier et détails techniques</summary>
   <section class="maintenance-detail" aria-labelledby="business-dates-title">
     <h2 id="business-dates-title">Dates métier</h2>
     <dl>@for (field of businessDates; track field.key) {
@@ -47,16 +51,21 @@
   </section>
   <section class="maintenance-detail" aria-labelledby="resources-title">
     <h2 id="resources-title">Coût et indisponibilité déclarés</h2>
+
     <dl>
-      <div data-field="cost"><dt>Coût déclaré</dt><dd>{{ display(current.data.cost) }}</dd></div>
-      <div data-field="downtime_minutes"><dt>Indisponibilité déclarée (minutes)</dt><dd>{{ display(current.data.downtime_minutes) }}</dd></div>
+      <div data-field="action_taken"><dt>Action consignée au dossier</dt><dd class="text-value">{{display(current.data.action_taken)}}</dd></div>
+      <div data-field="cost"><dt>Coût déclaré</dt><dd>{{ amount(current.data.cost) }}</dd></div>
+      <div data-field="downtime_minutes"><dt>Indisponibilité déclarée (minutes)</dt><dd>{{ minutes(current.data.downtime_minutes) }}</dd></div>
     </dl>
+    <details class="timestamp-source"><summary>Valeurs numériques sources</summary><code>Coût : {{display(current.data.cost)}} ; indisponibilité en minutes : {{display(current.data.downtime_minutes)}}</code></details>
     <p class="note">Aucune devise n’est fournie par l’API. Les minutes déclarées ne sont pas une durée calculée à partir des dates.</p>
   </section>
   <section class="maintenance-detail" aria-labelledby="tracking-title">
-    <h2 id="tracking-title">Informations de suivi</h2>
+    <h2 id="tracking-title">Informations du dossier</h2>
+    <p class="note">Le technicien historique est un texte du dossier ; il est distinct du responsable d’exécution affecté.</p>
     <dl>
-      <div data-field="technician"><dt>Technicien</dt><dd class="text-value">{{ display(current.data.technician) }}</dd></div>
+      <div data-field="id"><dt>Identifiant de l’intervention</dt><dd>{{current.data.id}}</dd></div>
+      <div data-field="technician"><dt>Technicien historique du dossier</dt><dd class="text-value">{{ display(current.data.technician) }}</dd></div>
       @for (field of administrativeDates; track field.key) {
       @let raw = current.data[field.key];
       <div class="timestamp" [attr.data-field]="field.key"><dt>{{ field.label }}</dt><dd>
@@ -65,6 +74,7 @@
       </dd></div>
     }</dl>
   </section>
+  </details>
   <section class="maintenance-detail" aria-labelledby="references-title">
     <h2 id="references-title">Rattachement industriel réel</h2>
     <dl>
@@ -87,7 +97,7 @@
           @case ('loading') { <app-loading-state message="Chargement de la référence réelle…" /> }
           @case ('error') { <app-error-state [title]="site.title" [message]="site.message" [retryable]="site.retryable" (retry)="retryReferences()" /> }
           @case ('success') {
-            <p>{{ referenceLabel(site.data) }}</p>
+            <a class="equipment-reference" [routerLink]="['/sites', site.data.id]" [queryParams]="{company_id:site.data.company_id}">{{ referenceLabel(site.data) }}</a>
           }
         }
       </dd></div>
@@ -98,7 +108,7 @@
           @case ('loading') { <app-loading-state message="Chargement de la référence réelle…" /> }
           @case ('error') { <app-error-state [title]="company.title" [message]="company.message" [retryable]="company.retryable" (retry)="retryReferences()" /> }
           @case ('success') {
-            <p>{{ referenceLabel(company.data) }}</p>
+            <a class="equipment-reference" [routerLink]="['/companies', company.data.id]">{{ referenceLabel(company.data) }}</a>
           }
         }
       </dd></div>
