@@ -1,5 +1,48 @@
 # Architecture - Industrial Predict AI
 
+## R102.5 — efficacité observée et preuves immuables (9 décembre 2026)
+
+MaintenanceEffectivenessService réutilise MaintenanceRecord/MaintenanceExecution,
+Equipment/Site/Company, Sensor/Measurement et le service P101 existant. Les cibles
+sont sélectionnées sur des fenêtres configurables (72 h avant/après par défaut,
+1..720 h), hors exécution et futur. La qualité, l’unité et les dix références
+quotidiennes exactes, la variance et le seuil appartiennent exclusivement à P101.
+Une source synthétique, non vérifiée ou non comparable impose INSUFFICIENT_DATA.
+Les quatre états d’efficacité agrègent les fractions d’anomalies par capteur,
+avec effectifs égaux ; ils n’établissent aucune causalité physique.
+
+Routes professionnelles : POST/GET `/api/v1/maintenance/{id}/effectiveness`,
+GET `/api/v1/maintenance/{id}/effectiveness/{evaluation_id}` ; historique paginé
+serveur de 20 lignes, tri par séquence décroissante. Session, origine et entreprise
+obligatoires ; lecture assets:read/measurements:read/predictions:read ; évaluation
+avec maintenance:write/predictions:analyze en plus. Aucun droit RBAC créé.
+
+Après les instantanés P101 en lecture seule, une transaction distincte verrouille
+MaintenanceRecord (FOR UPDATE), recontrôle état/dates/version/périmètre, alloue
+la séquence et ajoute l’évaluation. Autorisation fraîche avant commit, SQLSTATE
+de contention exposés en 409 sans retry. Une répétition produit une nouvelle ligne.
+Les instantanés de cibles sont distincts, pas un snapshot SQL global ; la disponibilité
+historique et la causalité ne sont pas attestées.
+
+Migration additive `r102_0006_effectiveness` après `r102_0005_execution` : table
+`maintenance_effectiveness`, FK RESTRICT et acteur membre de l’entreprise,
+séquence unique, version des règles, preuve JSONB et empreinte canonique SHA-256.
+Triggers d’immuabilité UPDATE/DELETE/TRUNCATE et cohérence de l’intervention ;
+empreinte recontrôlée à la lecture. Aucun backfill ou changement des données
+intervention/recommandation/événements/mesures. ACL uniquement sur les nouveaux
+objets : SELECT/INSERT table et USAGE séquence au rôle app existant.
+
+Angular distingue déclaré et observé ; timeline FIX-01 et détail par évaluation,
+identité autorisée actuelle et identifiant historique stable. Le parcours principal
+#8, l’évaluation n°3 et les preuves sont validés humainement. Les détails n°1/n°2,
+fermeture/focus, responsive/clavier complets et une nouvelle recette #9 restent
+non attestés. Aucune preuve d’efficacité physique sur les données synthétiques,
+restauration non testée et refus d’un membre actif en lecture seule non qualifié
+en DEV. Détails et autres limites : [R102.5](r102-5-effectiveness.md).
+
+La consolidation Git ne change ni schéma actif, ni ACL/RBAC, ni configuration,
+services ou données DEV. Les sections suivantes conservent l’architecture historique.
+
 ## R102.4-B — exécution et clôture Maintenance (9 décembre 2026)
 
 Le cycle explicite planned → in_progress → completed réutilise MaintenanceRecord.

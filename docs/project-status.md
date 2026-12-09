@@ -1,5 +1,96 @@
 # Industrial Predict AI - Project Status
 
+## Livraison finale R102.5 et FIX-01 — 9 décembre 2026
+
+**Parcours principal validé humainement dans Angular DEV réel.** L’utilisateur
+confirme : déclaré Résolu, observé Données insuffisantes, troisième évaluation
+réelle sur #8, conservation des précédentes et persistance après actualisation ;
+badges/boutons/sections harmonisés, timeline verticale et détail de l’évaluation
+n°3 ; fenêtres, critères, limitations, sources/preuves, versions des règles et
+de P101, acteur, identifiant technique, SHA-256, JSON et horodatages consultables.
+FIX-01 est visible après rechargement du document Angular.
+
+Le bundle publié reste `main-BG6VJKIY.js`, FastAPI PID **19804**, migration
+`r102_0006_effectiveness`, PostgreSQL 17.10, ACL/RBAC et historique conservés.
+Le hash/nom du bundle actif après ce dernier rechargement n’a pas été confirmé
+de nouveau par la console ; la visibilité de FIX-01 est attestée humainement.
+Consolidation Git autorisée, branche `codex/r102-5-effectiveness` conservée ;
+clôture effective à publication réussie dans main et identité local/distant vérifiée
+dans le compte rendu final. Aucun rebuild, redémarrage, SQL, migration ou
+republication pour cette consolidation ; aucune suite qualifiée relancée.
+
+Résultats historiques **séparés, sans addition** : 137 backend ciblés ; 163 Angular
+initiaux ; 47 Angular FIX-01 avec recouvrements. Qualification PostgreSQL/HTTPS,
+cascade CSS et publication documentées dans leurs rapports, sans total inter-suites.
+
+Réserves maintenues : restauration effective non testée ; aucune preuve physique
+d’efficacité avec les données synthétiques ; refus d’écriture par membre actif en
+lecture seule non testé en DEV (tests isolés) ; consultation manuelle n°1/n°2,
+fermeture du détail et restitution du focus non attestées ; responsive et clavier
+non entièrement qualifiés manuellement ; pas de nouvelle recette humaine #9 ;
+hash du bundle actif non relu après le dernier rechargement. Les réserves
+antérieures (Schannel, admission des courses, fixtures immuables, 12 attentes de
+routage et 13 intégrations SQLite anciennes) ne sont pas déclarées résolues.
+
+Bilans : [R102.5](r102-5-effectiveness.md), [FIX-01](r102-5-fix-01-ui.md),
+[publication](r102-5-fix-01-publication-check.md).
+Les sections suivantes sont l’historique des étapes antérieures, dont les attentes
+de validation sont remplacées uniquement dans les limites précisées ici.
+
+## R102.5 FIX-01 — publié, validation visuelle finale attendue
+
+Le retour humain sur #8 confirme Résolu / Données insuffisantes, création d’une
+troisième évaluation, conservation des deux précédentes et tri antéchronologique.
+FIX-01 corrige la sélection automatique peu perceptible : timeline verticale,
+détail explicite sous chaque entrée, numéro/date, preuves associées, fermeture et
+retour du focus. Le résumé du dernier résultat reste indépendant de l’historique
+consulté. Badges et boutons alignés sur Maintenance, fenêtres/critères/limites
+et sources réorganisés, nombre connu d’évaluations dérivé du contrat append-only.
+
+47 tests Angular ciblés réussis (efficacité 19, badges 15, exécution 13), contrôle
+de cascade Sass/DOM, un seul build local-auth et publication **main-BG6VJKIY.js**.
+76 ressources HTTPS vérifiées, health/readiness 200, frontend précédent sauvegardé.
+**FastAPI PID 19804 inchangé**, backend/configuration/TLS conformes aux empreintes.
+Aucun accès direct PostgreSQL, migration, ACL/RBAC ou évaluation modifiée ; aucun
+accès ADMIN, commit, merge ou push. La session authentifiée n’était pas disponible
+dans le navigateur de contrôle : rendu privé et responsive graphique complet
+restent à l’utilisateur. [Rapport et recette FIX-01](r102-5-fix-01-ui.md).
+
+## R102.5 — activé en DEV, validation humaine attendue, 9 décembre 2026
+
+Implémentation sur `codex/r102-5-effectiveness`, depuis main propre
+`d98ec4032a3bd88721cdc51913c64af7ff1b6607`, égal à la référence locale origin/main
+lors du contrôle initial (sans fetch). Worktree ADMIN conservé.
+Trois routes Maintenance, agrégation de preuves P101 et fiche Angular intégrée ;
+quatre états observés, déclaration de clôture distincte, historique versionné,
+preuves et acteur, absence de faux succès pour les données insuffisantes.
+
+Après autorisation explicite, sauvegarde vérifiée (33 tables, catalogue complet,
+lecture intégrale), migration additive `r102_0006_effectiveness` appliquée et ACL
+sur les nouveaux objets seulement. Aucun nouveau droit RBAC. PostgreSQL 17.10
+conservé, FastAPI redémarré une fois avec le lanceur existant : PID 11040 → 19804.
+Bundle `main-R4WRELS5.js` publié ; 76 ressources HTTPS vérifiées par empreinte/MIME.
+Health et readiness locale/plateforme : 200. Configuration, TLS, droits, données
+historiques et worktree ADMIN préservés. Aucun commit, merge ou push.
+Qualification finale : **137 tests backend ciblés**, **163 tests Angular** sur
+quatre fichiers exécutés séquentiellement ; résultats séparés, sans addition des
+reprises. Ces suites n’ont pas été relancées pour l’activation ; aucun nouveau
+build. Initial 730,56 ko, fiche Maintenance différée 69,36 ko, budgets inchangés.
+La qualification détaillée et les limites figurent dans le
+[rapport R102.5](r102-5-effectiveness.md). Qualification PostgreSQL/HTTPS ciblée :
+évaluations #1/#2 sur intervention #8, #3 sur #9, toutes INSUFFICIENT_DATA ;
+persistance, historique, empreintes, immutabilité, ACL et isolation vérifiés.
+Admission par session technique éphémère sur le compte existant, supprimée après
+les contrôles ; aucune connexion humaine par mot de passe revendiquée. Aucun
+compte actif de lecture seule disponible pour qualifier ce refus en DEV ; les
+tests isolés le couvrent, sans changement de RBAC. **La recette Angular réelle
+humaine reste à l’utilisateur ; elle n’est pas déclarée validée.**
+
+Limite métier déterminante : P101 exige dix références quotidiennes exactes et
+une provenance vérifiée. La recette synthétique actuelle ne qualifie pas des
+mesures physiques ; elle produit `INSUFFICIENT_DATA` pour R102.5. Une fenêtre de
+72 h sélectionne les cibles, sans réduire l’historique exigé par P101.
+
 ## Livraison finale — R102.4-B, 9 décembre 2026
 
 Cycle Maintenance planned → in_progress → completed intégré à la fiche existante,

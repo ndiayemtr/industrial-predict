@@ -1,5 +1,66 @@
 # Frontend Architecture - Industrial Predict AI
 
+## R102.5 et FIX-01 — validation humaine finale du parcours principal
+
+Le 09/12/2026, l’utilisateur confirme sur #8 le déclaré Résolu, l’observé Données
+insuffisantes, la création de l’évaluation n°3, la conservation des précédentes
+et la persistance après actualisation. Badges, boutons/sections, timeline et
+ouverture du détail n°3, fenêtres, critères/limitations, acteur et toutes les
+sources (versions, ID technique, SHA-256, JSON, horodatages) sont validés.
+FIX-01 est visible après rechargement réel du document ; aucune nouvelle lecture
+console du hash du bundle actif n’est fournie après ce dernier rechargement.
+
+La fermeture/focus et les détails n°1/n°2 ne sont pas attestés manuellement ;
+responsive et clavier restent non entièrement qualifiés, sans nouvelle recette
+humaine #9. Les tests correspondants restent des preuves automatisées. Les
+campagnes 163 Angular initiales et 47 FIX-01 restent séparées avec recouvrements,
+aucune somme ni nouvelle exécution lors de la consolidation. Bundle publié
+`main-BG6VJKIY.js` conservé, sans rebuild/republication. [Bilan](r102-5-effectiveness.md).
+Les attentes de recette décrites ci-dessous sont historiques et ne sont levées
+que pour ce parcours explicitement confirmé.
+
+## R102.5 FIX-01 — consultation par timeline
+
+`MaintenanceEffectivenessComponent` distingue désormais dernier résultat connu,
+page d’historique et détail explicitement ouvert (`latest`, `history`, `openId`,
+`selected`). Une lecture de détail peut être annulée sans perdre l’historique ;
+les réponses obsolètes sont rejetées. Le panneau inline est nommé, ouvrable et
+refermable avec retour du focus. `sequence` est le numéro utilisateur cohérent ;
+`id` est conservé dans les sources techniques. Le total connu provient de la
+séquence maximale de la première page, selon le contrat immuable existant,
+sans nouveau champ/endpoint backend. La pagination reste serveur.
+
+Le badge Maintenance existant est étendu aux quatre résultats observés. Les
+autres statuts, priorités et résultats déclarés gardent leurs tons. Icône SVG
+refresh ajoutée au catalogue existant, boutons/mixins et tokens Maintenance
+réutilisés. Sources structurées et JSON secondaire repliable, grille à une
+colonne sous 40 rem. 47 tests ciblés et cascade CSS qualifiés ; un seul build,
+`main-BG6VJKIY.js` publié, 76 assets HTTPS. Aucune UI indépendante ni mock réel.
+Validation visuelle authentifiée et responsive complet toujours humaine.
+[Détails FIX-01](r102-5-fix-01-ui.md).
+
+## Efficacité Maintenance — R102.5 activé en DEV (9 décembre 2026)
+
+La fiche existante compose `MaintenanceEffectivenessComponent` uniquement pour
+une intervention clôturée et après résolution de son entreprise réelle. Le bloc
+sépare résultat déclaré de clôture et observation P101, permet les fenêtres
+avant/après et présente indicateurs, critères, limites et historique paginé.
+Contrats/parseurs `maintenance-effectiveness.model.ts`, opérations professionnelles
+history/detail/evaluate et transport sécurisé existant ; permissions fraîches,
+reçus validés et réponses obsolètes rejetées. Données insuffisantes : message
+neutre, jamais un toast de réussite. Aucun mock ou preview dans l’application.
+
+Tokens/mixin d’actions, loading/error, notifications et identités sont réutilisés.
+Une colonne à 640 px, tableau défilable au clavier et preuves repliables.
+163 tests Angular ciblés réussis sur quatre fichiers. Le build déjà validé
+`main-R4WRELS5.js` est publié après autorisation ; ses 76 ressources HTTPS et les
+réponses réelles acceptées par les parseurs Angular sont vérifiées. Aucun nouveau
+build ou relancement intégral des suites lors de l’activation. Cette validation
+technique ne remplace pas la recette humaine dans Angular DEV réel, attendue de
+l’utilisateur. Architecture backend,
+preuves immuables, contraintes P101 et plan DEV dans
+[R102.5](r102-5-effectiveness.md).
+
 ## Parcours Maintenance exécuté — R102.4-B (9 décembre 2026)
 
 MaintenanceDetailComponent compose MaintenanceExecutionComponent après résolution

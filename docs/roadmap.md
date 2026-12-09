@@ -1,5 +1,65 @@
 # Industrial Predict AI - Roadmap
 
+## Livraison finale R102.5 et FIX-01 — parcours principal validé
+
+- [x] Évaluation explicite d’une intervention clôturée, preuves P101 conservées,
+  quatre états observés et historique immuable ; aucun détecteur indépendant.
+- [x] Activation DEV autorisée : migration `r102_0006_effectiveness`, ACL limitées
+  aux nouveaux objets, preuves de sauvegarde et qualification ciblée conservées.
+- [x] Recette humaine #8 : déclaré Résolu / observé Données insuffisantes,
+  troisième évaluation, conservation et persistance des précédentes, timeline,
+  badges/actions/sections, détail n°3 et consultation complète des preuves.
+- [x] FIX-01 visible après rechargement ; bundle publié `main-BG6VJKIY.js`, PID
+  FastAPI 19804 conservés. Hash du bundle actif après ce rechargement non relu
+  en console, sans remettre en cause la visibilité fonctionnelle attestée.
+
+Consolidation et publication GitHub autorisées sans force-push, main par avance
+rapide, branche R102.5 et worktree ADMIN conservés. Clôture effective après
+publication et vérification de l’identité des hashes local/distant. Aucun nouveau
+build, test global, accès SQL ou changement DEV pendant cette consolidation.
+
+Réserves : restauration non testée ; pas d’efficacité physique démontrée avec
+les données synthétiques ; refus par compte actif de lecture seule non testé en
+DEV (isolé couvert) ; consultation n°1/n°2, fermeture/focus, responsive/clavier
+complets non attestés manuellement ; pas de nouvelle recette humaine #9 ; autres
+réserves historiques conservées. [Bilan final](r102-5-effectiveness.md).
+
+### Suite métier déjà inscrite, sans démarrage
+
+Dans « Écrans métier restant à implémenter », **Equipment monitoring** est le
+premier écran encore non livré, avant Alerts, Analytics et Predictive insights.
+La roadmap ne définit pas de R102.6 ni d’ordre prioritaire formel supplémentaire.
+La disponibilité/provenance/qualité des mesures et la qualification industrielle
+P101 restent des prérequis transversaux. Aucun chantier suivant n’est ouvert
+par la clôture R102.5. Les sections ci-dessous conservent l’historique.
+
+## R102.5 FIX-01 — frontend publié, recette humaine attendue
+
+Consultation explicite par entrée de timeline, détail ouvrable/refermable avec
+preuves et focus, badges Maintenance harmonisés et actions primaire/secondaire.
+47 tests Angular ciblés réussis, un seul build publié `main-BG6VJKIY.js`, 76 assets
+HTTPS vérifiés. Backend PID 19804 conservé, aucun accès direct à PostgreSQL,
+migration, permission ou évaluation modifiée. Validation initiale humaine #8
+acquise (déclaré/observé, troisième évaluation, conservation/tri) ; nouveau rendu
+FIX-01 et responsive graphique à valider. Aucun commit, merge ou push.
+[Dossier FIX-01 et recette](r102-5-fix-01-ui.md).
+
+## R102.5 activé en DEV — recette humaine attendue, 9 décembre 2026
+
+Évaluation explicite de l’efficacité depuis la fiche Maintenance clôturée,
+réutilisant P101 sans changer ses règles. Branche `codex/r102-5-effectiveness`,
+base propre `d98ec4032a3bd88721cdc51913c64af7ff1b6607` ; aucun autre chantier ouvert.
+Historique append-only, preuves figées, comparaison déclaré/observé et fenêtres
+configurables activés après autorisation explicite. Sauvegarde PostgreSQL vérifiée,
+migration `r102_0006_effectiveness` appliquée ; ACL uniquement sur les nouveaux
+objets. FastAPI PID 19804, bundle `main-R4WRELS5.js`, 76 ressources HTTPS conformes.
+Trois évaluations `INSUFFICIENT_DATA` conservées sur #8/#9 ; données historiques,
+permissions et worktree ADMIN préservés. Aucun commit, merge ou push.
+**Recette fonctionnelle et visuelle humaine en attente du retour utilisateur.**
+Le fournisseur DEV synthétique ne peut établir une efficacité physique :
+abstention explicite tant que les preuves physiques sont indisponibles.
+Voir [architecture, qualification et opérations proposées](r102-5-effectiveness.md).
+
 ## Livraison finale — R102.4-B, 9 décembre 2026
 
 Cycle d'exécution/clôture, affectation éligible, audit immuable et concurrence
