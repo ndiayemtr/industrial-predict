@@ -1,5 +1,17 @@
 # Industrial Predict AI - Roadmap
 
+## Livraison finale — R102.4-B, 9 décembre 2026
+
+Cycle d'exécution/clôture, affectation éligible, audit immuable et concurrence
+qualifiés ; recettes humaines #8/#9 completed. Harmonisation Maintenance terminée,
+Actualiser/dates/badges/tri/fiche #9/historique/provenance validés humainement le
+09/12. #8 après le dernier fix et responsive complet restent non qualifiés
+visuellement. Clôture à publication main et hashes local/distant identiques ;
+[rapport final et réserves](r102-4-b-execution.md). Aucun nouveau chantier ouvert.
+
+### Historique R102.4-A et préparation R102.4-B
+
+
 ## Livraison actuelle — R102.4-A
 
 - [x] Création explicite d'une intervention `planned` depuis `ACTION_REQUIRED`.
@@ -19,9 +31,14 @@ inter-suites. Les 76 ressources du build final sont vérifiées en HTTPS.
 La dernière inspection visuelle des corrections finales n'est pas déclarée faite.
 Voir [statut actuel](project-status.md) et [rapport détaillé](r102-4-a-intervention.md).
 
-**R102.4-B n'est pas commencé** : l'exécution et la clôture des interventions
-nécessitent une mission distincte. Aucune ouverture de chantier pour les limites
-préexistantes : restauration réelle non testée, 12 attentes de routage en échec,
+**R102.4-B est activé techniquement sur codex/r102-4-b, sans commit** :
+migration r102_0005_execution, correctif d'éligibilité postgresql/b2b, qualification
+SQL et HTTP concurrente, backend désormais PID 11040 et bundle UI final main-IV5NHQKY.js publié après
+un build unique. Recettes humaines #8/#9 completed/RESOLVED, deux événements
+chacune ; nouvelle harmonisation Maintenance publiée, validation visuelle finale
+attendue. Tri serveur corrigé avant pagination ; aucun changement de données. Voir [rapport](r102-4-b-execution.md). Aucune ouverture de chantier pour
+les limites : restauration réelle non testée, admission synthétique du harnais,
+fixtures de qualification immuables conservées, 12 attentes de routage préexistantes,
 13 tests SQLite bloqués, révocation Schannel, simplification du démarrage/arrêt DEV.
 Les sections ci-dessous retracent les livraisons historiques et leurs réserves.
 

@@ -1,5 +1,61 @@
 # Architecture - Industrial Predict AI
 
+## R102.4-B — exécution et clôture Maintenance (9 décembre 2026)
+
+Le cycle explicite planned → in_progress → completed réutilise MaintenanceRecord.
+Le suivi compagnon `maintenance_execution` est unique par intervention ; version 1
+au démarrage puis 2 à la clôture, responsable, acteurs, dates réelles serveur et
+résultat/compte rendu. `maintenance_execution_events` conserve les transitions,
+payloads et auteurs, avec unicité (maintenance_id, version). La migration additive
+`r102_0005_execution` succède à `r102_0004_intervention`, sans backfill des anciens
+dossiers ni modification des versions AUTH/RBAC et ADMIN. Aucun downgrade
+destructif automatique de l'audit.
+
+Routes spécifiques du runtime professionnel, avant les routes génériques :
+GET/POST `/api/v1/maintenance/{id}/execution` et
+GET `/api/v1/maintenance/{id}/execution-assignees?page=...`.
+MaintenanceExecutionService reçoit la session et l'entreprise explicites ; le
+runtime vérifie le rattachement Maintenance → Equipment → Site → Company et les
+permissions fraîches. Consultation assets:read ; écriture et liste de responsables
+requièrent aussi maintenance:write. Aucun droit ajouté et aucune autorisation
+industrielle implicite à la session plateforme.
+
+Responsable : compte actif, appartenance active à la même entreprise, rôle
+technician/company_admin, grants effectifs assets:read et maintenance:write.
+Le filtrage précède les verrous, puis l'éligibilité est revérifiée sous verrou.
+La source d'identité/permission reste celle du magasin de sessions : requêtes
+PostgreSQL directes verrouillées en mode postgresql, fonctions b2b_lock dans le
+mode b2b prévu. Mode inconnu ou erreur de résolution : refus, sans fallback.
+Identité et droits de l'acteur sont réévalués avant commit.
+
+Le service sérialise sur l'intervention, vérifie expected_version et enregistre
+MaintenanceRecord, état et événement dans une seule transaction. Dates UTC et
+auteurs sont serveur ; compte rendu/actions requis à la clôture, résultat explicite
+RESOLVED/PARTIALLY_RESOLVED/UNRESOLVED, durée et coût facultatifs validés sans
+devise inventée. Historique immuable, FK d'entreprise/affectation, transition
+unique et contraintes différées de cohérence empêchent un état sans son événement,
+une double clôture ou la réécriture des métadonnées de démarrage. Les routes CRUD
+Maintenance restent fermées en écriture dans ce parcours ; pas de contournement.
+Les anciens dossiers sans état qualifié ne sont pas dotés d'un historique fictif.
+
+La concurrence PostgreSQL réelle qualifiée montre une seconde transaction bloquée
+par la première, puis un gagnant commité et un conflit du perdant. Les courses
+HTTPS ont aussi un 200/un 409 par transition, avec admission synthétique par Bearer
+sur identités existantes ; elles ne qualifient pas le login par mot de passe.
+Les états et instantanés R102 ainsi que les liens d'origine restent inchangés :
+clôturer Maintenance ne clôture pas automatiquement une recommandation.
+
+La liste professionnelle Maintenance utilise created_at DESC, id DESC **avant**
+OFFSET/LIMIT ; la correction porte sur cette ressource seulement, sans changement
+de filtres ou d'isolation. Qualification, validation humaine et réserves :
+[rapport R102.4-B](r102-4-b-execution.md). Restauration non testée, Schannel,
+UNRESOLVED sans recette humaine, trois fixtures immuables conservées, responsive
+et #8 après dernier correctif non spécifiquement validés ; 12 attentes de routage
+et 13 tests SQLite préexistants restent documentés sans résolution nouvelle.
+
+### Architecture précédente : création d'intervention
+
+
 ## R102.4-A — intervention traçable depuis une décision (8 décembre 2026)
 
 Le parcours actuel s'appuie sur R102.2/R102.3 : depuis `ACTION_REQUIRED`, un POST

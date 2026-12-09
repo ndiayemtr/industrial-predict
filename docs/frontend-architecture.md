@@ -1,5 +1,62 @@
 # Frontend Architecture - Industrial Predict AI
 
+## Parcours Maintenance exécuté — R102.4-B (9 décembre 2026)
+
+MaintenanceDetailComponent compose MaintenanceExecutionComponent après résolution
+du rattachement réel à l'entreprise. ProfessionalAuthService expose les opérations
+read/assignees/write via le transport professionnel FastAPI existant : Bearer,
+X-Company-ID, origine, no-store et requêtes same-origin. Les contrôles assets:read
+et maintenance:write, les générations de session/entreprise et l'annulation des
+réponses tardives préservent la séparation plateforme/entreprise. Aucun appel
+supplémentaire pour résoudre des identités ; labels autorisés et fallback existant.
+
+Modèles MaintenanceExecution stricts : clés exactes, versions, états, dates UTC,
+acteurs, payload et cohérence de l'historique validés. Une écriture ne réussit
+visuellement qu'après reçu API conforme à l'action, à l'acteur, au responsable ou
+aux données de clôture demandées. Pas de succès optimiste, toast doublé ou retry
+POST automatique. Une erreur 409 reste un conflit à relire ; les sessions expirées
+conservent leur traitement professionnel, sans confusion avec la session plateforme.
+
+Démarrage : sélection obligatoire parmi tous les responsables éligibles paginés,
+contrôles de pages cachés seulement sur une page unique, relecture puis confirmation.
+Clôture : compte rendu, actions, résultat, indisponibilité déclarée et coût ; erreurs
+par champ, compteurs Unicode, champs facultatifs distincts, relecture puis confirmation.
+Le parser de coût accepte les espaces de milliers ordinaires/insécables/fines,
+conserve le number attendu et refuse les formats ambigus ou les pertes de précision.
+L'affichage groupe les montants sans arrondi imposé ou devise supposée. La durée
+d'indisponibilité n'est pas calculée à partir des dates réelles.
+
+La fiche distingue responsable affecté et technicien historique, affiche des blocs
+structurés et une timeline avec auteur/date/transition et compteur. Les champs
+sources distincts restent accessibles dans les détails techniques. Les liens
+Maintenance/R102, équipement, site et entreprise restent bornés au contexte vérifié.
+Terminé/annulé : lecture seule, sans transition de réouverture ajoutée.
+
+Le badge partagé donne planned warning, in_progress info, completed success ;
+priorités supportées et résultats ont leurs tons sémantiques Nebular. Tokens,
+IconComponent, UserIdentityPipe, mixin navigation-action et toast existants sont
+réutilisés ; pas de changement du Shell ni des styles globaux. Le bouton Actualiser
+utilise primary/refresh-button ensemble : la variante globale impose du blanc au
+texte ; le fond primaire local évite le blanc sur blanc. Loading/disabled et focus
+restent accessibles. La pagination liste reste serveur, ordre created_at DESC puis
+id DESC, sans tri local d'une page.
+
+maintenanceTime est partagé par liste, fiche et historique : UTC à la seconde dans
+le texte métier, sans arrondir. ISO complets dans datetime et détails sources,
+fractions de filtrage conservées ; date sans fuseau toujours distinguée explicitement.
+Les grilles responsives, contrôles et région de tableau au clavier sont implémentés
+et testés au niveau DOM/CSS ; la qualification visuelle responsive complète n'est
+pas acquise. Le retour humain du 09/12 confirme Actualiser, dates UTC, badges, tri,
+fiche #9, historique/provenance ; pas de revue spécifique #8 après le dernier fix.
+
+Résultats séparés : Angular initial 168 ; UI-01 par fichier 58/69/12/26/11 ;
+UI-FIX-01 167. Aucun total inter-campagnes. Recettes humaines #8/#9 completed avec
+deux événements ; UNRESOLVED reste uniquement automatisé. Voir le
+[rapport final](r102-4-b-execution.md), y compris les réserves de qualification.
+
+### Parcours précédent : création depuis R102.4-A
+
+
 ## Parcours R102/Maintenance actif — R102.4-A
 
 Dans l'application professionnelle existante, le détail de recommandation compose

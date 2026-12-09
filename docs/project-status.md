@@ -1,5 +1,104 @@
 # Industrial Predict AI - Project Status
 
+## Livraison finale — R102.4-B, 9 décembre 2026
+
+Cycle Maintenance planned → in_progress → completed intégré à la fiche existante,
+affectation éligible et droits entreprise conservés, clôture explicite et audit
+immuable. Migration r102_0005_execution déjà qualifiée et active ; concurrence SQL
+réelle et HTTP avec gagnant commité, conflits de version et unicité d'événement.
+Tri Maintenance corrigé avant pagination ; harmonisation UI et correctifs Actualiser/
+dates métier terminés, sources ISO et précision des filtres conservées.
+
+Recettes humaines #8/#9 réalisées le 08/12 : completed, version 2, RESOLVED,
+responsable utilisateur 1, deux événements chacune, liens R102 intacts. Validation
+visuelle du 09/12 : Actualiser lisible/contrasté, dates à la seconde UTC, badges,
+tri décroissant, fiche #9, historique et provenance satisfaisants. Pas de validation
+humaine spécifique de #8 après le dernier correctif ni de responsive complet.
+
+Résultats conservés séparément : 62 backend et 168 Angular initiaux ; 69 cas backend
+FIX-01 ; 13 groupes PostgreSQL et 5 groupes HTTP ; UI-01 backend 15, Angular par
+fichier 58/69/12/26/11 ; UI-FIX-01 Angular 167. Ne pas additionner ces campagnes.
+DEV : PID 11040, main-ZILWHRWJ.js, 76 ressources HTTPS précédemment vérifiées.
+Aucun nouveau test, build, accès SQL, processus ou déploiement lors de consolidation.
+
+**Clôture effective à la publication sur main du commit contenant ce bilan et à
+l'identité vérifiée des hashes local/distant.** Voir le [rapport final](r102-4-b-execution.md).
+
+Réserves maintenues : restauration non testée, Schannel, login mot de passe non
+qualifié lors des courses HTTP, UNRESOLVED automatisé seulement, trois fixtures
+immuables conservées, responsive non qualifié visuellement, #8 non revue après
+UI-FIX-01, 12 attentes de routage en échec et 13 tests SQLite bloqués antérieurs.
+
+## Historique de livraison avant consolidation
+
+
+## R102.4-B-UI-01 — publié, validation visuelle finale attendue
+
+Recettes humaines du 08/12/2026 : #8 et #9 completed, version 2, RESOLVED,
+responsable utilisateur 1, deux événements chacune ; arrêts déclarés 60/120 min,
+coûts 25000/50000 sans devise. Données et liens R102 contrôlés en lecture seule,
+strictement conservés avant/après publication. UNRESOLVED couvert automatiquement,
+pas réalisé humainement.
+
+Harmonisation Maintenance : badges, liste/dates/filtres, fiche et détails sources,
+formulaires/confirmations, validation précise et coût avec espaces de milliers,
+notifications et timeline. Seul correctif backend : tri created_at DESC, id DESC
+avant pagination, qualifié sur PostgreSQL READ ONLY. Tests ciblés Angular par
+fichier : liste 58, fiche 69, exécution 12, présentation 26, badges 11 ; backend 15.
+Résultats séparés, sans addition avec les suites antérieures.
+
+Un build final publié main-IV5NHQKY.js, 76 ressources HTTPS vérifiées ; ancien
+build sauvegardé. FastAPI PID 11040 après le seul redémarrage nécessaire au tri ;
+health/readiness 200. Aucune écriture PostgreSQL, migration, permission ou TLS
+modifié ; sources toujours non commitées. Nouvelle UI et responsive à valider
+humainement. Voir [rapport](r102-4-b-execution.md).
+
+### Historique FIX-01 et activation
+
+## R102.4-B-FIX-01 — activé techniquement, recette humaine attendue
+
+Le 8 décembre 2026, l'éligibilité reprend le mode de verrouillage du magasin de
+sessions : SQL direct qualifié en postgresql, fonctions existantes en b2b, refus
+sans fallback en cas d'erreur. 69 cas backend distincts ciblés réussis (dont un
+rendu offline relancé seul avec son chemin d'import). 13 contrôles PostgreSQL
+réels réussis ; démarrage et clôture concurrents avec attente constatée et gagnant
+réellement commité. Deux courses HTTPS : un 200/un 409 par transition, événement
+unique, admission par sessions synthétiques éphémères sur comptes existants.
+Migration déjà appliquée r102_0005_execution non rejouée ; sauvegarde intacte,
+restauration non testée. Backend PID 8688 ; candidat main-YOJZYQBW.js publié sans
+rebuild ; 76 ressources HTTPS vérifiées. #8/#9 planned sans événement et liens
+R102 préservés. Aucun changement de permission/configuration/TLS ni commit.
+Trois fixtures commitées immuables de qualification conservées, fixture vide et
+sessions nettoyées. Recette visuelle et transitions #8/#9 réservées à l'utilisateur.
+Voir [rapport](r102-4-b-execution.md#r1024-b-fix-01--correction-et-reprise-réussie-8-décembre-2026).
+
+### Historique de la première tentative d'activation
+
+### R102.4-B — activation initialement arrêtée sur incompatibilité de verrouillage
+
+Le 8 décembre 2026, sauvegarde vérifiée puis migration `r102_0005_execution`
+appliquée. La qualification a rencontré l'appel inconditionnel à b2b_lock alors
+que le DEV utilise le mode postgresql sans ce schéma. Aucun correctif de code,
+redémarrage ni publication. Les fixtures créées ont été nettoyées de façon ciblée ;
+0 suivi/événement, #8/#9 toujours planned, empreintes métier initiales conservées.
+La concurrence PostgreSQL/HTTP n'est pas qualifiée. Le backend et le bundle restent
+R102.4-A (PID 1132, main-AYCJCB5C.js). Reprise après correction ciblée, sans rejouer
+la migration. Voir [compte rendu](r102-4-b-execution.md#qualification-et-activation-dev--arrêt-contrôlé-du-8-décembre-2026).
+
+### R102.4-B — état initial avant activation
+
+Sur `codex/r102-4-b`, base main `78ac4c026030663bde134f8abc8df54442cf16bc` :
+cycle Maintenance planned → in_progress → completed intégré dans la fiche existante,
+affectation éligible, dates/acteurs serveur, compte rendu/résultat, version et audit.
+Au stade de développement, migration `r102_0005_execution` préparée, non appliquée ; aucun changement DEV,
+permissions, #8/#9 ou worktree ADMIN. Backend : 62 tests ciblés, puis 4 cas de
+contention complémentaires, 1 contrat HTTP et 2 contrôles UTC/persistance
+(relevant en partie de tests déjà exécutés) ; Angular : 168 tests ciblés ; résultats séparés et
+sans addition. Un candidat local-auth construit une seule fois, non publié.
+La qualification PostgreSQL réelle et la recette humaine restent à autoriser ;
+R102.4-A demeure le DEV actif. Aucun commit, merge ou push pour ce lot.
+Voir [rapport R102.4-B](r102-4-b-execution.md).
+
 ## État consolidé — R102.4-A, 8 décembre 2026
 
 R102.4-A permet la création explicite d'une intervention réelle `planned` depuis
@@ -52,7 +151,7 @@ requalifier ici ; **13 anciens tests d'intégration SQLite bloqués et hors
 périmètre**. Un seul manifeste P101 est actif, l'ancienne cible #29 n'est pas
 réanalysable dans ce manifeste. Démarrage/arrêt DEV simplifié reporté. Les contrôles
 DOM/styles finaux ne remplacent pas une inspection réelle de tous les viewports.
-R102.4-B (exécution/clôture) n'est pas commencé.
+R102.4-B est désormais implémenté en branche, sans activation DEV (voir ci-dessus).
 
 ## Historique consolidé — R102.3-B et USER-IDENTITY-01
 
