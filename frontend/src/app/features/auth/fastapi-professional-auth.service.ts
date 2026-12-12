@@ -256,7 +256,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
 
   readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0
-      || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)
+      || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard|equipment-monitoring)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)
         && !/^\/api\/v1\/equipments\/[1-9]\d*\/predictions(?:\?[^#]*)?$/.test(path))) {
       return throwError(() => this.failure(403));
     }

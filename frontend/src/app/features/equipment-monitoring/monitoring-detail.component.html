@@ -1,0 +1,157 @@
+@let s = state();
+@if (s.status === 'loading') {
+  <app-page-header title="Surveillance de l’équipement" description="Chargement des observations et dossiers associés." />
+  <app-loading-state message="Chargement de l’équipement et de ses observations…" />
+}
+@if (s.status === 'error') {
+  <app-page-header title="Surveillance de l’équipement"><a class="action-button" routerLink="/equipment-monitoring">Retour à la surveillance</a></app-page-header>
+  <app-error-state title="Équipement indisponible" [message]="s.message" [retryable]="true" (retry)="retry()" />
+}
+@if (s.status === 'success') {
+  @let d = s.data; @let e = d.equipment;
+  <app-page-header [title]="e.name" [description]="e.code + ' · Surveillance des équipements'">
+    <a class="action-button" routerLink="/equipment-monitoring" [queryParams]="{company_id: d.company_id}">Retour à la liste</a>
+    <a class="action-button" [routerLink]="['/equipments', e.id]" [queryParams]="context(d)">Fiche équipement</a>
+  </app-page-header>
+  <div class="equipment-context">
+    <div><span class="context-label">Site industriel</span><a [routerLink]="['/sites', e.site_id]" [queryParams]="{company_id: d.company_id}">{{ e.site_name }}</a></div>
+    <div class="signals"><span class="badge" [class.badge-alert]="e.analysis_state === 'ANOMALY'">{{ label(e.analysis_state) }}</span>
+      @if (e.action_required) { <span class="badge badge-warning">Action de maintenance requise</span> }
+    </div>
+    <div><span class="context-label">Dernière mesure disponible</span><time [attr.datetime]="e.last_measured_at">{{ compactTime(e.last_measured_at) }}</time></div>
+  </div>
+  <section class="kpis detail-kpis" aria-label="Synthèse du dossier de surveillance">
+    <app-dashboard-kpi-card label="Capteurs associés" [value]="d.sensors.length" temporalScope="État actuel" />
+    <app-dashboard-kpi-card label="Témoins d’analyse enregistrés" [value]="d.analysis_total" temporalScope="État actuel" information="Plusieurs témoins peuvent porter sur une même observation." />
+    <app-dashboard-kpi-card label="Recommandations enregistrées" [value]="d.recommendation_total" temporalScope="État actuel" />
+    <app-dashboard-kpi-card label="Interventions associées" [value]="d.intervention_total" temporalScope="État actuel" />
+  </section>
+  @for (warning of d.metadata_warnings; track warning) { <p class="notice" role="status">{{ warning }}</p> }
+  <nb-tabset class="monitoring-tabs" appMonitoringTabs (changeTab)="tabChanged($event)">
+    <nb-tab tabId="overview" tabTitle="Vue d’ensemble" [active]="selectedTab() === 'overview'">
+      <div class="overview-grid">
+        <section class="surface"><header class="section-header"><h2>Situation observée</h2></header>
+          <dl class="fact-grid">
+            <div><dt>Résultat disponible</dt><dd>{{ label(e.analysis_state) }}</dd></div>
+            <div><dt>Couverture d’analyse</dt><dd>{{ e.analyzed_sensor_count }} / {{ e.sensor_count }} capteur(s) avec témoin enregistré</dd></div>
+            <div><dt>Dernier témoin enregistré</dt><dd>{{ compactTime(e.last_analyzed_at) }}</dd></div>
+            <div><dt>Maintenance</dt><dd>{{ e.action_required ? 'Action requise identifiée' : 'Aucune action ouverte identifiée' }}</dd></div>
+          </dl>
+          <p class="scope-note">Les résultats concernent des observations datées. L’absence d’anomalie sur les données analysées ne prouve pas la santé physique de l’équipement.</p>
+        </section>
+        <section class="surface"><header class="section-header"><h2>Dernière observation disponible</h2></header>
+          @if (e.last_measurement_id !== null) {
+            <p class="reading-value">{{ displayValue(e.last_value) }} <span>{{ e.last_unit }}</span></p>
+            <p>{{ e.last_sensor_name }}</p><time [attr.datetime]="e.last_measured_at">{{ compactTime(e.last_measured_at) }}</time>
+          } @else { <p class="empty-inline">Aucune mesure disponible pour cet équipement.</p> }
+          <div class="section-actions"><button type="button" class="action-button" (click)="showTab('sensors')">Consulter les capteurs et mesures</button></div>
+        </section>
+      </div>
+      <section class="surface next-steps"><header class="section-header"><div><h2>Poursuivre la consultation</h2><p>Les traitements restent dans les fiches métier existantes.</p></div></header>
+        <div class="actions"><button type="button" class="action-button" (click)="showTab('analyses')">Examiner les témoins d’analyse</button>
+          <button type="button" class="action-button" (click)="showTab('recommendations')">Consulter les recommandations</button>
+          <button type="button" class="action-button" (click)="showTab('interventions')">Consulter les interventions</button></div>
+      </section>
+      <p class="scope-note">Les jeux synthétiques sont identifiés dans les onglets concernés et peuvent contribuer aux signaux affichés. Une intervention terminée ne supprime pas automatiquement une anomalie. Aucun seuil d’obsolescence ni score de santé n’est ajouté.</p>
+    </nb-tab>
+    <nb-tab tabId="sensors" tabTitle="Capteurs et mesures" [active]="selectedTab() === 'sensors'">
+      <header class="tab-heading"><div><h2>Capteurs et mesures</h2><p>Jusqu’aux {{ d.readings_per_sensor_limit }} dernières mesures par capteur, avec leurs dates réelles.</p></div></header>
+      @if (!d.sensors.length) { <div class="empty-state" role="status"><h3>Aucun capteur associé</h3><p>Aucune mesure ne permet de documenter cet équipement.</p></div> }
+      <div class="sensor-grid">
+      @for (sensor of d.sensors; track sensor.id) {
+        @let bounds = range(sensor);
+        <article class="surface sensor-card" [attr.aria-labelledby]="'monitoring-sensor-' + sensor.id">
+          <header class="section-header"><div><h3 [id]="'monitoring-sensor-' + sensor.id"><a [routerLink]="['/sensors', sensor.id]" [queryParams]="context(d)">{{ sensor.name }}</a></h3><p class="reference">{{ sensor.code }}</p></div>
+            <span class="badge" [class.badge-active]="sensor.status === 'active'">{{ sensorStatus(sensor.status) }}</span>
+          </header>
+          <p class="sensor-type">Type déclaré : <span>{{ d.sensor_types[sensor.id] || 'Non disponible' }}</span></p>
+          <div class="sensor-value-row"><p class="reading-value">{{ displayValue(sensor.readings[0]?.value) }} <span>{{ sensor.unit }}</span></p>
+            @if (sensor.readings[0]; as reading) { <div><time [attr.datetime]="reading.timestamp">{{ formatTime(reading.timestamp) }}</time><small>Qualité : {{ qualityLabel(reading.quality) }}</small></div> }
+          </div>
+          <dl class="range-grid"><div><dt>Mesures affichées</dt><dd>{{ sensor.readings.length }}</dd></div><div><dt>Minimum disponible</dt><dd>{{ displayValue(bounds?.min) }} {{ bounds ? sensor.unit : '' }}</dd></div><div><dt>Maximum disponible</dt><dd>{{ displayValue(bounds?.max) }} {{ bounds ? sensor.unit : '' }}</dd></div></dl>
+          <app-measurement-history-chart [readings]="sensor.readings" [sensorName]="sensor.name" [unit]="sensor.unit" />
+          @if (sensor.readings.length) {
+            <details class="values-table"><summary>Consulter les valeurs ({{ sensor.readings.length }})</summary>
+              <div class="table-scroll" tabindex="0" role="region" [attr.aria-label]="'Mesures de ' + sensor.name">
+                <table><caption class="sr-only">{{ sensor.name }} · dernières observations</caption><thead><tr><th scope="col">Date de mesure UTC</th><th scope="col">Valeur ({{ sensor.unit }})</th><th scope="col">Qualité</th></tr></thead><tbody>
+                @for (m of sensor.readings; track m.id) { <tr><td><a [routerLink]="['/measurements', m.id]" [queryParams]="sensorContext(d, sensor.id)">{{ formatTime(m.timestamp) }}</a></td><td>{{ displayValue(m.value) }}</td><td>{{ qualityLabel(m.quality) }}</td></tr> }
+                </tbody></table>
+              </div>
+            </details>
+          }
+          <footer class="section-actions"><a class="table-action" [routerLink]="['/sensors', sensor.id]" [queryParams]="context(d)">Fiche capteur</a><a class="table-action" routerLink="/measurements" [queryParams]="sensorContext(d, sensor.id)">Historique des mesures</a></footer>
+        </article>
+      }
+      </div>
+    </nb-tab>
+    <nb-tab tabId="analyses" tabTitle="Anomalies et analyses" [active]="selectedTab() === 'analyses'">
+      <header class="tab-heading"><div><h2>Témoins d’analyse enregistrés</h2><p>{{ d.analyses.length }} témoin(s) affiché(s) sur {{ d.analysis_total }} · {{ observations().length }} observation(s) représentée(s) dans cette sélection.</p></div>
+        <a class="action-button" routerLink="/predictions" [queryParams]="context(d)">Ouvrir Prédictions</a></header>
+      <p class="scope-note">Les témoins sont regroupés par capteur, mesure et date d’observation identiques. Plusieurs témoins d’une même mesure ne constituent pas plusieurs anomalies physiques distinctes. Tous les enregistrements et liens restent disponibles ci-dessous.</p>
+      @if (!d.analyses.length) { <div class="empty-state" role="status"><h3>Aucun témoin d’analyse enregistré</h3><p>L’absence d’analyse ne signifie pas l’absence d’anomalie.</p></div> }
+      @for (group of observations(); track group.key) {
+        @let reading = observedReading(d, group.sensor_id, group.measurement_id);
+        <section class="surface observation-group">
+          <header class="section-header"><div><p class="eyebrow">Observation · mesure #{{ group.measurement_id }}</p><h3>{{ sensorName(d, group.sensor_id) }}</h3><p><time [attr.datetime]="group.measured_at">{{ formatTime(group.measured_at) }}</time></p></div>
+            <div class="observation-value"><strong>{{ displayValue(reading?.value) }} {{ reading ? sensorUnit(d, group.sensor_id) : '' }}</strong><small>{{ group.witnesses.length }} témoin(s) enregistré(s)</small></div>
+          </header>
+          @if (!reading) { <p class="scope-note">La valeur de cette observation n’est pas disponible dans l’historique chargé ; sa référence et sa date restent consultables.</p> }
+          <details class="witnesses"><summary>Consulter les {{ group.witnesses.length }} témoin(s) et leurs preuves</summary>
+            @for (a of group.witnesses; track a.source + a.id) {
+              <article class="witness">
+                <header class="witness-header"><h4>{{ a.source === 'R102' ? 'Témoin conservé dans R102' : 'Analyse P101' }} #{{ a.id }}</h4>
+                  <span class="badge" [class.badge-alert]="a.is_alert">{{ a.is_alert ? 'Anomalie détectée sur cette mesure' : 'Aucune anomalie sur cette mesure' }}</span></header>
+                <p class="witness-metadata">{{ a.source === 'R102' ? 'Enregistrement' : 'Analyse' }} : {{ formatTime(a.analyzed_at) }} · {{ a.synthetic === true ? 'Données synthétiques / qualification' : a.synthetic === false ? 'Provenance déclarée non synthétique' : 'Nature de provenance non renseignée' }}</p>
+                <details class="technical-evidence"><summary>Preuves et explication</summary>
+                  <dl class="fact-grid statistics">@for (fact of statisticalFacts; track fact.key) {
+                    <div><dt>{{ fact.label }}</dt><dd>@if (a.statistics[fact.key] !== undefined) { {{ displayValue(a.statistics[fact.key]) }} {{ fact.key === 'z_score' ? '' : sensorUnit(d, group.sensor_id) }} } @else { Non fourni }</dd></div>
+                  }</dl>
+                  <p>{{ a.explanation || 'Aucune explication enregistrée disponible.' }}</p>
+                  <p class="scope-note">Référence de provenance : {{ a.source }} #{{ a.id }} · capteur #{{ a.sensor_id }} · mesure #{{ a.measurement_id }}. Aucun indicateur statistique absent n’est recalculé.</p>
+                </details>
+                @if (a.source === 'R102') { <a class="table-action" routerLink="/predictions" [queryParams]="recommendationContext(d, a.id)">Consulter R102 #{{ a.id }}</a> }
+                @else { <a class="table-action" routerLink="/predictions" [queryParams]="context(d)">Consulter la fiche Prédictions</a> }
+              </article>
+            }
+          </details>
+        </section>
+      }
+    </nb-tab>
+    <nb-tab tabId="recommendations" tabTitle="Recommandations" [active]="selectedTab() === 'recommendations'">
+      <header class="tab-heading"><div><h2>Recommandations R102</h2><p>{{ d.recommendations.length }} dernière(s) recommandation(s) affichée(s) sur {{ d.recommendation_total }}.</p></div><a class="action-button" routerLink="/predictions" [queryParams]="context(d)">Tout l’historique R102</a></header>
+      <section class="surface table-surface">
+      @if (!d.recommendations.length) { <div class="empty-state" role="status"><h3>Aucune recommandation enregistrée</h3><p>Les recommandations enregistrées pour cet équipement apparaîtront ici.</p></div> }
+      @else { <div class="table-scroll" tabindex="0" role="region" aria-label="Recommandations enregistrées"><table><caption class="sr-only">Recommandations R102 de l’équipement</caption><thead><tr>
+        <th scope="col">Référence et intitulé</th><th scope="col">Enregistrée le (UTC)</th><th scope="col">Statut</th><th scope="col">Priorité</th><th scope="col">Intervention liée</th><th scope="col">Consultation</th>
+      </tr></thead><tbody>
+        @for (r of d.recommendations; track r.id) {
+          <tr><th scope="row"><span class="reference">R102 #{{ r.id }}</span><strong>{{ r.title }}</strong><small>{{ sensorName(d, r.sensor_id) }} · mesure #{{ r.target_measurement_id }}</small>@if (r.synthetic) { <small class="provenance">Données synthétiques</small> }</th>
+            <td><time [attr.datetime]="r.recorded_at" [attr.title]="formatTime(r.recorded_at)">{{ compactTime(r.recorded_at) }}</time></td>
+            <td><span class="badge" [class.badge-warning]="r.status === 'ACTION_REQUIRED'">{{ trackingStatus(r.status) }}</span></td><td class="muted">Non déterminée</td>
+            <td>@if (r.maintenance_id) { <a [routerLink]="['/maintenance', r.maintenance_id]" [queryParams]="context(d)">#{{ r.maintenance_id }}</a> } @else { <span class="muted">Aucune intervention liée</span> }</td>
+            <td><a class="table-action" routerLink="/predictions" [queryParams]="recommendationContext(d, r.id)" [attr.aria-label]="'Consulter la recommandation R102 #' + r.id">Consulter</a></td>
+          </tr>
+        }
+      </tbody></table></div> }
+      </section><p class="scope-note">La priorité n’est pas définie par le contrat R102 actuel. Les preuves, explications, décisions et évaluations restent dans les fiches métier existantes.</p>
+    </nb-tab>
+    <nb-tab tabId="interventions" tabTitle="Interventions" [active]="selectedTab() === 'interventions'">
+      <header class="tab-heading"><div><h2>Interventions de maintenance</h2><p>{{ d.interventions.length }} dernière(s) intervention(s) affichée(s) sur {{ d.intervention_total }}.</p></div><a class="action-button" routerLink="/maintenance" [queryParams]="context(d)">Tout l’historique Maintenance</a></header>
+      <section class="surface table-surface">
+      @if (!d.interventions.length) { <div class="empty-state" role="status"><h3>Aucune intervention enregistrée</h3><p>Aucun dossier de maintenance disponible pour cet équipement.</p></div> }
+      @else { <div class="table-scroll" tabindex="0" role="region" aria-label="Interventions de maintenance"><table><caption class="sr-only">Interventions associées à l’équipement</caption><thead><tr>
+        <th scope="col">Référence et intitulé</th><th scope="col">Statut</th><th scope="col">Priorité</th><th scope="col">Date de création</th><th scope="col">Origine disponible</th><th scope="col">Consultation</th>
+      </tr></thead><tbody>
+        @for (w of d.interventions; track w.id) {
+          <tr><th scope="row"><span class="reference">Intervention #{{ w.id }}</span><strong>{{ w.title }}</strong></th>
+            <td><span class="badge" [class.badge-warning]="w.status === 'planned' || w.status === 'in_progress'">{{ workStatus(w.status) }}</span></td><td>{{ workPriority(w.priority) }}</td>
+            <td>@if (d.maintenance_dates[w.id]; as date) { <time [attr.datetime]="date">{{ administrativeTime(date) }}</time>@if (!hasOffset(date)) { <small>Fuseau non fourni</small> } } @else { <span class="muted">Non disponible</span> }</td>
+            <td>@if (linkedRecommendation(d, w.id); as origin) { <a routerLink="/predictions" [queryParams]="recommendationContext(d, origin.id)">R102 #{{ origin.id }}</a> } @else { <span class="muted">Non fournie dans cette lecture</span> }</td>
+            <td><a class="table-action" [routerLink]="['/maintenance', w.id]" [queryParams]="context(d)" [attr.aria-label]="'Consulter l’intervention #' + w.id">Consulter</a></td>
+          </tr>
+        }
+      </tbody></table></div> }
+      </section><p class="scope-note">Une intervention terminée n’est pas une preuve automatique d’efficacité physique. Les résultats d’exécution et évaluations restent consultables dans Maintenance.</p>
+    </nb-tab>
+  </nb-tabset>
+}

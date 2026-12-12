@@ -1,0 +1,44 @@
+@if (chart(); as c) {
+  <figure>
+    <figcaption><strong>Historique · {{ sensorName() }}</strong><span>Valeur en {{ unit() }} · dates UTC</span></figcaption>
+    <div class="chart-region" tabindex="0" role="group" [attr.aria-label]="'Explorer les mesures de ' + sensorName() + ' avec les flèches gauche et droite, Début et Fin'"
+      (keydown)="onKey($event)" (blur)="clear()">
+      <svg viewBox="0 0 760 258" role="img" [attr.aria-label]="sensorName() + ' : ' + c.points.length + ' mesures, minimum ' + displayValue(c.min) + ', maximum ' + displayValue(c.max) + ' ' + unit()">
+        @for (tick of c.ticks; track $index) {
+          <line x1="74" x2="706" [attr.y1]="tick.y" [attr.y2]="tick.y" class="grid-line" />
+          <text x="62" [attr.y]="tick.y + 4" text-anchor="end" class="axis-text">{{ displayValue(tick.value) }}</text>
+        }
+        <line x1="74" x2="74" y1="28" y2="188" class="axis" />
+        <text x="16" y="16" class="axis-title">{{ unit() }}</text>
+        @for (tick of c.timeTicks; track tick.id) {
+          <line [attr.x1]="tick.x" [attr.x2]="tick.x" y1="188" y2="194" class="axis" />
+          <text [attr.x]="tick.x" y="212" [attr.text-anchor]="tick.x < 120 ? 'start' : tick.x > 650 ? 'end' : 'middle'" class="axis-text">{{ tick.date }}</text>
+          <text [attr.x]="tick.x" y="230" [attr.text-anchor]="tick.x < 120 ? 'start' : tick.x > 650 ? 'end' : 'middle'" class="axis-text">{{ tick.time }}</text>
+        }
+        @if (c.points.length > 1) { <polyline [attr.points]="c.line" class="series-line" /> }
+        @for (point of c.points; track point.id) {
+          <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="c.points.length > 40 ? 6 : 4" class="observation"
+            [class.dense]="c.points.length > 40" [class.selected]="selected()?.id === point.id"
+            (mouseenter)="select(point.id)" (mouseleave)="clear()">
+            <title>{{ displayValue(point.value) }} {{ unit() }} · {{ formatTime(point.timestamp) }}</title>
+          </circle>
+        }
+        @if (selected(); as point) {
+          <g class="tooltip" [attr.transform]="'translate(' + tooltipX(point.x) + ',' + tooltipY(point.y) + ')'" aria-hidden="true">
+            <rect width="244" height="56" rx="5" />
+            <text x="10" y="20" class="tooltip-value">{{ displayValue(point.value) }} {{ unit() }}</text>
+            <text x="10" y="40">{{ formatTime(point.timestamp) }}</text>
+          </g>
+        }
+      </svg>
+      <p class="point-reading" aria-live="polite">@if (selected(); as point) {
+        Mesure #{{ point.id }} · {{ displayValue(point.value) }} {{ unit() }} · {{ formatTime(point.timestamp) }}
+      } @else { Survolez un point ou utilisez les flèches du clavier pour consulter sa valeur et sa date. }</p>
+    </div>
+    <p class="chart-note">Échelle verticale incluant zéro. Les points sont les observations disponibles ; les segments les relient sans ajouter de mesure.
+      @if (c.constant) { <strong>Série constante sur les valeurs disponibles.</strong> }
+      @if (c.points.length === 1) { Une seule observation : aucun segment tracé. }
+      @if (c.omitted) { {{ c.omitted }} valeur(s) non traçable(s) conservée(s) dans le tableau. }
+    </p>
+  </figure>
+} @else { <p class="empty-chart" role="status">Aucune mesure traçable disponible pour ce capteur.</p> }

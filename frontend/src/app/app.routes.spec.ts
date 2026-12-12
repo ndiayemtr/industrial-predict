@@ -13,7 +13,7 @@ import { EQUIPMENT_ROUTES } from './features/equipments/equipments.routes';
 
 const expectedPages = [
   ['/dashboard', 'Dashboard'], ['/companies', 'Entreprises'], ['/sites', 'Sites industriels'],
-  ['/equipments', 'Équipements'], ['/sensors', 'Capteurs'], ['/measurements', 'Mesures'],
+  ['/equipments', 'Équipements'], ['/equipment-monitoring', 'Surveillance des équipements'], ['/sensors', 'Capteurs'], ['/measurements', 'Mesures'],
   ['/maintenance', 'Maintenance'], ['/predictions', 'Prédictions'], ['/recommendations', 'Recommandations']
 ] as const;
 const children = routes[0].children!;
@@ -34,7 +34,7 @@ describe('Routing configuration invariants', () => {
     checkSiblings(routes);
   });
 
-  it('maps exactly nine documented Sidebar destinations to routes and excludes disabled features', () => {
+  it('maps documented Sidebar destinations to routes and excludes disabled features', () => {
     expect(routes).toHaveLength(1);
     expect(routes[0].path).toBe('');
     const available = NAVIGATION_ITEMS.filter((item) => item.status === 'available');
@@ -76,7 +76,7 @@ describe('Routing configuration invariants', () => {
     const componentRoutes = [routes[0], ...children.filter((route) => route.redirectTo === undefined)];
     for (const route of componentRoutes) {
       expect(route.component).toBeUndefined();
-      if (route.path === 'companies' || route.path === 'sites' || route.path === 'equipments' || route.path === 'sensors' || route.path === 'measurements' || route.path === 'maintenance' || route.path === 'predictions') {
+      if (route.path === 'companies' || route.path === 'sites' || route.path === 'equipments' || route.path === 'equipment-monitoring' || route.path === 'sensors' || route.path === 'measurements' || route.path === 'maintenance' || route.path === 'predictions') {
         expect(typeof route.loadChildren).toBe('function');
         expect(route.loadComponent).toBeUndefined();
       } else {
@@ -172,7 +172,7 @@ describe('Routing integration gaps', () => {
       const harness = await RouterTestingHarness.create(path); await settle(harness);
       expect(TestBed.inject(Title).getTitle()).toBe('Page introuvable | Industrial Predict AI');
       expect(harness.routeNativeElement!.querySelector('app-equipment-detail')).toBeNull();
-      expect(harness.routeNativeElement!.querySelectorAll('nav a[href]')).toHaveLength(9);
+      expect(harness.routeNativeElement!.querySelectorAll('nav a[href]')).toHaveLength(expectedPages.length);
     });
 
   it('calls only visited component loaders and reuses them for same-page navigation', async () => {

@@ -1,0 +1,16 @@
+@use '../../../styles/tokens' as t;
+:host { display: block; min-width: 0; }
+figure { margin: 1rem 0 0; } figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; font-size: .875rem; }
+figcaption span, .chart-note, .point-reading, .empty-chart { color: t.$text-secondary; }
+.chart-region { margin-top: .5rem; border-radius: .375rem; }
+.chart-region:focus-visible { outline: 2px solid t.$navigation-active; outline-offset: 3px; }
+svg { width: 100%; height: auto; display: block; min-height: 160px; }
+.axis { stroke: #9baac0; stroke-width: 1; }.grid-line { stroke: t.$border-color; stroke-dasharray: 3 4; }
+.axis-text { font-size: 13px; fill: t.$text-secondary; font-variant-numeric: tabular-nums; }.axis-title { font-size: 13px; fill: t.$text-secondary; font-weight: 600; }
+.series-line { stroke: t.$navigation-active; stroke-width: 2.2; fill: none; }
+.observation { fill: t.$navigation-active; stroke: #fff; stroke-width: 1.5; cursor: crosshair; }
+.observation.dense { fill: transparent; stroke: none; }.observation.selected { fill: t.$navigation-active; stroke: #fff; stroke-width: 2; }
+.tooltip { pointer-events: none; }.tooltip rect { fill: t.$sidebar-background; }.tooltip text { fill: #fff; font-size: 11px; }.tooltip .tooltip-value { font-size: 14px; font-weight: 700; }
+.point-reading { min-height: 2.5em; margin: 0; font-size: .8rem; line-height: 1.4; }
+.chart-note { font-size: .75rem; line-height: 1.5; margin: .5rem 0 0; }.empty-chart { padding: 1rem; background: t.$content-background; border-radius: .375rem; }
+@media (max-width: 600px) { .axis-text { font-size: 16px; }.point-reading { font-size: .8rem; }.tooltip text { font-size: 12px; } }

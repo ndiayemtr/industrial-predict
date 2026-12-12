@@ -7,6 +7,7 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { id: 'companies', label: 'Entreprises', status: 'available', path: '/companies', match: 'section' },
   { id: 'sites', label: 'Sites', status: 'available', path: '/sites', match: 'section' },
   { id: 'equipments', label: 'Équipements', status: 'available', path: '/equipments', match: 'section' },
+  { id: 'equipment-monitoring', label: 'Surveillance des équipements', status: 'available', path: '/equipment-monitoring', match: 'section' },
   { id: 'sensors', label: 'Capteurs', status: 'available', path: '/sensors', match: 'section' },
   { id: 'measurements', label: 'Mesures', status: 'available', path: '/measurements', match: 'section' },
   { id: 'maintenance', label: 'Maintenance', status: 'available', path: '/maintenance', match: 'section' },

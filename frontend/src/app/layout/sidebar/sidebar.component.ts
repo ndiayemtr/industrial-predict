@@ -44,6 +44,8 @@ export class SidebarComponent {
         return { id: 'administration', label: 'Administration', status: 'available' as const, path: '/administration' as const, match: 'section' as const };
       }
       if (item.status !== 'available') return item;
+      if (item.id === 'equipment-monitoring' && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
+        .every(p => company?.permissions.includes(p))) return { id: item.id, label: item.label, status: 'coming-soon' as const };
       if (item.id === 'dashboard' && company) return { ...item, path: `/entreprises/${company.companyId}/dashboard` as const };
       if (item.id === 'predictions' && auth.accessCompany()?.permissions.includes('predictions:read')) return item;
       const permission = WORKSPACE_PERMISSIONS[item.id];

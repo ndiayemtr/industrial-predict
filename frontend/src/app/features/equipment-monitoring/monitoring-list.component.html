@@ -1,0 +1,67 @@
+@let s = state();
+<app-page-header title="Surveillance des équipements" description="Consultez les observations disponibles et rejoignez les dossiers de maintenance associés.">
+  <button class="action-button" type="button" (click)="retry()" [disabled]="s.status === 'loading'"><app-icon name="refresh" /><span>Actualiser</span></button>
+</app-page-header>
+<div class="company-context"><span class="context-label">Entreprise active</span><strong>{{ companyLabel() }}</strong><span class="read-only">Consultation</span></div>
+<section class="filter-panel" aria-labelledby="monitoring-filters-title">
+  <h2 id="monitoring-filters-title">Périmètre de surveillance</h2>
+  <form class="filters" (ngSubmit)="apply()" aria-label="Filtres de surveillance">
+    <div class="search-field"><label for="monitoring-search">Rechercher un équipement</label>
+      <input id="monitoring-search" type="search" name="search" [(ngModel)]="search" maxlength="100" placeholder="Nom, code ou site…" />
+    </div>
+    <div><label for="monitoring-site">Site industriel</label><select id="monitoring-site" name="site" [(ngModel)]="site" [disabled]="s.status === 'loading'">
+      <option value="">Tous les sites</option>
+      @if (s.status === 'success') { @for (site of s.data.sites; track site.id) { <option [value]="site.id">{{ site.name }}</option> } }
+    </select></div>
+    <div><label for="monitoring-signal">Signal de surveillance</label><select id="monitoring-signal" name="signal" [(ngModel)]="signal">
+      <option value="">Tous les signaux</option><option value="ANOMALY">Anomalie détectée</option>
+      <option value="ACTION_REQUIRED">Action de maintenance requise</option>
+      <option value="NO_ANOMALY">Aucune anomalie sur les données analysées</option>
+      <option value="INSUFFICIENT_DATA">Données insuffisantes ou indisponibles</option>
+    </select></div>
+    <div class="filter-actions"><button class="action-button primary" type="submit" [disabled]="s.status === 'loading'">Appliquer</button>
+      <button class="action-button" type="button" (click)="reset()" [disabled]="s.status === 'loading'">Réinitialiser</button></div>
+  </form>
+</section>
+@if (s.status === 'loading') { <app-loading-state message="Chargement de la surveillance…" /> }
+@if (s.status === 'error') { <app-error-state title="Surveillance indisponible" [message]="s.message" [retryable]="true" (retry)="retry()" /> }
+@if (s.status === 'success') {
+  <section class="kpis" aria-label="Indicateurs de surveillance">
+    <app-dashboard-kpi-card label="Équipements accessibles" [value]="s.data.kpis.total" temporalScope="État actuel" />
+    <app-dashboard-kpi-card label="Équipements avec anomalie détectée" [value]="s.data.kpis.anomaly" temporalScope="État actuel" [attention]="true" />
+    <app-dashboard-kpi-card label="Équipements avec action requise" [value]="s.data.kpis.action_required" temporalScope="État actuel" [attention]="true" />
+    <app-dashboard-kpi-card label="Équipements avec données insuffisantes" [value]="s.data.kpis.insufficient_data" temporalScope="État actuel" />
+  </section>
+  <p class="scope-note">Indicateurs calculés sur la recherche et le site, avant le filtre de signal. Les catégories peuvent se recouper. Les témoins synthétiques sont inclus et identifiés dans le détail ; aucun score de santé n’est calculé.</p>
+  <section class="surface" aria-labelledby="monitoring-results-title">
+    <header class="section-header"><div><h2 id="monitoring-results-title">Équipements surveillés</h2><p>{{ s.data.total }} résultat(s) dans le périmètre sélectionné</p></div>
+      <div class="page-size"><label for="monitoring-size">Par page</label><select id="monitoring-size" name="pageSize" [(ngModel)]="pageSize" (change)="apply()">
+        @for (size of sizes; track size) { <option [value]="size">{{ size }}</option> }
+      </select></div>
+    </header>
+    @if (!s.data.items.length) { <div class="empty-state" role="status"><h3>Aucun équipement ne correspond aux filtres</h3><p>Modifiez les critères ou réinitialisez le périmètre pour retrouver les équipements accessibles.</p></div> }
+    @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Liste de surveillance des équipements">
+      <table><caption class="sr-only">Observations et signaux enregistrés par équipement</caption><thead><tr>
+        <th scope="col">Équipement et site</th><th scope="col">Dernière mesure disponible</th><th scope="col">Résultat enregistré</th><th scope="col">Maintenance</th><th scope="col"><span class="sr-only">Consultation</span></th>
+      </tr></thead><tbody>
+      @for (e of s.data.items; track e.id) {
+        <tr><th scope="row"><a [routerLink]="['/equipment-monitoring', e.id]" [queryParams]="context()">{{ e.name }}</a><small class="reference">{{ e.code }}</small><small>{{ e.site_name }}</small></th>
+          <td>@if (e.last_measurement_id !== null) { <strong class="measure-value">{{ displayValue(e.last_value) }} {{ e.last_unit }}</strong><small>{{ e.last_sensor_name }}</small><time [attr.datetime]="e.last_measured_at">{{ formatTime(e.last_measured_at) }}</time> }
+            @else { <span class="muted">Mesure non disponible</span> }</td>
+          <td><span class="badge" [class.badge-alert]="e.analysis_state === 'ANOMALY'">{{ label(e.analysis_state) }}</span>
+            <small>{{ e.analyzed_sensor_count }} / {{ e.sensor_count }} capteur(s) avec témoin enregistré</small>
+            @if (e.last_analyzed_at) { <small>Dernier témoin : {{ formatTime(e.last_analyzed_at) }}</small> }</td>
+          <td>@if (e.action_required) { <span class="badge badge-warning">Action requise</span> } @else { <span class="muted">Aucune action ouverte identifiée</span> }</td>
+          <td><a class="table-action" [routerLink]="['/equipment-monitoring', e.id]" [queryParams]="context()" [attr.aria-label]="'Consulter la surveillance de ' + e.name">Consulter</a></td>
+        </tr>
+      }
+      </tbody></table></div>
+    }
+    <nav class="pagination" aria-label="Pagination des équipements"><span>{{ s.data.total }} équipement(s) · Page {{ s.data.page }} / {{ s.data.pages || 1 }}</span>
+      <div><button class="action-button" type="button" [disabled]="s.data.page <= 1" (click)="page(s.data.page - 1)">Précédent</button>
+      <button class="action-button" type="button" [disabled]="s.data.page >= s.data.pages" (click)="page(s.data.page + 1)">Suivant</button></div>
+    </nav>
+  </section>
+  <p class="scope-note">Une absence d’anomalie ne concerne que les données effectivement analysées. Une intervention terminée ne prouve pas la santé physique d’un équipement.</p>
+}

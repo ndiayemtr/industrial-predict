@@ -100,6 +100,21 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('transports EM-01 list and detail through the existing scoped session without writes', () => {
+    r102Login(false);
+    for (const path of ['/api/v1/equipment-monitoring?company_id=2&page=1', '/api/v1/equipment-monitoring/4?company_id=2']) {
+      let received = false;
+      auth.readBusiness(path).subscribe(() => received = true);
+      const request = http.expectOne(ORIGIN + path);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.headers.get('X-Company-ID')).toBe('2');
+      expect(request.request.headers.get('Authorization')).toBe('Bearer ' + token);
+      expect(request.request.credentials).toBe('omit');
+      expect(request.request.cache).toBe('no-store');
+      request.flush({}, { headers: HEADERS });
+      expect(received).toBe(true);
+    }
+  });
   it('transports R102.5 history, detail and explicit abstention with scoped session headers',()=>{
     r102Login();const url=ORIGIN+'/api/v1/maintenance/8/effectiveness';const value=effectivenessFixture('INSUFFICIENT_DATA');let result:unknown;
     auth.maintenanceEffectiveness(2,8,{kind:'history',page:1}).subscribe(v=>result=v);

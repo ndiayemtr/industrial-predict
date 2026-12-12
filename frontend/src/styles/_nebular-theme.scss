@@ -55,6 +55,7 @@ nb.$nb-enabled-themes: (industrial-predict);
   @include components.nb-layout-theme();
   @include components.nb-sidebar-theme();
   @include components.nb-card-theme();
+  @include components.nb-tabset-theme();
   @include components.nb-toast-theme();
   nb-toast {
     max-width: calc(100vw - 2rem);

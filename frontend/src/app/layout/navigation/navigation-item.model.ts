@@ -3,6 +3,7 @@ export type NavigationItemId =
   | 'companies'
   | 'sites'
   | 'equipments'
+  | 'equipment-monitoring'
   | 'sensors'
   | 'measurements'
   | 'maintenance'
