@@ -1,5 +1,49 @@
 # Industrial Predict AI - Project Status
 
+## Livraison finale EM-01 et EM-01 FIX-01 — 12 décembre 2026
+
+**Validation humaine fonctionnelle et UI/UX acquise**, explicitement confirmée
+par l’utilisateur. La livraison comprend la surveillance des équipements et son
+harmonisation UI/UX, sans nouveau changement fonctionnel pendant la consolidation.
+Deux GET agrégés, session et entreprise autorisées, permissions cumulées
+`assets:read`, `measurements:read`, `predictions:read`, isolation multi-entreprises
+et réutilisation de P101/R102/Maintenance existants ; aucune migration ni nouveau
+moteur IA. Liste avec KPI/filtres/pagination ; fiche en cinq onglets, graphiques
+datés et gradués, témoins regroupés par observation sans assimiler leurs nombres
+à des anomalies physiques distinctes, liens vers R102 et Maintenance.
+
+DEV validé : `main-MN4HK6OE.js`, SHA-256
+`f3a2c47318deab5a137851833dd0d39ec46513817ed076bb170475f1d3b058fd`,
+FastAPI **PID 6488**. 83 assets vérifiés en HTTPS lors de la publication FIX-01.
+Résultats historiques séparés : **41 backend ciblés EM-01**, **117 Angular EM-01**,
+**130 Angular FIX-01** ; aucun cumul et aucune nouvelle campagne de consolidation.
+Le parcours initial G301 → R102 #4 → Maintenance #8 a été techniquement observé
+avant FIX-01 ; la reprise technique du correctif a atteint R102 #4, puis a été
+interrompue avant Maintenance #8. La validation finale du nouveau rendu et des
+fonctions est humaine ; elle ne transforme pas cette reprise en contrôle automatisé achevé.
+
+Consolidation autorisée : commits backend/frontend/documentation, intégration
+`main --ff-only`, publication GitHub sans force, branche EM-01 conservée. La
+publication réussie et l’identité des hashes local/distant prononcent la clôture
+officielle d’EM-01 et FIX-01 dans le bilan final. ADMIN est préservé.
+
+Réserves conservées : multipage et comparaison entre plusieurs comptes non
+qualifiées dans DEV ; responsive/accessibilité non exhaustifs ; boutons Consulter
+susceptibles de passer sur plusieurs lignes à largeur fortement réduite ; données
+de qualification synthétiques ; readiness Google désactivée (503) ; callbacks
+Windows 10054. Les réserves antérieures à EM-01 restent ouvertes, notamment
+restauration réelle non testée, efficacité physique non démontrée, refus d’écriture
+par compte actif de lecture seule non qualifié dans DEV, Schannel, admission des
+courses, fixtures immuables et anciennes attentes routage/SQLite. Les références
+de bundle/PID et attentes de validation des sections suivantes sont historiques.
+
+**Règle permanente :** Codex assure développement, tests automatisés ciblés, build,
+publication autorisée et consolidation Git. La recette visuelle/fonctionnelle
+dans le navigateur relève exclusivement de l’utilisateur avec son mentor ChatGPT.
+Pas de Computer Use pour ces recettes sans demande explicite de l’utilisateur.
+
+Dossiers : [EM-01](em-01-equipment-monitoring.md), [EM-01 FIX-01](em-01-fix-01-ui.md).
+
 ## Livraison finale R102.5 et FIX-01 — 9 décembre 2026
 
 **Parcours principal validé humainement dans Angular DEV réel.** L’utilisateur

@@ -1,5 +1,32 @@
 # Architecture - Industrial Predict AI
 
+## EM-01 — surveillance agrégée en lecture seule, validée le 12 décembre 2026
+
+`equipment_monitoring.py` (service et DTO) expose deux GET via le routeur
+professionnel existant : `/api/v1/equipment-monitoring` et
+`/api/v1/equipment-monitoring/{equipment_id}`. Liste : `company_id`, recherche,
+site, signal, page et taille 1..100 ; détail : `company_id`. Le contexte
+`X-Company-ID` autorisé doit correspondre aux paramètres. Session, origine,
+permissions cumulées `assets:read`, `measurements:read`, `predictions:read` et
+`authorized_company_read` protègent les projections. Site étranger ou paramètre
+contradictoire refusé ; équipement étranger/inexistant 404. Aucune autorité de
+commit, écriture métier, migration, modification RBAC ou règle P101/R102 ajoutée.
+
+Réutilisation Company/Site/Equipment, Sensor/Measurement, PredictionRecord,
+snapshots COMPUTED R102, suivi R102 et liens MaintenanceRecord. Les classements
+SQL choisissent les mesures et témoins par date d’observation avant leur date
+d’enregistrement. KPI sur recherche/site avant signal ; action requise distincte
+du résultat d’analyse. L’absence d’anomalie nécessite la couverture des dernières
+mesures de tous les capteurs et ne garantit aucune santé physique. Aucun seuil
+d’obsolescence ni score de santé. Témoins synthétiques identifiés et conservés.
+
+Détail borné : 100 dernières mesures/capteur et 20 derniers témoins,
+recommandations/interventions, avec totaux. FIX-01 est uniquement Angular ;
+regroupement des témoins exclusivement visuel par capteur+mesure+date identiques.
+41 tests backend ciblés historiques réussis ; pas de nouvelle exécution pendant
+FIX-01 ou la consolidation. Validation humaine finale acquise, avec les réserves
+de couverture DEV et antérieures conservées. [Contrat et qualification EM-01](em-01-equipment-monitoring.md).
+
 ## R102.5 — efficacité observée et preuves immuables (9 décembre 2026)
 
 MaintenanceEffectivenessService réutilise MaintenanceRecord/MaintenanceExecution,

@@ -1,5 +1,41 @@
 # Frontend Architecture - Industrial Predict AI
 
+## EM-01 et EM-01 FIX-01 — livraison validée humainement, 12 décembre 2026
+
+Le shell expose « Surveillance des équipements », routes différées
+`/equipment-monitoring` et `/:equipmentId`. Garde, interceptor et adaptateur de
+session professionnels existants contrôlent les trois permissions de lecture et
+le contexte entreprise. La liste affiche l’entreprise officielle ou le repli
+dynamique Entreprise nº{companyId}, quatre KPI Dashboard, recherche/site/signal,
+pagination serveur et accès aux fiches. Aucun nom d’entreprise codé en dur.
+
+La fiche privilégie l’identité réelle et quatre compteurs, puis cinq onglets
+Nebular : Vue d’ensemble, Capteurs et mesures, Anomalies et analyses,
+Recommandations, Interventions. La directive d’accessibilité fournit rôles ARIA,
+focus mobile et flèches/Début/Fin. Les métadonnées types capteurs et dates
+d’interventions proviennent de deux GET existants limités à l’équipement, avec
+dégradation visible en cas d’échec ; aucun GET au changement d’onglet.
+
+Réutilisation PageHeader, DashboardKpiCard, LoadingState, ErrorState, Icon,
+tokens, mixin navigation-action et helpers de valeurs/qualité/temps Mesures.
+Graphiques SVG sans dépendance supplémentaire : intervalles temporels réels à la
+microseconde, axe gradué incluant zéro, unités, points et infobulles clavier/souris,
+gestion vide/unique/constante. Aucun point, seuil industriel ou statistique inventé.
+Regroupement visuel P101 par observation, conservant chaque témoin, preuve et lien.
+Tableaux R102/Maintenance compacts avec traductions métier et navigation directe ;
+aucune duplication des décisions, exécutions ou évaluations existantes.
+
+Campagnes historiques distinctes : 117 Angular EM-01 et 130 Angular FIX-01,
+sans addition. Un build final local-auth FIX-01 publié : `main-MN4HK6OE.js`,
+SHA-256 `f3a2c47318deab5a137851833dd0d39ec46513817ed076bb170475f1d3b058fd`.
+Validation humaine finale acquise. Responsive/clavier non exhaustifs, multipage et
+plusieurs comptes DEV non qualifiés ; Consulter peut se couper à largeur très
+réduite. Réserves historiques conservées dans [le rapport FIX-01](em-01-fix-01-ui.md).
+
+Pour les développements futurs, Codex assure code/tests ciblés/build/publication
+autorisée/consolidation ; la recette navigateur est exclusivement réalisée par
+l’utilisateur et son mentor ChatGPT. Aucun Computer Use sans demande explicite.
+
 ## R102.5 et FIX-01 — validation humaine finale du parcours principal
 
 Le 09/12/2026, l’utilisateur confirme sur #8 le déclaré Résolu, l’observé Données

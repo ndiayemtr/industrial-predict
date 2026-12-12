@@ -1,5 +1,36 @@
 # Industrial Predict AI - Roadmap
 
+## Livraison EM-01 et EM-01 FIX-01 — validation humaine finale acquise
+
+- [x] Deux GET de surveillance agrégée, entreprise/permissions/isolation vérifiées,
+  sans migration ni modification de P101/R102.
+- [x] Liste française intégrée : contexte entreprise, KPI, filtres, pagination,
+  mesures et signaux datés ; liens vers les modules existants.
+- [x] Fiche en cinq onglets métier ; graphiques gradués et datés, infobulles,
+  témoins regroupés par observation, preuves complètes, tableaux R102/Maintenance.
+- [x] Tests historiques distincts : 41 backend EM-01, 117 Angular EM-01,
+  130 Angular FIX-01 ; aucun cumul ni nouvelle exécution de consolidation.
+- [x] Publication DEV FIX-01 autorisée et vérifiée : `main-MN4HK6OE.js`, SHA-256
+  `f3a2c47318deab5a137851833dd0d39ec46513817ed076bb170475f1d3b058fd`, PID 6488.
+- [x] Validation humaine fonctionnelle et UI/UX explicitement acquise le 12/12/2026.
+
+Consolidation et publication GitHub autorisées, main par avance rapide sans force,
+branche EM-01 et ADMIN conservés ; clôture officielle après identité local/distant
+vérifiée. Aucun nouveau chantier ouvert. Equipment monitoring est désormais livré ;
+Alerts, Analytics et Predictive insights restent des chantiers futurs, sans ordre
+supplémentaire inventé. Les indications de non-livraison plus bas sont historiques.
+
+Réserves ouvertes : pagination multipage, comparaison entre comptes DEV,
+responsive/accessibilité exhaustifs, coupure de Consulter en largeur très réduite,
+readiness Google 503, callbacks Windows 10054 et provenance synthétique. Toutes les
+réserves antérieures à EM-01 restent conservées dans leurs rapports.
+[EM-01](em-01-equipment-monitoring.md) · [FIX-01](em-01-fix-01-ui.md).
+
+Règle permanente : Codex développe, teste de façon ciblée, construit, publie après
+autorisation et consolide Git. L’utilisateur avec son mentor ChatGPT réalise
+exclusivement la recette visuelle/fonctionnelle navigateur ; Computer Use seulement
+sur demande explicite.
+
 ## Livraison finale R102.5 et FIX-01 — parcours principal validé
 
 - [x] Évaluation explicite d’une intervention clôturée, preuves P101 conservées,
@@ -515,7 +546,7 @@ La présence de routes et de placeholders ne signifie pas que les fonctionnalit�
 ci-dessous sont livrées ou connectées aux APIs.
 
 [x] Dashboard V1 livré, fusionné dans `main` et publié sur GitHub
-[ ] Equipment monitoring
+[x] Equipment monitoring — EM-01 et FIX-01, validation humaine finale acquise le 12/12/2026 ; réserves conservées dans les rapports.
 [ ] Alerts
 [ ] Analytics
 [ ] Predictive insights
