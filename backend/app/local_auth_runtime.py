@@ -152,7 +152,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     def angular_page():
         return FileResponse(build / 'index.html')
 
-    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'administration'):
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'administration'):
         app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
         app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
 

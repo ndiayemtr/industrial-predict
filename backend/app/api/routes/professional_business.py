@@ -40,7 +40,7 @@ RESOURCES = {
     'measurements': (Measurement, MeasurementRead, Permission.MEASUREMENTS_READ),
     'maintenance': (MaintenanceRecord, MaintenanceRead, Permission.ASSETS_READ),
 }
-BUSINESS_PATH = re.compile(r'/api/v1/(?:(companies|sites|equipments|sensors|measurements|maintenance)(/[1-9][0-9]*)?|dashboard)\Z')
+BUSINESS_PATH = re.compile(r'/api/v1/(?:(companies|sites|equipments|sensors|measurements|maintenance|equipment-monitoring)(/[1-9][0-9]*)?|dashboard)\Z')
 
 
 def scoped(resource, company_id):
@@ -139,7 +139,7 @@ def create_professional_business_router(*, runtime, profile):
 
     def response(request, resource, resource_id=None, update=None):
         try:
-            if resource not in RESOURCES and resource != 'dashboard': raise HTTPException(404, 'Not found')
+            if resource not in RESOURCES and resource not in ('dashboard', 'equipment-monitoring'): raise HTTPException(404, 'Not found')
             if (request.url.scheme + '://' + request.url.netloc != profile.origin
                     or request.headers.getlist('origin') not in ([], [profile.origin])
                     or request.headers.getlist('sec-fetch-site') not in ([], ['same-origin'])
@@ -167,6 +167,10 @@ def create_professional_business_router(*, runtime, profile):
                         db.rollback()
                         raise HTTPException(409, 'Company code conflict') from None
                     result = CompanyRead.model_validate(row).model_dump(mode='json')
+            elif resource == 'equipment-monitoring':
+                from app.services.equipment_monitoring import READ, read_monitoring
+                with runtime.authorized_company_read(reference=reference, company_id=company, permissions=READ) as db:
+                    result = read_monitoring(db, company, dict(request.query_params), resource_id).model_dump(mode='json')
             elif resource == 'dashboard':
                 if resource_id is not None: raise HTTPException(404, 'Not found')
                 with runtime.authorized_company_dashboard(reference=reference, company_id=company) as db:

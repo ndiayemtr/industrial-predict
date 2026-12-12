@@ -114,3 +114,19 @@ def test_history_company_and_query_validation_and_angular_fallback(mounted):
         assert mounted.request('GET', 'predictions?' + query).status_code == code
     assert mounted.request('GET', '/predictions').status_code == 200
     assert mounted.state.committed == 0
+
+
+def test_monitoring_routes_admitted_by_real_assembly_without_mutation(mounted, monkeypatch):
+    from app.services import equipment_monitoring as em
+    mounted.state.permissions.extend(['assets:read', 'measurements:read'])
+    result = Mock()
+    result.model_dump.return_value = {'company_id': 101, 'items': []}
+    read = Mock(return_value=result)
+    monkeypatch.setattr(em, 'read_monitoring', read)
+    for path in ('/api/v1/equipment-monitoring', '/api/v1/equipment-monitoring/303'):
+        response = mounted.request('GET', path)
+        assert response.status_code == 200, response.text
+        assert mounted.request('POST', path, json={}).status_code == 403
+    assert read.call_count == 2
+    assert mounted.request('GET', '/equipment-monitoring/303?company_id=101').status_code == 200
+    assert mounted.state.committed == 0
