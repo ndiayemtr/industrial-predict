@@ -101,6 +101,9 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     from app.api.routes.maintenance_effectiveness import create_maintenance_effectiveness_router
     app.include_router(create_maintenance_effectiveness_router(runtime=runtime, profile=profile))
 
+    from app.api.routes.alerts import create_alerts_router
+    app.include_router(create_alerts_router(runtime=runtime, profile=profile))
+
     # Specific AUTH/ADMIN routes must precede the generic resource/id matcher.
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
 
@@ -128,9 +131,11 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
             or request.method == 'GET' and re.fullmatch(r'/api/v1/maintenance/[1-9][0-9]*/effectiveness/[1-9][0-9]*', path) is not None)
         company_update = (request.method == 'PATCH'
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
+        alert_path = (request.method == 'GET' and re.fullmatch(r'/api/v1/alerts(?:/(?:indicators|[1-9][0-9]*))?', path) is not None
+            or request.method == 'POST' and re.fullmatch(r'/api/v1/alerts/[1-9][0-9]*/acknowledgement', path) is not None)
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
-        if not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
@@ -152,7 +157,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     def angular_page():
         return FileResponse(build / 'index.html')
 
-    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'administration'):
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'alerts', 'administration'):
         app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
         app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
 

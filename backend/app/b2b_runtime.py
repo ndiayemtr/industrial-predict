@@ -208,6 +208,27 @@ class B2BRouteRuntime:
                 event.remove(db, 'before_commit', before_commit)
 
     @contextmanager
+    def authorized_alert_acknowledgement(self, *, reference, company_id):
+        from app.services.alerts import ACKNOWLEDGE
+        with self.sql.session() as db:
+            self._configure(db)
+            caller = self._caller(db, reference, self.clock())
+            if not self._allowed(caller, company_id, ACKNOWLEDGE):
+                raise CallerForbidden()
+            def before_commit(session):
+                fresh = self._caller(session, reference, self.clock())
+                if fresh.identity != caller.identity or not self._allowed(fresh, company_id, ACKNOWLEDGE):
+                    raise CallerForbidden()
+            event.listen(db, 'before_commit', before_commit)
+            try:
+                yield db, caller.identity.user_id
+            except Exception:
+                db.rollback()
+                raise
+            finally:
+                event.remove(db, 'before_commit', before_commit)
+
+    @contextmanager
     def authorized_company_dashboard(self, *, reference, company_id):
         from app.core.b2b_dashboard import DASHBOARD_PERMISSIONS
         with self.sql.session() as db:
