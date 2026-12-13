@@ -7,6 +7,7 @@ export const WORKSPACE_PERMISSIONS: Record<string, string> = {
   sensors: 'assets:read', measurements: 'measurements:read', maintenance: 'assets:read',
   predictions: 'predictions:read',
   'equipment-monitoring': 'assets:read',
+  alerts: 'assets:read',
 };
 
 export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => {
@@ -38,7 +39,7 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
     && /^[1-9]\d*$/.test(segments[1]) && company?.permissions.includes('companies:read')
     && auth.canUpdateCompany(Number(segments[1]))) return true;
   const permission = WORKSPACE_PERMISSIONS[segments[0]];
-  if (segments[0] === 'equipment-monitoring' && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
+  if (['equipment-monitoring', 'alerts'].includes(segments[0]) && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
     .every(p => company?.permissions.includes(p))) return router.createUrlTree(['/acces-refuse']);
   if (company && permission && company.permissions.some(p => p === permission)
     && (segments[0] !== 'predictions' || segments.length === 1)

@@ -254,9 +254,20 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  acknowledgeAlert(sessionToken: string, companyId: number, alertId: number): Observable<unknown> {
+    return defer(() => {
+      if (![companyId, alertId].every(v => Number.isSafeInteger(v) && v > 0 && v <= 2147483647)) throw new TypeError('Périmètre invalide');
+      return this.request(sessionToken, `/api/v1/alerts/${alertId}/acknowledgement`, (url, headers) => this.http.post<unknown>(url, {}, {
+        headers: headers.set('X-Company-ID', String(companyId)), observe: 'response', credentials: 'omit', mode: 'same-origin',
+        redirect: 'error', cache: 'no-store', referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(map(response => { this.response(response, url, 200); return response.body; })), true, true);
+    });
+  }
+
   readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0
       || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard|equipment-monitoring)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)
+        && !/^\/api\/v1\/alerts(?:\/(?:[1-9]\d*|indicators))?(?:\?[^#]*)?$/.test(path)
         && !/^\/api\/v1\/equipments\/[1-9]\d*\/predictions(?:\?[^#]*)?$/.test(path))) {
       return throwError(() => this.failure(403));
     }

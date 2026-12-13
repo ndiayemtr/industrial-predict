@@ -4,6 +4,7 @@ export type NavigationItemId =
   | 'sites'
   | 'equipments'
   | 'equipment-monitoring'
+  | 'alerts'
   | 'sensors'
   | 'measurements'
   | 'maintenance'

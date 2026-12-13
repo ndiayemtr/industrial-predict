@@ -16,6 +16,7 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
   const granted=signal(true), readable=signal(true),api=vi.fn();
   const request={company_id:2,site_id:3,sensor_id:5,target_measurement_id:29,cutoff_utc:'2026-11-11T08:00:00Z'};
   beforeEach(()=>{
+    Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,writable:true,value:vi.fn()});
     params.next(convertToParamMap({}));granted.set(true);readable.set(true);api.mockReset().mockReturnValue(of(historyPage));
     TestBed.configureTestingModule({providers:[{provide:ActivatedRoute,useValue:{queryParamMap:params.asObservable()}},{provide:ProfessionalAuthService,useValue:{
       canReadR102:()=>readable(),canRecordR102:()=>granted(),r102History:api,
@@ -25,7 +26,7 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
     fixture.componentRef.setInput('outcome',historyRecord.snapshot);
     fixture.componentRef.setInput('analysisRequest',request);fixture.detectChanges();
   });
-  afterEach(()=>fixture.destroy());
+  afterEach(()=>{fixture.destroy();vi.unstubAllGlobals();});
   const text=()=>fixture.nativeElement.textContent;
   it('offers explicit recording only with an eligible result and write grant',()=>{
     expect(text()).toContain('Enregistrer la recommandation');
@@ -62,6 +63,28 @@ describe('R102 explicit recording and history in the P101 panel',()=>{
     expect(component.detail()?.id).toBe(4);expect(api.mock.calls.at(-1)?.[2]).toEqual({kind:'detail',id:4});
     api.mockClear();api.mockReturnValue(of(historyPage));params.next(convertToParamMap({r102_id:'https://foreign.invalid'}));fixture.detectChanges();
     expect(component.error()).toContain('invalide');expect(api.mock.calls.filter(args=>args[2].kind==='detail')).toHaveLength(0);
+  });
+  it.each([true,false])('reveals the requested recommendation only after the real detail arrives (reduced motion=%s)',reduced=>{
+    vi.stubGlobal('matchMedia',vi.fn(()=>({matches:reduced})));
+    const pending=new Subject<typeof historyRecord>();
+    api.mockReturnValueOnce(of(historyPage)).mockReturnValueOnce(pending);
+    params.next(convertToParamMap({r102_id:'4',company_id:'2',site_id:'3',equipment_id:'4'}));fixture.detectChanges();
+    const scroll=HTMLElement.prototype.scrollIntoView;
+    expect(scroll).not.toHaveBeenCalled();expect(fixture.nativeElement.querySelector('.requested-record')).toBeNull();
+    pending.next({...historyRecord,id:4});fixture.detectChanges();TestBed.tick();fixture.detectChanges();
+    const panel:HTMLElement=fixture.nativeElement.querySelector('.requested-record');
+    expect(panel).not.toBeNull();expect(panel.getAttribute('tabindex')).toBe('-1');
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({block:'start',behavior:reduced?'instant':'smooth'});
+    fixture.detectChanges();expect(scroll).toHaveBeenCalledTimes(1);
+    expect(api.mock.calls.filter(args=>args[2].kind==='record')).toHaveLength(0);
+    expect(api.mock.calls.at(-1)?.slice(0,2)).toEqual([2,4]);
+  });
+  it('does not scroll after denied access or an unrelated manual consultation',()=>{
+    api.mockReturnValueOnce(of(historyRecord));component.open(historyRecord.id);fixture.detectChanges();
+    expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+    readable.set(false);params.next(convertToParamMap({r102_id:'4'}));fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.requested-record')).toBeNull();
+    expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
   function sourceRecord(target:Record<string,unknown>={measurement_id:29,value:65,unit:'°C'}) {
     return {...historyRecord,snapshot:{...historyRecord.snapshot,recommendation:{...historyRecord.snapshot.recommendation!,

@@ -3,7 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { formatMeasurementUtc } from '../../../measurements/utils/measurement-time';
 import { UserIdentityPipe } from '../../../../shared/identity/user-identity.pipe';
-import { Component, ChangeDetectionStrategy, computed, effect, inject, input, signal, untracked, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, effect, inject, input, signal, untracked, OnDestroy, afterRenderEffect, ElementRef, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription, map, of } from 'rxjs';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
@@ -37,7 +37,19 @@ export class R102HistoryComponent implements OnDestroy {
   readonly history=signal<R102Page|null>(null); readonly detail=signal<R102Record|null>(null);
   readonly notice=signal(''); readonly error=signal(''); readonly historyError=signal('');
   private epoch=0; private subscriptions=new Subscription();
+  private readonly detailPanel=viewChild<ElementRef<HTMLElement>>('detailPanel');
+  private revealed='';
+  requestedRecord(id:number):boolean { return this.requested()===String(id); }
   constructor() {
+    afterRenderEffect(()=>{
+      const record=this.detail(), panel=this.detailPanel()?.nativeElement;
+      if(!record || !panel || !this.requestedRecord(record.id) || !this.readable())return;
+      const key=`${this.epoch}:${record.company_id}:${record.id}`;
+      if(this.revealed===key)return;
+      this.revealed=key;
+      panel.focus({preventScroll:true});
+      panel.scrollIntoView({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
     effect(()=>{
       this.equipment(); this.outcome(); this.analysisRequest(); this.readable();const requested=this.requested();
       untracked(()=>{

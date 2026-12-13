@@ -15,6 +15,8 @@ time { font-variant-numeric:tabular-nums; }
 .history-reference,.history-action { width:1%; white-space:nowrap; overflow-wrap:normal; word-break:normal; }
 .history-action button { white-space:nowrap; overflow-wrap:normal; word-break:normal; width:auto; min-width:max-content; margin-top:0; }
 .history-table:focus-visible { outline:2px solid tokens.$navigation-active; outline-offset:3px; }
+.requested-record { border-inline-start:3px solid tokens.$navigation-active; padding-inline-start:tokens.$space-md; scroll-margin-block-start:tokens.$space-xl; }
+.requested-record:focus-visible { outline:2px solid tokens.$navigation-active; outline-offset:3px; }
 .evidence-card { margin-top:tokens.$space-md; padding:tokens.$space-md; }
 .evidence-card h4 { margin:0; font-size:tokens.$font-size-body; }
 .evidence-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:tokens.$space-md; margin-block:tokens.$space-md; }

@@ -1,0 +1,46 @@
+@let s = state();
+@if (s.status !== 'success') {
+  <app-page-header title="Détail de l’alerte"><a class="action" routerLink="/alerts" [queryParams]="backContext()">Retour aux alertes</a></app-page-header>
+  @if (s.status === 'loading') { <app-loading-state message="Chargement de l’observation et de ses preuves…" /> }
+  @if (s.status === 'error') { <app-error-state title="Alerte indisponible" [message]="s.message" [retryable]="true" (retry)="retry()" /> }
+}
+@if (s.status === 'success') {
+  @let a = s.data;
+  <app-page-header [title]="a.equipment_name" [description]="'Alerte P101 · mesure #' + a.id + ' · ' + a.equipment_code">
+    <a class="action" routerLink="/alerts" [queryParams]="backContext()">Retour aux alertes</a><button class="action" type="button" (click)="retry()" [disabled]="busy()">Actualiser</button>
+  </app-page-header>
+  <nb-card class="alerts-card"><nb-card-body><header class="section-header"><div><h2>Observation anormale enregistrée</h2><p>{{ a.site_name }} · {{ a.sensor_name }}</p></div><div class="actions"><app-alert-badge kind="severity" [value]="a.severity" /><app-alert-badge kind="status" [value]="a.status" /></div></header>
+    <dl class="facts"><div><dt>Valeur observée</dt><dd class="reading">{{ value(a.observed_value) }} {{ a.unit }}</dd></div><div><dt>Date de l’observation UTC</dt><dd>{{ formatTime(a.measured_at) }}</dd></div><div><dt>Première détection enregistrée UTC</dt><dd>{{ formatTime(a.detected_at) }}</dd></div><div><dt>Preuves associées</dt><dd>{{ proofCount(a.witness_count) }} sur cette observation</dd></div></dl>
+    @let stats = summary(a);
+    @if (stats.divergent) { <p class="notice">Les preuves présentent des statistiques ou unités différentes. Consultez chaque preuve séparément : aucun résumé agrégé n’est présenté.</p> }
+    @else if (stats.reference) {
+      <h3>Statistiques de l’observation · {{ stats.reference }}</h3>
+      <dl class="facts">@for (fact of stats.facts; track fact.label) { <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div> }</dl>
+      <p class="hint">Statistiques enregistrées dans cette source, sans recalcul ni combinaison des preuves. @if (a.witness_count > a.witnesses.length) { La comparaison est limitée aux preuves affichées. }</p>
+    }
+    <div class="actions"><a class="action compact" [routerLink]="['/equipments', a.equipment_id]" [queryParams]="context(a)">Fiche équipement</a><a class="action compact" [routerLink]="['/equipment-monitoring', a.equipment_id]" [queryParams]="{company_id:a.company_id}">Surveillance</a><a class="action compact" routerLink="/predictions" [queryParams]="context(a)">Prédictions P101 / R102</a><a class="action compact" [routerLink]="['/measurements',a.id]" [queryParams]="context(a)">Mesure source</a></div>
+  </nb-card-body></nb-card>
+  <section class="surface acknowledgement" aria-labelledby="ack-title"><h2 id="ack-title">Acquittement de l’alerte</h2>
+    <p>L’acquittement indique la prise de connaissance. Il ne résout pas l’anomalie, ne modifie aucune décision R102 ni intervention et ne prouve pas la santé physique de l’équipement.</p>
+    @if (a.status === 'ACKNOWLEDGED') { <dl class="facts"><div><dt>Acquittée par</dt><dd>{{ a.acknowledged_by_label || ('Utilisateur nº' + a.acknowledged_by) }}</dd></div><div><dt>Date serveur UTC</dt><dd>{{ formatTime(a.acknowledged_at) }}</dd></div></dl><p class="hint">L’identité et la date du premier acquittement sont conservées. Aucun nouvel acquittement nécessaire.</p> }
+    @else if (canAcknowledge()) {
+      @if (!confirmation()) { <button class="action primary" type="button" (click)="confirmation.set(true)" [disabled]="busy()">Acquitter l’alerte</button> }
+      @else { <div class="confirmation" role="group" aria-label="Confirmation d’acquittement"><p>Confirmer votre prise de connaissance de cette observation ? Votre identité et la date serveur seront enregistrées.</p><div class="actions"><button class="action primary" type="button" (click)="acknowledge()" [disabled]="busy()">{{ busy() ? 'Enregistrement…' : 'Confirmer l’acquittement' }}</button><button class="action" type="button" (click)="confirmation.set(false)" [disabled]="busy()">Annuler</button></div></div> }
+    } @else { <p class="hint">Consultation seule : vous ne disposez pas de l’autorisation d’acquittement.</p> }
+  </section>
+  <section class="surface" aria-labelledby="alert-evidence"><h2 id="alert-evidence">Preuves P101 et provenance</h2><p>{{ a.witnesses.length }} {{ a.witnesses.length === 1 ? 'preuve affichée' : 'preuves affichées' }} sur {{ a.witness_count }} · limite {{ a.witness_limit }}. Plusieurs preuves documentaires ne constituent pas plusieurs anomalies physiques distinctes.</p>
+    @for (w of a.witnesses; track w.source + w.id) {
+      <details class="witness">
+        <summary><span>{{ w.source }} #{{ w.id }}</span> · <time [attr.datetime]="w.recorded_at">{{ formatTime(w.recorded_at) }}</time><small>{{ synthetic(w.evidence) }}</small></summary>
+        <h3>{{ w.source === 'R102' ? 'Preuve P101 conservée dans R102' : 'Prédiction P101 enregistrée' }} #{{ w.id }}</h3>
+        <p>{{ explanation(w.evidence) }}</p>
+        <dl class="facts evidence-facts">@for (fact of proofFacts(a,w); track fact.label) { <div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div> }</dl>
+        <p class="hint">Valeurs enregistrées, arrondies uniquement pour la lecture métier. Aucun z-score, seuil industriel ou résultat absent n’est recalculé.</p>
+        @if (w.source === 'R102') { <a class="action compact" routerLink="/predictions" [queryParams]="recommendationContext(a,w.id)">Consulter R102 #{{ w.id }}</a> }
+        <details class="technical-evidence"><summary>Données techniques et provenance originales (JSON)</summary><p>Source : {{ w.source }} #{{ w.id }} · enregistré le <time [attr.datetime]="w.recorded_at">{{ w.recorded_at }}</time></p><pre tabindex="0" [attr.aria-label]="'JSON original ' + w.source + ' #' + w.id">{{ w.evidence | json }}</pre></details>
+      </details>
+    }
+  </section>
+}
+@if (feedback()) { <p role="status" class="notice">{{ feedback() }}</p> }
+@if (error()) { <p role="alert" class="notice error">{{ error() }}</p> }

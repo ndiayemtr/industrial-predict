@@ -453,6 +453,22 @@ export class ProfessionalAuthService {
     });
   }
 
+  acknowledgeAlert(companyId: number, alertId: number): Observable<unknown> {
+    return defer(() => {
+      const token = this.token, generation = this.generation, companyGeneration = this.companyGeneration;
+      const allowed = () => this.canReadR102(companyId) && !!this.activeCompany()?.permissions.includes('maintenance:write');
+      if (!token || Date.now() >= this.expiresAt || !allowed()) return throwError(() => new HttpErrorResponse({ status: 403 }));
+      if (!this.backend?.acknowledgeAlert) return throwError(() => new HttpErrorResponse({ status: 503 }));
+      return this.backend.acknowledgeAlert(token, companyId, alertId).pipe(map(value => {
+        if (generation !== this.generation || companyGeneration !== this.companyGeneration || !allowed()) throw new HttpErrorResponse({ status: 403 });
+        return value;
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({ status: 'expired' });
+        return throwError(() => error);
+      }));
+    });
+  }
+
   readBusiness(path: string): Observable<HttpResponse<unknown>> {
     return defer(() => {
       const company = this.activeCompany();

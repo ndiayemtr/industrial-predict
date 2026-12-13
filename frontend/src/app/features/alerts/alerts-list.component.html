@@ -1,0 +1,49 @@
+@let s = state();
+<app-page-header title="Alertes" description="Priorisez les observations anormales enregistrées et suivez leur acquittement.">
+  <button class="action" type="button" (click)="retry()" [disabled]="s.status === 'loading'"><app-icon name="refresh" />Actualiser</button>
+</app-page-header>
+<p class="company"><strong>Entreprise active : {{ companyLabel() }}</strong><span>Centre opérationnel</span></p>
+<nb-card class="alerts-card" role="region" aria-labelledby="alerts-filters"><nb-card-body>
+  <h2 id="alerts-filters">Périmètre des alertes</h2>
+  <form novalidate class="filters" (ngSubmit)="apply()">
+    <div><label for="alerts-search">Recherche</label><input id="alerts-search" name="search" type="search" maxlength="100" [(ngModel)]="filters['search']" placeholder="Équipement, code, site ou capteur" /></div>
+    <div><label for="alerts-site">Site industriel</label><select id="alerts-site" name="site" [(ngModel)]="filters['site_id']" (ngModelChange)="siteChanged()"><option value="">Tous les sites</option>@if (s.status === 'success') { @for (site of s.data.sites; track site.id) { <option [value]="site.id">{{ site.name }}</option> } }</select></div>
+    <div><label for="alerts-equipment">Équipement</label><select id="alerts-equipment" name="equipment" [(ngModel)]="filters['equipment_id']"><option value="">Tous les équipements</option>@if (s.status === 'success') { @for (e of s.data.equipments; track e.id) { @if (!filters['site_id'] || filters['site_id'] === '' + e.site_id) { <option [value]="e.id">{{ e.name }}</option> } } }</select></div>
+    <div><label for="alerts-state">Acquittement</label><select id="alerts-state" name="status" [(ngModel)]="filters['status']"><option value="">Tous les états</option><option value="NEW">Nouvelles</option><option value="ACKNOWLEDGED">Acquittées</option></select></div>
+    <div><label for="alerts-severity">Gravité de la source</label><select id="alerts-severity" name="severity" [(ngModel)]="filters['severity']"><option value="">Toutes les gravités</option><option value="UNAVAILABLE">Non renseignée</option>@if (s.status === 'success') { @for (v of s.data.severities; track v) { <option [value]="v">{{ severity(v) }}</option> } }</select></div>
+    <div><label for="alerts-sort">Trier par</label><select id="alerts-sort" name="sort" [(ngModel)]="filters['sort']"><option value="detected_desc">Détection la plus récente</option><option value="detected_asc">Détection la plus ancienne</option><option value="new_first">Nouvelles en premier</option><option value="equipment">Nom de l’équipement</option></select></div>
+    <div class="period-filters">
+    @for (bound of ['start', 'end']; track bound) {
+      @let controls = bound === 'start' ? start.controls : end.controls;
+      <fieldset class="period-bound"><legend>{{ bound === 'start' ? 'Détection depuis · UTC (inclus)' : 'Détection avant · UTC (exclu)' }}</legend>
+        <div class="bound-controls">
+          <div><label [for]="'alerts-' + bound + '-date'">Date</label><input [id]="'alerts-' + bound + '-date'" type="date" min="0001-01-01" max="9999-12-31" [formControl]="controls.date" aria-describedby="alerts-period-help alerts-period-error" [attr.aria-invalid]="fieldErrors()[bound + '-date'] ? 'true' : null" /></div>
+          <div><label [for]="'alerts-' + bound + '-time'">Heure UTC</label><input [id]="'alerts-' + bound + '-time'" type="time" step="1" [formControl]="controls.time" aria-describedby="alerts-period-help alerts-period-error" [attr.aria-invalid]="fieldErrors()[bound + '-time'] ? 'true' : null" /></div>
+        </div>
+        <details class="advanced-precision"><summary>Précision avancée</summary><label [for]="'alerts-' + bound + '-fraction'">Fraction de seconde (facultative)</label><input [id]="'alerts-' + bound + '-fraction'" type="text" inputmode="numeric" [formControl]="controls.fraction" aria-describedby="alerts-period-help alerts-period-error" [attr.aria-invalid]="fieldErrors()[bound + '-fraction'] ? 'true' : null" placeholder="Jusqu’à 6 chiffres" /></details>
+      </fieldset>
+    }
+    </div>
+    <p id="alerts-period-help" class="hint">Dates de première détection enregistrée : début inclus, fin exclue. Chaque date doit être accompagnée d’une heure UTC, sans heure par défaut. Les secondes et fractions sont conservées, même lorsque la précision avancée est repliée.</p>
+    <div id="alerts-period-error" role="alert" aria-live="polite">@if (periodError()) { <p>{{ periodError() }}</p>@for (error of fieldErrors() | keyvalue; track error.key) { <p>{{ error.key.startsWith('start') ? 'Début' : 'Fin' }} : {{ error.value }}</p> } }</div>
+    <div class="actions"><button class="action primary" type="submit" [disabled]="s.status === 'loading'">Appliquer</button><button class="action" type="button" (click)="reset()" [disabled]="s.status === 'loading'">Réinitialiser</button></div>
+  </form>
+</nb-card-body></nb-card>
+@if (s.status === 'loading') { <app-loading-state message="Chargement des alertes et indicateurs…" /> }
+@if (s.status === 'error') { <app-error-state title="Alertes indisponibles" [message]="s.message" [retryable]="true" (retry)="retry()" /> }
+@if (s.status === 'success') {
+  <section class="kpis" aria-label="Indicateurs du périmètre filtré">
+    <app-dashboard-kpi-card label="Total des alertes" [value]="s.data.indicators.total" temporalScope="État actuel" />
+    <app-dashboard-kpi-card label="Nouvelles alertes" [value]="s.data.indicators.new" temporalScope="État actuel" [attention]="s.data.indicators.new > 0" />
+    <app-dashboard-kpi-card label="Critiques non acquittées" [value]="s.data.indicators.critical_new ?? '—'" temporalScope="État actuel" information="La gravité critique ne peut pas être déterminée si les sources disponibles ne la renseignent pas. Haute n’est pas assimilée à Critique." />
+    <app-dashboard-kpi-card label="Alertes acquittées" [value]="s.data.indicators.acknowledged" temporalScope="État actuel" />
+  </section>
+  <p class="hint">Indicateurs serveur sur tous les filtres, avant pagination. Une alerte représente une observation anormale, même si plusieurs preuves P101/R102 la documentent. « Nouvelle » signifie non acquittée, indépendamment de son ancienneté.</p>
+  <section class="surface" aria-labelledby="alerts-results"><header class="section-header"><div><h2 id="alerts-results">Alertes enregistrées</h2><p>{{ s.data.total }} résultat(s)</p></div><div><label for="alerts-size">Par page</label><select id="alerts-size" name="size" [(ngModel)]="filters['page_size']" (change)="apply()">@for (n of [10,20,50,100]; track n) { <option [value]="n">{{ n }}</option> }</select></div></header>
+    @if (!s.data.items.length) { <div class="empty" role="status"><h3>Aucune alerte dans ce périmètre</h3><p>Modifiez les filtres ou consultez les équipements. L’absence d’alerte ne garantit pas l’absence d’anomalie physique.</p></div> }
+    @else { <div class="table-scroll" tabindex="0" role="region" aria-label="Tableau des alertes"><table><caption class="sr-only">Observations anormales et état d’acquittement</caption><thead><tr><th scope="col">Équipement et site</th><th scope="col">Observation</th><th scope="col">Gravité</th><th scope="col">Détection UTC</th><th scope="col">Acquittement</th><th scope="col">Consultation</th></tr></thead><tbody>
+      @for (a of s.data.items; track a.id) { <tr [class.new-row]="a.status === 'NEW'"><th scope="row"><strong>{{ a.equipment_name }}</strong><small>{{ a.equipment_code }} · {{ a.site_name }}</small></th><td>Anomalie P101<small>{{ a.sensor_name }} · mesure #{{ a.id }}</small><small>{{ proofCount(a.witness_count) }}</small></td><td><app-alert-badge kind="severity" [value]="a.severity" /></td><td><time [attr.datetime]="a.detected_at">{{ formatTime(a.detected_at) }}</time></td><td><app-alert-badge kind="status" [value]="a.status" /></td><td><a class="action compact" [routerLink]="['/alerts',a.id]" [queryParams]="context()" [attr.aria-label]="'Consulter l’alerte mesure #' + a.id">Consulter</a></td></tr> }
+    </tbody></table></div> }
+    <nav class="pagination" aria-label="Pagination des alertes"><span>{{ s.data.total }} alerte(s) · Page {{ s.data.page }} / {{ s.data.pages || 1 }}</span><div class="actions"><button class="action" type="button" [disabled]="s.data.page <= 1" (click)="page(s.data.page-1)">Précédent</button><button class="action" type="button" [disabled]="s.data.page >= s.data.pages" (click)="page(s.data.page+1)">Suivant</button></div></nav>
+  </section>
+}

@@ -115,6 +115,24 @@ describe('Local password in the existing professional Angular application', () =
       expect(received).toBe(true);
     }
   });
+  it('transports AL-01 reads and explicit acknowledgement with the scoped bearer', () => {
+    r102Login();
+    for (const path of ['/api/v1/alerts?page=1', '/api/v1/alerts/40', '/api/v1/alerts/indicators']) {
+      auth.readBusiness(path).subscribe();
+      const r=http.expectOne(ORIGIN+path);expect(r.request.method).toBe('GET');expect(r.request.headers.get('X-Company-ID')).toBe('2');r.flush({}, {headers:HEADERS});
+    }
+    auth.acknowledgeAlert(2,40).subscribe();
+    const r=http.expectOne(ORIGIN+'/api/v1/alerts/40/acknowledgement');expect(r.request.method).toBe('POST');expect(r.request.body).toEqual({});
+    expect(r.request.headers.get('Authorization')).toBe('Bearer '+token);expect(r.request.headers.get('X-Company-ID')).toBe('2');expect(r.request.cache).toBe('no-store');r.flush({}, {headers:HEADERS});
+  });
+  it('refuses AL-01 acknowledgement for read-only users before transport', () => {
+    r102Login(false);let status=0;auth.acknowledgeAlert(2,40).subscribe({error:e=>status=e.status});expect(status).toBe(403);
+    http.expectNone(ORIGIN+'/api/v1/alerts/40/acknowledgement');
+  });
+  it('rejects AL-01 acknowledgement responses after company switching', () => {
+    r102Login(true,true);let status=0;auth.acknowledgeAlert(2,40).subscribe({error:e=>status=e.status});
+    const r=http.expectOne(ORIGIN+'/api/v1/alerts/40/acknowledgement');auth.selectCompany(3);r.flush({}, {headers:HEADERS});expect(status).toBe(403);
+  });
   it('transports R102.5 history, detail and explicit abstention with scoped session headers',()=>{
     r102Login();const url=ORIGIN+'/api/v1/maintenance/8/effectiveness';const value=effectivenessFixture('INSUFFICIENT_DATA');let result:unknown;
     auth.maintenanceEffectiveness(2,8,{kind:'history',page:1}).subscribe(v=>result=v);

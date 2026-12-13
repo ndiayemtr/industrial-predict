@@ -29,7 +29,7 @@
   }
   @if (detailBusy()) { <p role="status">Chargement du détail…</p> }
   @if (detail(); as record) {
-    <article aria-labelledby="r102-record-title">
+    <article #detailPanel tabindex="-1" [class.requested-record]="requestedRecord(record.id)" aria-labelledby="r102-record-title">
       <h3 id="r102-record-title">Recommandation enregistrée #{{ record.id }}</h3>
       <p>Auteur <span class="identity-label">{{ record.author_user_id | userIdentity:record.author_label }}</span> · enregistrement UTC {{ record.recorded_at }} · cible #{{ record.target_measurement_id }} · capteur #{{ record.sensor_id }}</p>
       @if (record.synthetic) { <p class="notice synthetic">Données synthétiques de recette. Aucune acquisition physique.</p> }
