@@ -1,5 +1,27 @@
 # Architecture - Industrial Predict AI
 
+## AL-01 — projection d’alertes et acquittement minimal, livraison clôturée
+
+GET `/api/v1/alerts`, `/indicators`, `/{measurement_id}` et POST
+`/{measurement_id}/acknowledgement`, dans le runtime professionnel existant.
+Critères de témoins P101 admissibles EM-01 réutilisés, sélection d’une observation
+par mesure, première détection et source représentative déterministes ; preuves
+R102/P101 conservées sans nouvelle analyse. Gravité source uniquement, null explicite.
+RBAC lecture assets:read/measurements:read/predictions:read ; acquittement avec
+maintenance:write en plus, auteur serveur et recontrôle au commit, origine/session/
+scope validés. Aucun droit de compte ajouté ni nouveau rôle.
+
+Table additive `alert_acknowledgements` (migration opt-in dédiée
+`al_0001_acknowledgements` et registre séparé), unique par mesure, FK RESTRICT,
+rattachement et source contrôlés, trace initiale immuable, verrou transactionnel
+PostgreSQL et INSERT ON CONFLICT DO NOTHING. ACL SELECT/INSERT sur ce seul nouvel
+objet ; pas d’UPDATE sur les sources. Aucun changement de décision R102 ou workflow
+Maintenance, aucune nouvelle migration AUTH/R102. Campagnes historiques distinctes :
+35 tests backend isolés et 2 PostgreSQL en schéma jetable ; aucune relance ni SQL
+pendant la consolidation. Validation humaine finale acquise ; clôture AL-01 sous
+contrôle final Git, sans qualification industrielle/production complète.
+[Contrats, migration, validations et réserves](al-01-alerts.md).
+
 ## EM-01 — surveillance agrégée en lecture seule, validée le 12 décembre 2026
 
 `equipment_monitoring.py` (service et DTO) expose deux GET via le routeur

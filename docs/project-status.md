@@ -1,5 +1,106 @@
 # Industrial Predict AI - Project Status
 
+## AL-01 — clôture officielle, 13 décembre 2026
+
+AL-01 livré et validé : projection des anomalies P101 enregistrées, trois GET
+liste/indicateurs/détail et acquittement minimal séparé, migration additive,
+permissions/isolation, routage professionnel corrigé et onze améliorations UI/UX.
+
+Validation humaine acquise : première recette de 13 contrôles, puis
+14/14 contrôles pour AL-UX-01 à AL-UX-10, puis confirmation du fonctionnement
+final des filtres AL-UX-11 dans l’autorisation de consolidation. Recette visuelle
+exclusivement réalisée par l’utilisateur avec son mentor ChatGPT ; les tests
+automatisés isolés et les contrôles HTTPS constituent des preuves distinctes.
+
+Candidat DEV final validé : `main-RUX4IK2Y.js`, SHA-256
+`95cc37dafaf5cd099b8c2cebce5f27073ccaf0151bbe0692b3d08fe4de0f1c02`. Contrôle léger de consolidation : bundle réellement
+servi en HTTPS conforme, health/readiness locale et plateforme HTTP 200,
+FastAPI PID **18148** inchangé. Aucun test, build, republication Angular,
+redémarrage, migration, SQL ou écriture de données pendant la consolidation.
+
+Campagnes historiques réussies, séparées sans addition : 35 backend isolés,
+2 PostgreSQL isolés, 119 Angular livraison initiale, 46 routage, 83 AL-UX-01 à 10,
+27 AL-UX-11. Aucune campagne relancée pour cette consolidation.
+
+Le statut de clôture est effectif après réussite de l’intégration `--ff-only`,
+de la publication GitHub sans force-push et de la vérification de l’identité de
+main local/distant en fin de mission. La branche `feature/al-01-alerts` et le
+worktree ADMIN sont conservés. Aucun nouveau développement engagé.
+
+**Prochaine fonctionnalité prévue : Analytics**, sans démarrage dans cette mission.
+Réserves conservées : données synthétiques et absence de qualification
+industrielle réelle ; pagination multipage ; qualification multi-comptes et
+multi-entreprises non exhaustive ; responsive/accessibilité non exhaustifs,
+dont retours à la ligne possibles des boutons Consulter aux très faibles largeurs ;
+readiness Google désactivée HTTP 503 historique ; incident Windows 10054 ;
+réserves antérieures documentées EM-01/R102/AUTH/ADMIN. La clôture AL-01 ne vaut
+pas qualification commerciale ou de production complète.
+[Dossier final AL-01](al-01-alerts.md). Les sections suivantes retracent les
+livraisons antérieures ; leurs demandes de recette ou d’autorisation sont historiques.
+
+## AL-01 — Corrections UI/UX regroupées, validation finale à réaliser
+
+La première recette humaine de 13 contrôles est confirmée réussie par
+l’utilisateur sur le candidat de routage `main-NTZDT3CL.js`. #40 est acquittée
+par admin@entreprise2.com le 13/12/2026 à 13:18:14.251318 UTC ; #29 reste nouvelle,
+R102 #4 ACTION_REQUIRED et Maintenance #8 completed (état communiqué, aucune
+écriture métier pendant les corrections).
+
+Dix corrections frontend : sélecteurs UTC exacts, dates métier à la seconde,
+KPI critique indisponible « — », terminologie des preuves, volets compacts,
+retrait des KPI globaux du détail et de leur requête, statistiques sources
+sans agrégation de témoins divergents, précision métier et JSON conservé,
+défilement/focus accessible vers la recommandation R102 après chargement.
+83 tests ciblés réussis dans cinq fichiers, distincts des campagnes historiques.
+Build local-auth réussi et publication vérifiée : `main-NM322LAN.js`, SHA-256
+`a1b34e0319bf910c0db93bf3dc12e443eaba7b88e9ab378fcf1778fdaae48bf2`.
+88 assets HTTPS conformes ; health/readiness locale et plateforme HTTP 200,
+FastAPI PID 18148 inchangé. Backend, données, TLS, ADMIN et références Git
+préservés, aucun SQL ni redémarrage. [Rapport détaillé](al-01-ux-corrections.md).
+AL-01 non clôturé, validation humaine finale des corrections attendue.
+Les sections de livraison ci-dessous sont historiques ; aucune réserve
+antérieure n’est levée implicitement. Aucun commit, merge ou push.
+
+
+## AL-01 — correctif de recette n°1, routage authentifié
+
+Cause exacte de la 404 : `alerts` omis de la sélection des routes professionnelles
+PREPARATION_ROUTES, malgré sa présence dans le menu et l’arbre général. Entrée
+ajoutée sans changer guards, permissions ou wildcard. 46 tests Angular ciblés
+réussis, dont sept nouveaux cas sur l’arbre authentifié réel ; build local-auth
+réussi, candidat `main-NTZDT3CL.js`, SHA-256
+`af592b85c12c58859ddc3d09e4e8110f7d8c5d0f13c99917d35457705c680b75`.
+Republication Angular vérifiée : 88 assets HTTPS conformes, health/readiness/pages
+HTTP 200, FastAPI PID 18148 maintenu sans redémarrage ; ADMIN et TLS préservés.
+Aucun backend, SQL, migration, acquittement, commit, merge ou push dans ce correctif.
+Recette visuelle exclusivement humaine, AL-01 non validé/non clôturé.
+[Rapport](al-01-routing-fix-01.md).
+
+## AL-01 — Alerts MVP, livraison pour recette humaine (13 décembre 2026)
+
+Développement sur `feature/al-01-alerts` depuis `0dd5a5247f808b934904f049bde95db25d7e21d3`.
+Centre d’alertes intégré Angular/FastAPI : projection des anomalies P101 persistées
+et témoins R102, une alerte par observation, acquittement indépendant NEW/ACKNOWLEDGED
+avec premier auteur/date serveur, unicité/concurrence/immutabilité. Consultation
+avec les trois droits de lecture EM-01 ; acquittement avec maintenance:write en plus.
+Migration additive `al_0001_acknowledgements`, aucun grant de membre ni modification
+de P101/R102/Maintenance. Liste avec indicateurs/filtres/tri/pages, détail et preuves,
+confirmation réelle, états/permissions, styles Nebular/tokens/composants existants.
+
+Campagnes finales séparées : 35 backend isolés, 2 PostgreSQL dans un schéma jetable,
+119 Angular ; aucun cumul. Un build local-auth réussi, `main-HBVMPD6B.js`, SHA-256
+`9084168879b94cc676135188ba658785ded7d85dcdfffc0a10ec20635b58b5ba`.
+Migration appliquée ; publication DEV réussie, 88 assets HTTPS conformes,
+FastAPI **PID 18148**, health/readiness locale/plateforme HTTP 200, pages Alertes
+HTTP 200 et API sans session refusées en 401. Données/permissions historiques,
+PostgreSQL, TLS/configuration et ADMIN préservés ; aucun acquittement de recette créé.
+Les tests authentifiés isolés et projections SQL restent distincts de la recette
+humaine HTTP/UI à réaliser, [rapport AL-01](al-01-alerts.md).
+Aucun Computer Use ou recette navigateur automatisée.
+Validation humaine attendue ; AL-01 non clôturé, aucun commit/merge/push.
+Les réserves historiques, la provenance synthétique et les limites de classification
+critique/multipage/multi-comptes/responsive restent conservées.
+
 ## Livraison finale EM-01 et EM-01 FIX-01 — 12 décembre 2026
 
 **Validation humaine fonctionnelle et UI/UX acquise**, explicitement confirmée

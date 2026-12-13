@@ -1,5 +1,34 @@
 # Frontend Architecture - Industrial Predict AI
 
+## AL-01 — écran Alertes intégré au shell
+
+Routes différées `/alerts` et `/:alertId`, entreprise/session professionnelles et
+trois permissions de lecture, acquittement réservé à maintenance:write en plus.
+Service HTTP GET via l’interceptor existant ; POST explicite via l’adaptateur de
+session, corps vide, reçu cohérent exigé, réponses obsolètes refusées. Liste avec
+KPI serveur sur tous les filtres avant pagination, tri, recherche et états ; détail
+observation/preuves/provenance/acquittement, liens métier réels. Après acquittement,
+détail relu ; liste et ses indicateurs relus au retour ; aucun GET indicators
+dans le détail depuis AL-UX-06, aucune réussite anticipée.
+
+NbCard, cartes KPI Dashboard, PageHeader/LoadingState/ErrorState, Icon, helpers
+Mesures, mixin d’actions et CSS de badges Maintenance réutilisés. Styles Alerts
+locaux avec tokens et couleurs sémantiques Nebular, distinction Nouvelle/Acquittée
+textuelle et visuelle, tableau défilant localement, grilles adaptatives et focus.
+Aucun style global modifié, `!important`, couleur littérale ni dépendance graphique.
+Routes intégrées à PREPARATION_ROUTES après correction de l’omission de `/alerts`.
+Dates UTC/fractions exactes via les helpers partagés ; affichage métier à la
+seconde et statistiques à deux décimales, sources/JSON complets préservés.
+Preuves repliées et distinctes des anomalies physiques, résumé sourcé sans
+agrégation divergente ; navigation R102 avec focus après rendu et respect des
+animations réduites. Filtres en trois lignes sur ordinateur et grilles adaptatives
+locales AL-UX-11, sans changement des autres écrans.
+Campagnes Angular distinctes : 119 initiale, 46 routage, 83 UX, 27 AL-UX-11 ;
+aucune addition ni relance de consolidation. Validation humaine finale des onze
+corrections acquise ; AL-01 clôturé selon le dossier final. Recette visuelle
+exclusivement humaine ; cette clôture ne vaut pas qualification de production.
+[Rapport de livraison AL-01](al-01-alerts.md).
+
 ## EM-01 et EM-01 FIX-01 — livraison validée humainement, 12 décembre 2026
 
 Le shell expose « Surveillance des équipements », routes différées

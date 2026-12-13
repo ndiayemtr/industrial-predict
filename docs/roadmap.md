@@ -1,5 +1,82 @@
 # Industrial Predict AI - Roadmap
 
+## AL-01 clôturé — prochaine fonctionnalité : Analytics
+
+- [x] Alerts MVP AL-01 : backend/migration, Angular, routage et AL-UX-01 à 11,
+  validés fonctionnellement et visuellement par l’utilisateur.
+- [ ] Analytics : prochaine fonctionnalité prévue ; développement non commencé.
+- [ ] Predictive insights : demeure une fonctionnalité future.
+
+Le statut de clôture est effectif après réussite de l’intégration `--ff-only`,
+de la publication GitHub sans force-push et de la vérification de l’identité de
+main local/distant en fin de mission. La branche `feature/al-01-alerts` et le
+worktree ADMIN sont conservés. Aucun nouveau développement engagé.
+
+Candidat DEV final validé : `main-RUX4IK2Y.js`, SHA-256
+`95cc37dafaf5cd099b8c2cebce5f27073ccaf0151bbe0692b3d08fe4de0f1c02`. Contrôle léger de consolidation : bundle réellement
+servi en HTTPS conforme, health/readiness locale et plateforme HTTP 200,
+FastAPI PID **18148** inchangé. Aucun test, build, republication Angular,
+redémarrage, migration, SQL ou écriture de données pendant la consolidation.
+
+Campagnes distinctes : 35 backend, 2 PostgreSQL, 119 Angular initiale, 46 routage,
+83 corrections AL-UX-01 à 10, 27 AL-UX-11. Aucune addition ni nouvelle exécution.
+Réserves conservées : données synthétiques et absence de qualification
+industrielle réelle ; pagination multipage ; qualification multi-comptes et
+multi-entreprises non exhaustive ; responsive/accessibilité non exhaustifs,
+dont retours à la ligne possibles des boutons Consulter aux très faibles largeurs ;
+readiness Google désactivée HTTP 503 historique ; incident Windows 10054 ;
+réserves antérieures documentées EM-01/R102/AUTH/ADMIN. La clôture AL-01 ne vaut
+pas qualification commerciale ou de production complète.
+[Validation et périmètre livrés](al-01-alerts.md). Les jalons plus bas conservent
+l’historique ; la présente section définit l’état et la priorité actuels.
+
+## AL-01 — Corrections UI/UX regroupées, validation finale à réaliser
+
+La première recette humaine de 13 contrôles est confirmée réussie par
+l’utilisateur sur le candidat de routage `main-NTZDT3CL.js`. #40 est acquittée
+par admin@entreprise2.com le 13/12/2026 à 13:18:14.251318 UTC ; #29 reste nouvelle,
+R102 #4 ACTION_REQUIRED et Maintenance #8 completed (état communiqué, aucune
+écriture métier pendant les corrections).
+
+Dix corrections frontend : sélecteurs UTC exacts, dates métier à la seconde,
+KPI critique indisponible « — », terminologie des preuves, volets compacts,
+retrait des KPI globaux du détail et de leur requête, statistiques sources
+sans agrégation de témoins divergents, précision métier et JSON conservé,
+défilement/focus accessible vers la recommandation R102 après chargement.
+83 tests ciblés réussis dans cinq fichiers, distincts des campagnes historiques.
+Build local-auth réussi et publication vérifiée : `main-NM322LAN.js`, SHA-256
+`a1b34e0319bf910c0db93bf3dc12e443eaba7b88e9ab378fcf1778fdaae48bf2`.
+88 assets HTTPS conformes ; health/readiness locale et plateforme HTTP 200,
+FastAPI PID 18148 inchangé. Backend, données, TLS, ADMIN et références Git
+préservés, aucun SQL ni redémarrage. [Rapport détaillé](al-01-ux-corrections.md).
+AL-01 non clôturé, validation humaine finale des corrections attendue.
+Les sections de livraison ci-dessous sont historiques ; aucune réserve
+antérieure n’est levée implicitement. Aucun commit, merge ou push.
+
+
+## AL-01 — correction de la 404 professionnelle
+
+Le correctif de recette n°1 raccorde `/alerts` à PREPARATION_ROUTES sans contourner
+le guard/RBAC. 46 tests Angular ciblés réussis, build du correctif réussi ; nouveau
+candidat `main-NTZDT3CL.js`, republication vérifiée (88 assets conformes, health/
+readiness HTTP 200), sans redémarrage FastAPI (PID 18148) ni migration.
+Recette humaine à reprendre, aucune clôture ni consolidation.
+[Dossier du correctif](al-01-routing-fix-01.md).
+
+## AL-01 — Alerts MVP implémenté, recette humaine attendue
+
+Projection P101 historique dédupliquée, liste/détail/indicateurs filtrés et
+acquittement minimal séparé avec auteur/date serveur, idempotence et concurrence.
+Réutilisation des permissions et modules existants, styles harmonisés sans refonte.
+Migration additive `al_0001_acknowledgements` appliquée ; 35 tests backend isolés,
+2 PostgreSQL isolés et 119 Angular réussis, campagnes séparées ; build local-auth
+réussi. Publication DEV vérifiée : 88 assets conformes, `main-HBVMPD6B.js`,
+PID 18148, health/readiness HTTP 200 ; données et ADMIN préservés.
+[Dossier AL-01](al-01-alerts.md).
+Recette visuelle/fonctionnelle exclusivement humaine ; aucune clôture ni intégration
+main/GitHub avant validation et autorisation de consolidation. Analytics et
+Predictive insights restent futurs, sans démarrage. Réserves historiques conservées.
+
 ## Livraison EM-01 et EM-01 FIX-01 — validation humaine finale acquise
 
 - [x] Deux GET de surveillance agrégée, entreprise/permissions/isolation vérifiées,
@@ -547,7 +624,7 @@ ci-dessous sont livrées ou connectées aux APIs.
 
 [x] Dashboard V1 livré, fusionné dans `main` et publié sur GitHub
 [x] Equipment monitoring — EM-01 et FIX-01, validation humaine finale acquise le 12/12/2026 ; réserves conservées dans les rapports.
-[ ] Alerts
+[x] Alerts — AL-01 livré, validé humainement et clôturé le 13/12/2026 ; réserves conservées.
 [ ] Analytics
 [ ] Predictive insights
 
