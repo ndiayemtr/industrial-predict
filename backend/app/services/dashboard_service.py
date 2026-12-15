@@ -92,9 +92,11 @@ class DashboardService:
         end_time: datetime,
         site_id: int | None = None,
         equipment_id: int | None = None,
+        include_last_measurements: bool = True,
+        calculated_at: datetime | None = None,
     ) -> DashboardRead:
 
-        calculated_at = datetime.now(timezone.utc)
+        calculated_at = calculated_at or datetime.now(timezone.utc)
 
         start_time = self._normalize_datetime(
             start_time,
@@ -157,6 +159,7 @@ class DashboardService:
             end_time=end_time,
             calculated_at=calculated_at,
             sensor_status=sensor_status,
+            include_last_measurements=include_last_measurements,
         )
 
         maintenance = self._build_maintenance(
@@ -586,6 +589,7 @@ class DashboardService:
         end_time: datetime,
         calculated_at: datetime,
         sensor_status: SensorStatusSummary,
+        include_last_measurements: bool = True,
     ) -> MeasurementSummary:
 
         measurements_total = (
@@ -695,7 +699,7 @@ class DashboardService:
                 site_id,
                 equipment_id,
             )
-        )
+        ) if include_last_measurements else []
 
         last_measurements = (
             self._build_last_measurements(
