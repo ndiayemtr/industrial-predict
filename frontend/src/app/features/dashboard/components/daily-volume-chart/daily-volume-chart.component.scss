@@ -1,10 +1,100 @@
 @use '../../../../../styles/tokens' as tokens;
-:host { display: block; min-width: 0; margin-top: tokens.$space-lg; }
-figure { margin: 0; padding: tokens.$space-md; background: tokens.$content-background; border-radius: tokens.$border-radius; }
-figcaption { font-weight: 650; color: tokens.$text-primary; }
-svg { display: block; width: 100%; height: clamp(7rem, 16vw, 11rem); overflow: visible; }
-polyline { fill: none; stroke: tokens.$navigation-active; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-circle { fill: tokens.$navigation-active; }
-.baseline { stroke: tokens.$border-color; stroke-width: 1; }
-.axis-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: tokens.$space-sm; }
-p, .axis-labels { font-size: tokens.$font-size-small; color: tokens.$text-secondary; line-height: 1.5; overflow-wrap: anywhere; }
+:host {
+  display: block;
+  min-width: 0;
+  margin-top: tokens.$space-lg;
+}
+figure {
+  margin: 0;
+  padding: tokens.$space-md;
+  background: tokens.$content-background;
+  border-radius: tokens.$border-radius;
+}
+figcaption {
+  font-weight: 650;
+  color: tokens.$text-primary;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: clamp(7rem, 16vw, 11rem);
+  overflow: visible;
+}
+polyline {
+  fill: none;
+  stroke: tokens.$navigation-active;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+circle {
+  fill: tokens.$navigation-active;
+}
+.baseline {
+  stroke: tokens.$border-color;
+  stroke-width: 1;
+}
+.axis-labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: tokens.$space-sm;
+}
+p,
+.axis-labels {
+  font-size: tokens.$font-size-small;
+  color: tokens.$text-secondary;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+  padding-block: tokens.$space-sm;
+  color: tokens.$navigation-active;
+}
+.daily-table {
+  max-height: 20rem;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: tokens.$space-xs tokens.$space-sm;
+  border-bottom: 1px solid tokens.$border-color;
+}
+summary:focus-visible,
+.daily-table:focus-visible {
+  outline: 2px solid tokens.$navigation-active;
+  outline-offset: 3px;
+}
+:host(.histogram-view) {
+  margin-top: 0;
+}
+:host(.histogram-view) figure {
+  padding: tokens.$space-sm tokens.$space-md;
+}
+.histogram-scroll {
+  overflow-x: auto;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+svg.histogram {
+  height: 230px;
+  max-width: none;
+  overflow: hidden;
+}
+.histogram rect {
+  fill: tokens.$navigation-active;
+}
+.histogram text {
+  fill: tokens.$text-secondary;
+  font-size: 12px;
+}
+.histogram-scroll:focus-visible {
+  outline: 2px solid tokens.$navigation-active;
+  outline-offset: 2px;
+}

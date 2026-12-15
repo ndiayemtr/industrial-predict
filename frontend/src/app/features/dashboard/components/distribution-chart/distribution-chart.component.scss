@@ -1,19 +1,145 @@
 @use '../../../../../styles/tokens' as tokens;
-:host { display: block; min-width: 0; }
-figure { margin: 0; padding: tokens.$space-md; background: tokens.$content-background; border-radius: tokens.$border-radius; height: 100%; box-sizing: border-box; }
-figcaption { font-weight: 650; color: tokens.$text-primary; margin-bottom: tokens.$space-md; }
-ul { list-style: none; padding: 0; margin: 0; display: grid; gap: tokens.$space-md; }
-.bar-label { display: flex; justify-content: space-between; align-items: baseline; gap: tokens.$space-sm; margin-bottom: tokens.$space-xs; overflow-wrap: anywhere; }
-strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.category-label { display: flex; align-items: baseline; gap: tokens.$space-sm; min-width: 0; }
-.category-marker { flex-shrink: 0; min-width: 1.25rem; text-align: center; border-radius: .25rem; background: tokens.$navigation-active; color: tokens.$sidebar-text; font-size: .75rem; }
-.bar-track { height: .5rem; border-radius: 1rem; background: tokens.$border-color; overflow: hidden; }
-.bar-track span { display: block; height: 100%; background: tokens.$navigation-active; border-radius: inherit; }
-li:nth-child(3n + 2) .bar-track span, li:nth-child(3n + 2) .category-marker { background: tokens.$sidebar-background; }
-li:nth-child(3n) .bar-track span { background: repeating-linear-gradient(135deg, tokens.$navigation-active 0 5px, tokens.$sidebar-background 5px 8px); }
-li:nth-child(3n) .category-marker { background: tokens.$sidebar-background; border-bottom: 2px solid tokens.$navigation-active; }
-p { font-size: tokens.$font-size-small; color: tokens.$text-secondary; line-height: 1.5; }
-.chart-legend { margin-top: tokens.$space-md; font-size: tokens.$font-size-small; }
-.chart-legend summary { cursor: pointer; min-height: 2rem; align-content: center; color: tokens.$text-secondary; }
-.chart-legend summary:focus-visible { outline: 2px solid tokens.$navigation-active; outline-offset: 3px; }
-.chart-note { margin: tokens.$space-sm 0 0; }
+// The application compiles its light theme and disables CSS custom properties.
+// Resolve the inherited Nebular semantic palette at build time, in this component only.
+@use '@nebular/theme/styles/theming' as nb with (
+  $nb-enable-css-custom-properties: false
+);
+@use '@nebular/theme/styles/themes/default';
+:host {
+  display: block;
+  min-width: 0;
+}
+figure {
+  margin: 0;
+  padding: tokens.$space-md;
+  background: tokens.$content-background;
+  border-radius: tokens.$border-radius;
+  height: 100%;
+  box-sizing: border-box;
+}
+figcaption {
+  font-weight: 650;
+  color: tokens.$text-primary;
+  margin-bottom: tokens.$space-md;
+}
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: tokens.$space-md;
+}
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: tokens.$space-sm;
+  margin-bottom: tokens.$space-xs;
+  overflow-wrap: anywhere;
+}
+strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.category-label {
+  display: flex;
+  align-items: baseline;
+  gap: tokens.$space-sm;
+  min-width: 0;
+}
+.category-marker {
+  flex-shrink: 0;
+  min-width: 1.25rem;
+  text-align: center;
+  border-radius: 0.25rem;
+  background: tokens.$navigation-active;
+  color: tokens.$sidebar-text;
+  font-size: 0.75rem;
+}
+.bar-track {
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: tokens.$border-color;
+  overflow: hidden;
+}
+.bar-track span {
+  display: block;
+  height: 100%;
+  background: tokens.$navigation-active;
+  border-radius: inherit;
+}
+li:nth-child(3n + 2) .bar-track span,
+li:nth-child(3n + 2) .category-marker {
+  background: tokens.$sidebar-background;
+}
+li:nth-child(3n) .bar-track span {
+  background: repeating-linear-gradient(
+    135deg,
+    tokens.$navigation-active 0 5px,
+    tokens.$sidebar-background 5px 8px
+  );
+}
+li:nth-child(3n) .category-marker {
+  background: tokens.$sidebar-background;
+  border-bottom: 2px solid tokens.$navigation-active;
+}
+p {
+  font-size: tokens.$font-size-small;
+  color: tokens.$text-secondary;
+  line-height: 1.5;
+}
+.chart-legend {
+  margin-top: tokens.$space-md;
+  font-size: tokens.$font-size-small;
+}
+.chart-legend summary {
+  cursor: pointer;
+  min-height: 2rem;
+  align-content: center;
+  color: tokens.$text-secondary;
+}
+.chart-legend summary:focus-visible {
+  outline: 2px solid tokens.$navigation-active;
+  outline-offset: 3px;
+}
+.chart-note {
+  margin: tokens.$space-sm 0 0;
+}
+.business-view {
+  height: auto;
+  padding: tokens.$space-sm tokens.$space-md;
+}
+.business-view ul {
+  gap: tokens.$space-sm;
+}
+.business-view small {
+  font-weight: 400;
+  color: tokens.$text-secondary;
+  display: inline-block;
+}
+.business-view li .bar-track span {
+  background: tokens.$text-secondary;
+}
+.business-view li[data-tone='success'] .bar-track span {
+  background: nb.nb-theme(color-success-800);
+}
+.business-view li[data-tone='warning'] .bar-track span {
+  background: nb.nb-theme(color-warning-700);
+}
+.business-view li[data-tone='danger'] .bar-track span {
+  background: nb.nb-theme(color-danger-700);
+}
+.business-view li[data-tone='info'] .bar-track span {
+  background: nb.nb-theme(color-info-700);
+}
+.business-view .bar-label {
+  align-items: start;
+  flex-wrap: wrap;
+  gap: tokens.$space-xs tokens.$space-sm;
+}
+.business-view .bar-label strong {
+  margin-inline-start: auto;
+}
+.business-view .chart-legend {
+  margin-top: tokens.$space-sm;
+}

@@ -115,6 +115,14 @@ describe('Local password in the existing professional Angular application', () =
       expect(received).toBe(true);
     }
   });
+  it('transports AN-01 descriptive GET through the real same-origin session adapter', () => {
+    r102Login();
+    const path='/api/v1/analytics?company_id=2&start_time=2026-12-12T00:00:00.123456Z&end_time=2026-12-13T00:00:00Z';
+    auth.readBusiness(path).subscribe();
+    const r=http.expectOne(ORIGIN+path);expect(r.request.method).toBe('GET');
+    expect(r.request.headers.get('X-Company-ID')).toBe('2');expect(r.request.headers.get('Authorization')).toBe('Bearer '+token);
+    expect(r.request.cache).toBe('no-store');r.flush({}, {headers:HEADERS});
+  });
   it('transports AL-01 reads and explicit acknowledgement with the scoped bearer', () => {
     r102Login();
     for (const path of ['/api/v1/alerts?page=1', '/api/v1/alerts/40', '/api/v1/alerts/indicators']) {

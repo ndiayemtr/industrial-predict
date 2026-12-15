@@ -1,0 +1,722 @@
+@let s = state();
+
+<app-page-header
+  title="Analyses métier"
+  description="Activité enregistrée, interventions et couverture des données — sans nouvelle prédiction."
+>
+  <button
+    nbButton
+    size="medium"
+    status="basic"
+    class="action"
+    type="button"
+    (click)="retry()"
+    [disabled]="s.status === 'loading'"
+  >
+    Actualiser
+  </button>
+</app-page-header>
+
+<p class="company">
+  <strong>Entreprise active : {{ companyLabel() }}</strong>
+</p>
+
+<nb-card
+  ><nb-card-body>
+    <h2>Périmètre des analyses</h2>
+
+    <form novalidate class="filters" (ngSubmit)="apply()">
+      <div>
+        <label for="analytics-company">Entreprise</label
+        ><select
+          id="analytics-company"
+          name="company"
+          [ngModel]="auth.activeCompany()?.companyId"
+          (ngModelChange)="companyChanged($event)"
+        >
+          @for (c of companies(); track c.companyId) {
+            <option [value]="c.companyId">
+              {{ c.displayName || 'Entreprise nº' + c.companyId }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="analytics-site">Site industriel</label
+        ><select
+          id="analytics-site"
+          name="site"
+          [(ngModel)]="filters['site_id']"
+          (ngModelChange)="siteChanged()"
+        >
+          <option value="">Tous les sites</option>
+          @if (s.status === 'success') {
+            @for (site of s.data.sites; track site.id) {
+              <option [value]="site.id">{{ site.name }}</option>
+            }
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="analytics-equipment">Équipement</label
+        ><select id="analytics-equipment" name="equipment" [(ngModel)]="filters['equipment_id']">
+          <option value="">Tous les équipements</option>
+          @if (s.status === 'success') {
+            @for (e of s.data.equipments; track e.id) {
+              @if (!filters['site_id'] || filters['site_id'] === '' + e.site_id) {
+                <option [value]="e.id">{{ e.name }}</option>
+              }
+            }
+          }
+        </select>
+      </div>
+
+      <div class="presets full">
+        <span>Période</span>
+        <div
+          class="actions"
+          role="group"
+          aria-label="Choisir la période des analyses"
+          [attr.aria-busy]="s.status === 'loading'"
+        >
+          @for (days of [7, 30, 90]; track days) {
+            <button
+              nbButton
+              size="medium"
+              class="action period-button"
+              [status]="!customPeriod() && appliedPreset() === days ? 'primary' : 'basic'"
+              [attr.aria-pressed]="!customPeriod() && appliedPreset() === days"
+              type="button"
+              (click)="preset(days)"
+              [disabled]="s.status === 'loading'"
+            >
+              <span class="selection-mark" aria-hidden="true">{{
+                !customPeriod() && appliedPreset() === days ? '✓' : ''
+              }}</span
+              >{{ days }} jours
+            </button>
+          }
+          <button
+            nbButton
+            size="medium"
+            class="action period-button"
+            [status]="customPeriod() ? 'primary' : 'basic'"
+            [attr.aria-pressed]="customPeriod()"
+            type="button"
+            (click)="customPeriod.set(true)"
+            [disabled]="s.status === 'loading'"
+          >
+            <span class="selection-mark" aria-hidden="true">{{ customPeriod() ? '✓' : '' }}</span
+            >Personnalisée
+          </button>
+        </div>
+      </div>
+      @if (customPeriod()) {
+        <div class="periods">
+          @for (bound of ['start', 'end']; track bound) {
+            @let controls = bound === 'start' ? start.controls : end.controls;
+
+            <fieldset class="period-bound">
+              <legend>{{ bound === 'start' ? 'Début UTC (inclus)' : 'Fin UTC (exclue)' }}</legend>
+              <div class="bound-controls">
+                <div>
+                  <label [for]="'analytics-' + bound + '-date'">Date</label
+                  ><input
+                    [id]="'analytics-' + bound + '-date'"
+                    type="date"
+                    min="0001-01-01"
+                    max="9999-12-31"
+                    [formControl]="controls.date"
+                    aria-describedby="analytics-period-help analytics-validation"
+                    [attr.aria-invalid]="validation() ? 'true' : null"
+                  />
+                </div>
+
+                <div>
+                  <label [for]="'analytics-' + bound + '-time'">Heure UTC</label
+                  ><input
+                    [id]="'analytics-' + bound + '-time'"
+                    type="time"
+                    step="1"
+                    [formControl]="controls.time"
+                    aria-describedby="analytics-period-help analytics-validation"
+                    [attr.aria-invalid]="validation() ? 'true' : null"
+                  />
+                </div>
+              </div>
+              <details>
+                <summary>Précision avancée</summary>
+                <label [for]="'analytics-' + bound + '-fraction'"
+                  >Fraction de seconde (facultative)</label
+                ><input
+                  [id]="'analytics-' + bound + '-fraction'"
+                  type="text"
+                  inputmode="numeric"
+                  [formControl]="controls.fraction"
+                  placeholder="Jusqu’à six chiffres"
+                  aria-describedby="analytics-period-help analytics-validation"
+                />
+              </details>
+            </fieldset>
+          }
+        </div>
+
+        <p id="analytics-period-help" class="hint full">
+          Début inclus, fin exclue ; UTC et microsecondes conservés. Période maximale de 365 jours,
+          30 jours par défaut. Une date doit être accompagnée d’une heure.
+        </p>
+      }
+      <p id="analytics-validation" role="alert" class="validation full">{{ validation() }}</p>
+
+      <div class="actions full">
+        <button
+          nbButton
+          size="medium"
+          status="primary"
+          class="action primary"
+          type="submit"
+          [disabled]="s.status === 'loading'"
+        >
+          Appliquer</button
+        ><button
+          nbButton
+          size="medium"
+          status="basic"
+          class="action"
+          type="button"
+          (click)="reset()"
+        >
+          Réinitialiser
+        </button>
+      </div>
+    </form>
+  </nb-card-body></nb-card
+>
+
+@if (s.status === 'loading') {
+  <app-loading-state message="Chargement des agrégats métier…" />
+}
+
+@if (s.status === 'error') {
+  <app-error-state
+    title="Analyses indisponibles"
+    [message]="s.message"
+    [retryable]="true"
+    (retry)="retry()"
+  />
+}
+
+@if (s.status === 'success') {
+  @let a = s.data;
+
+  <p class="hint applied-period">
+    <strong
+      >Période appliquée{{
+        appliedPreset() ? ' · ' + appliedPreset() + ' jours' : ' · personnalisée'
+      }}
+      :</strong
+    >
+    {{ formatTime(a.period.start_time) }} → {{ formatTime(a.period.end_time) }} (fin exclue). Calcul
+    : {{ formatTime(a.period.calculated_at) }}. Les valeurs numériques sont arrondies uniquement à
+    l’affichage.
+  </p>
+
+  @if (a.equipment.total === 0) {
+    <section class="surface" role="status">
+      <h2>Aucun équipement dans ce périmètre</h2>
+      <p>
+        Les ratios sans dénominateur sont indisponibles. Modifiez les filtres ; aucune donnée
+        fictive n’est ajoutée.
+      </p>
+    </section>
+  }
+
+  <section class="kpis" aria-label="Synthèse métier">
+    <app-dashboard-kpi-card
+      label="Équipements opérationnels"
+      [value]="a.equipment.operational"
+      temporalScope="État actuel"
+      [information]="
+        fraction(a.equipment.operational_ratio) + ' · ' + percentage(a.equipment.operational_ratio)
+      "
+    />
+
+    <app-dashboard-kpi-card
+      label="Alertes détectées"
+      [value]="a.alerts.total"
+      temporalScope="Sur la période"
+      information="Une alerte par observation, quel que soit le nombre de preuves."
+    />
+
+    <app-dashboard-kpi-card
+      label="Interventions terminées"
+      [value]="a.maintenance.completed.total"
+      temporalScope="Sur la période"
+      information="Selon la date de clôture, distincte de la date de création."
+    />
+
+    <app-dashboard-kpi-card
+      label="Mesures enregistrées"
+      [value]="a.data.activity.measurements_total"
+      temporalScope="Sur la période"
+    />
+  </section>
+
+  <nav class="section-nav" aria-label="Sections des analyses">
+    @for (section of sections; track section[0]) {
+      <button
+        nbButton
+        size="medium"
+        status="basic"
+        class="action"
+        type="button"
+        [attr.aria-controls]="'analytics-' + section[0]"
+        (click)="scrollToSection(section[0])"
+      >
+        {{ section[1] }}
+      </button>
+    }
+  </nav>
+
+  <section
+    id="analytics-a"
+    tabindex="-1"
+    class="surface"
+    aria-labelledby="analytics-equipment-title"
+  >
+    <h2 id="analytics-equipment-title">État actuel des équipements</h2>
+    <p class="hint">
+      État actuel, indépendant de la période. Anomalie et action requise peuvent se recouper.
+    </p>
+
+    <dl class="facts">
+      <div>
+        <dt>Proportion opérationnelle</dt>
+        <dd>
+          {{ percentage(a.equipment.operational_ratio) }}
+          <small>{{ fraction(a.equipment.operational_ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Équipements avec anomalie</dt>
+        <dd>{{ a.signals.anomaly }}</dd>
+      </div>
+      <div>
+        <dt>Équipements avec action requise</dt>
+        <dd>{{ a.signals.action_required }}</dd>
+      </div>
+      <div>
+        <dt>Équipements avec données insuffisantes</dt>
+        <dd>{{ a.signals.insufficient_data }}</dd>
+      </div>
+    </dl>
+
+    <a
+      nbButton
+      size="medium"
+      status="basic"
+      class="action"
+      routerLink="/equipment-monitoring"
+      [queryParams]="{ company_id: a.scope.company_id, site_id: a.scope.site_id }"
+      ><app-icon name="equipment-monitoring" />Surveillance des équipements</a
+    >
+  </section>
+
+  <section id="analytics-b" tabindex="-1" class="surface" aria-labelledby="analytics-alerts-title">
+    <h2 id="analytics-alerts-title">Alertes et analyses</h2>
+
+    <dl class="facts">
+      <div>
+        <dt>Nouvelles alertes</dt>
+        <dd>{{ a.alerts.new }}</dd>
+      </div>
+      <div>
+        <dt>Alertes acquittées</dt>
+        <dd>{{ a.alerts.acknowledged }}</dd>
+      </div>
+      <div>
+        <dt>Taux d’acquittement</dt>
+        <dd>
+          {{ percentage(a.alerts.acknowledgement_ratio) }}
+          <small>{{ fraction(a.alerts.acknowledgement_ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Délai moyen d’acquittement</dt>
+        <dd>
+          {{ duration(a.alerts.acknowledgement_delay) }}
+          <small
+            >{{ a.alerts.acknowledgement_delay.valid_values }} dates valides /
+            {{ a.alerts.acknowledgement_delay.eligible_records }} acquittées ·
+            {{ percentage(a.alerts.acknowledgement_delay.coverage) }}</small
+          >
+        </dd>
+      </div>
+    </dl>
+
+    <div class="charts">
+      <app-daily-volume-chart
+        [histogram]="true"
+        [days]="a.alerts.daily"
+        title="Alertes détectées par jour UTC"
+        countLabel="alertes"
+        emptyMessage="Aucune alerte détectée sur la période sélectionnée"
+        [showTable]="true"
+      /><app-distribution-chart
+        [businessView]="true"
+        title="Niveau de gravité des alertes"
+        [items]="distribution(a.alerts.severity)"
+      />
+    </div>
+
+    <a
+      nbButton
+      size="medium"
+      status="basic"
+      class="action"
+      routerLink="/alerts"
+      [queryParams]="alertContext()"
+      ><app-icon name="alerts" />Consulter les alertes</a
+    >
+  </section>
+
+  <section
+    id="analytics-c"
+    tabindex="-1"
+    class="surface"
+    aria-labelledby="analytics-maintenance-title"
+  >
+    <h2 id="analytics-maintenance-title">Performance maintenance</h2>
+
+    <dl class="facts">
+      <div>
+        <dt>Interventions ouvertes (actuel)</dt>
+        <dd>{{ a.maintenance.open.total }}</dd>
+      </div>
+      <div>
+        <dt>Démarrages en retard (au calcul)</dt>
+        <dd>
+          {{ a.maintenance.overdue.overdue }}
+          <small>{{ a.maintenance.overdue.planned_without_planned_at }} planifiées sans date</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Part corrective des clôtures</dt>
+        <dd>
+          {{ percentage(a.maintenance.corrective.ratio) }}
+          <small>{{ fraction(a.maintenance.corrective.ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Durée écoulée moyenne d’exécution qualifiée</dt>
+        <dd>
+          {{ duration(a.maintenance.duration) }}
+          <small
+            >{{ a.maintenance.duration.valid_values }} qualifiées /
+            {{ a.maintenance.duration.eligible_records }} terminées ·
+            {{ percentage(a.maintenance.duration.coverage) }}</small
+          >
+        </dd>
+      </div>
+      <div>
+        <dt>Actions requises avec intervention</dt>
+        <dd>
+          {{ percentage(a.maintenance.r102_conversion) }}
+          <small>{{ fraction(a.maintenance.r102_conversion) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Interventions terminées sans date de fin (actuel)</dt>
+        <dd>{{ a.maintenance.completed.completed_without_completed_at }}</dd>
+      </div>
+    </dl>
+
+    <div class="charts">
+      <app-daily-volume-chart
+        [histogram]="true"
+        [days]="a.maintenance.daily"
+        title="Interventions terminées par jour UTC"
+        countLabel="interventions"
+        emptyMessage="Aucune intervention terminée sur la période sélectionnée"
+        [showTable]="true"
+      /><app-distribution-chart
+        [businessView]="true"
+        title="Types des interventions terminées"
+        [items]="distribution(a.maintenance.completed.types.distribution)"
+      />
+    </div>
+
+    <div class="actions">
+      <a
+        nbButton
+        size="medium"
+        status="basic"
+        class="action"
+        routerLink="/maintenance"
+        [queryParams]="maintenanceContext(a)"
+        ><app-icon name="maintenance" />Consulter les interventions</a
+      ><a
+        nbButton
+        size="medium"
+        status="basic"
+        class="action"
+        routerLink="/predictions"
+        [queryParams]="context()"
+        ><app-icon name="recommendations" />Recommandations de maintenance</a
+      >
+    </div>
+    <p class="hint">
+      Le lien Maintenance conserve le périmètre, sans appliquer la période à sa date de création.
+    </p>
+
+    <h3>Équipements à surveiller — alertes distinctes de la période</h3>
+
+    @if (!a.ranking.length) {
+      <p role="status">Aucun équipement avec alerte dans cette cohorte.</p>
+    } @else {
+      <p class="hint">
+        {{ a.ranking.length }} affiché(s) sur {{ a.ranked_equipment_total }} · classement limité aux
+        {{ a.ranking_limit }} premiers, sans limiter les agrégats.
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Classement des équipements">
+        <table>
+          <caption class="sr-only">
+            Nombre d’alertes distinctes par équipement
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Équipement</th>
+              <th scope="col">Alertes</th>
+              <th scope="col">Consultation</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of a.ranking; track e.id) {
+              <tr>
+                <th scope="row">
+                  {{ e.name }}<small>{{ e.code }}</small>
+                </th>
+                <td>{{ e.alerts }}</td>
+                <td>
+                  <div class="actions">
+                    <a
+                      nbButton
+                      size="medium"
+                      status="basic"
+                      class="action"
+                      [routerLink]="['/equipment-monitoring', e.id]"
+                      [queryParams]="{ company_id: a.scope.company_id }"
+                      >Surveillance</a
+                    ><a
+                      nbButton
+                      size="medium"
+                      status="basic"
+                      class="action"
+                      routerLink="/alerts"
+                      [queryParams]="{
+                        company_id: a.scope.company_id,
+                        site_id: e.site_id,
+                        equipment_id: e.id,
+                        start_time: a.period.start_time,
+                        end_time: a.period.end_time,
+                      }"
+                      ><app-icon name="alerts" />Alertes</a
+                    >
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section
+    id="analytics-d"
+    tabindex="-1"
+    class="surface"
+    aria-labelledby="analytics-effectiveness-title"
+  >
+    <h2 id="analytics-effectiveness-title">Efficacité des interventions</h2>
+
+    <dl class="facts">
+      <div>
+        <dt>Interventions terminées éligibles</dt>
+        <dd>
+          {{ a.effectiveness.eligible }}
+          <small
+            >sur {{ a.effectiveness.completed_total }} terminées ; dates de démarrage et clôture
+            cohérentes requises</small
+          >
+        </dd>
+      </div>
+      <div>
+        <dt>Interventions évaluées</dt>
+        <dd>
+          {{ a.effectiveness.evaluated }}
+          <small
+            >{{ fraction(a.effectiveness.coverage) }} ·
+            {{ percentage(a.effectiveness.coverage) }}</small
+          >
+        </dd>
+      </div>
+      <div>
+        <dt>Sans évaluation</dt>
+        <dd>{{ a.effectiveness.not_evaluated }}</dd>
+      </div>
+    </dl>
+
+    <app-distribution-chart
+      [businessView]="true"
+      title="Dernières évaluations connues, une par intervention"
+      [items]="distribution(a.effectiveness.outcomes)"
+    />
+
+    @if (a.effectiveness.evaluated === 0) {
+      <p role="status">Aucune évaluation enregistrée pour ces interventions éligibles.</p>
+    }
+
+    <p class="hint">
+      Une évaluation peut conclure à des données insuffisantes. Sans évaluation et données
+      insuffisantes restent distincts. Aucun taux global d’efficacité ni causalité démontrée.
+    </p>
+  </section>
+
+  <section
+    id="analytics-e"
+    tabindex="-1"
+    class="surface"
+    aria-labelledby="analytics-documentation-title"
+  >
+    <h2 id="analytics-documentation-title">Coûts et arrêts documentés</h2>
+    <p class="hint">
+      Sommes partielles selon la couverture ; « — » si les valeurs sont indisponibles. Arrêts
+      déclarés potentiellement chevauchants : aucune disponibilité industrielle réelle déduite.
+      Aucun total monétaire sans devise commune.
+    </p>
+
+    <dl class="facts">
+      <div>
+        <dt>Arrêts déclarés</dt>
+        <dd>
+          {{
+            formatDuration(
+              a.documentation.downtime.total_minutes === null
+                ? null
+                : a.documentation.downtime.total_minutes * 60
+            )
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>Couverture des arrêts</dt>
+        <dd>
+          {{ percentage(a.documentation.downtime.coverage.ratio) }}
+          <small>{{ fraction(a.documentation.downtime.coverage.ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Couverture des coûts renseignés valides</dt>
+        <dd>
+          {{ percentage(a.documentation.cost_coverage.ratio) }}
+          <small>{{ fraction(a.documentation.cost_coverage.ratio) }}</small>
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section id="analytics-f" tabindex="-1" class="surface" aria-labelledby="analytics-data-title">
+    <h2 id="analytics-data-title">Qualité et couverture des données</h2>
+    <p class="hint">
+      Provenance synthétique possible ; aucune qualification industrielle démontrée. La répartition
+      porte sur les preuves, plusieurs pouvant concerner une seule mesure.
+    </p>
+
+    <dl class="facts">
+      <div>
+        <dt>Équipements avec capteur actif (actuel)</dt>
+        <dd>
+          {{ percentage(a.data.sensor_coverage.coverage) }}
+          <small>{{ fraction(a.data.sensor_coverage.coverage) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Capteurs actifs ayant émis sur la période</dt>
+        <dd>
+          {{ percentage(a.data.activity.active_sensors_reporting_ratio) }}
+          <small>{{ fraction(a.data.activity.active_sensors_reporting_ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Mesures de bonne qualité déclarée</dt>
+        <dd>
+          {{ percentage(a.data.quality.good_ratio) }}
+          <small>{{ fraction(a.data.quality.good_ratio) }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Mesures avec analyse enregistrée</dt>
+        <dd>
+          {{ percentage(a.data.analysis_coverage) }}
+          <small>{{ fraction(a.data.analysis_coverage) }}</small>
+        </dd>
+      </div>
+    </dl>
+
+    <div class="charts">
+      <app-distribution-chart
+        [businessView]="true"
+        title="Qualité déclarée des mesures"
+        [items]="distribution(a.data.quality.distribution)"
+      /><app-distribution-chart
+        [businessView]="true"
+        title="Provenance des preuves d’analyse sur la période de mesure"
+        [items]="distribution(a.data.provenance)"
+      />
+    </div>
+  </section>
+
+  <details class="surface">
+    <summary>Définitions et limites des indicateurs</summary>
+    <p class="hint">
+      {{ a.effectiveness.interpretation }} Une absence d’évaluation est distincte de « Données
+      insuffisantes ». Un résultat déclaré RESOLVED ne démontre pas une efficacité observée. Aucun
+      taux global faute de comparabilité démontrée.
+    </p>
+    <p>
+      État actuel, indépendant de la période. Anomalie et action requise peuvent se recouper : ne
+      pas additionner ces catégories. Une analyse absente ou ancienne ne démontre pas un état
+      normal.
+    </p>
+    <p>
+      Clôtures selon completed_at, sans confondre date de création et date de fin. Durée qualifiée :
+      suivi d’exécution cohérent, dates serveur valides ; ce n’est pas un MTTR. Transformation R102
+      : recommandations enregistrées dans la période, décision et lien actuels.
+    </p>
+    <p>
+      Dossiers terminés dans la période. Sommes partielles si couverture incomplète ; dossiers
+      présents sans valeur valide : « — ». Aucun dossier éligible : somme 0 et couverture
+      indisponible. Les arrêts peuvent se chevaucher : ce n’est pas une indisponibilité industrielle
+      dédupliquée. Aucun total monétaire sans devise commune justifiée.
+    </p>
+    <p>
+      Cohorte de première détection enregistrée dans la période ; état d’acquittement actuel. Les
+      alertes encore nouvelles ne sont pas assimilées à un délai nul. Gravité inconnue conservée.
+    </p>
+    <p>
+      La provenance compte des preuves documentaires : plusieurs peuvent concerner une seule mesure.
+      Données synthétiques, déclarées non synthétiques ou inconnues ; aucune authenticité
+      industrielle supposée. Pas de fréquence attendue inventée, ni de normalité déduite d’une
+      analyse absente.
+    </p>
+    <ul>
+      @for (limit of a.limitations; track limit) {
+        <li>{{ limit }}</li>
+      }
+    </ul>
+  </details>
+}

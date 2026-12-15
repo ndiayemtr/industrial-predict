@@ -1,0 +1,327 @@
+@use '../../../styles/tokens' as t;
+@use '../../../styles/actions' as actions;
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 1480px;
+  margin-inline: auto;
+  color: t.$text-primary;
+}
+.surface,
+nb-card,
+.company {
+  margin-block: t.$space-md;
+  border: 1px solid t.$border-color;
+  border-radius: t.$border-radius;
+  background: t.$surface-background;
+}
+.surface,
+.company,
+nb-card-body {
+  padding: t.$space-md;
+  min-width: 0;
+}
+h2 {
+  font-size: 1.125rem;
+  margin: 0 0 t.$space-md;
+}
+h3 {
+  font-size: 1rem;
+  margin-top: t.$space-lg;
+}
+p,
+dd,
+li {
+  line-height: t.$line-height-body;
+  overflow-wrap: anywhere;
+}
+a {
+  color: t.$navigation-active;
+  text-underline-offset: 0.2em;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: t.$space-sm t.$space-md;
+  align-items: start;
+}
+.filters > div {
+  min-width: 0;
+}
+.full,
+.periods {
+  grid-column: 1/-1;
+}
+.periods,
+.bound-controls,
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-md;
+}
+label,
+.presets > span,
+legend {
+  display: block;
+  font-size: t.$font-size-small;
+  font-weight: 600;
+  margin-bottom: t.$space-xs;
+}
+input,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 1px solid t.$text-secondary;
+  border-radius: t.$border-radius;
+  padding: t.$space-sm;
+  background: t.$surface-background;
+  color: t.$text-primary;
+  font: inherit;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid t.$border-color;
+  border-radius: t.$border-radius;
+  padding: t.$space-sm;
+}
+.action {
+  @include actions.navigation-action;
+}
+.action.primary {
+  @include actions.navigation-action(true);
+}
+.action.compact {
+  white-space: nowrap;
+  min-height: 2.5rem;
+  padding: t.$space-xs t.$space-sm;
+}
+.action[nbButton] {
+  min-height: 2.75rem;
+  padding: t.$space-sm t.$space-md;
+  font-size: t.$font-size-body;
+  line-height: t.$line-height-body;
+  white-space: normal;
+}
+.presets .period-button {
+  border-width: 2px;
+  min-width: 7.5rem;
+}
+.presets .period-button[aria-pressed='true'] {
+  background: t.$navigation-active;
+  border-color: t.$navigation-active;
+  color: t.$sidebar-text;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.presets .period-button[aria-pressed='true']:not(:disabled):hover,
+.presets .period-button[aria-pressed='true']:not(:disabled):active {
+  background: t.$sidebar-background;
+  border-color: t.$sidebar-background;
+  color: t.$sidebar-text;
+}
+.presets .period-button:focus-visible {
+  outline: 3px solid t.$text-primary;
+  outline-offset: 3px;
+}
+.selection-mark {
+  width: 1rem;
+  flex: 0 0 1rem;
+}
+.action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.actions,
+.section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-sm;
+  align-items: center;
+}
+.section-nav {
+  gap: t.$space-md;
+  padding-block: t.$space-sm;
+}
+.kpis,
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: t.$space-md;
+}
+.kpis > app-dashboard-kpi-card {
+  min-width: 0;
+}
+.facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+dt,
+.hint,
+small {
+  color: t.$text-secondary;
+  font-size: t.$font-size-small;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  margin: t.$space-xs 0 0;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+small {
+  display: block;
+  margin-top: t.$space-xs;
+}
+summary {
+  cursor: pointer;
+  color: t.$navigation-active;
+  font-weight: 600;
+  padding-block: t.$space-xs;
+}
+details {
+  margin-top: t.$space-sm;
+}
+.hint {
+  margin-block: t.$space-sm;
+}
+.validation {
+  margin: 0;
+  color: var(--color-danger-800, #{t.$text-primary});
+}
+.validation:empty {
+  display: none;
+}
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 480px;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: t.$space-sm;
+  border-bottom: 1px solid t.$border-color;
+}
+thead {
+  background: t.$content-background;
+}
+section[id] {
+  scroll-margin-top: calc(#{t.$header-height} + #{t.$space-md});
+}
+section[id]:focus {
+  outline: 2px solid t.$navigation-active;
+  outline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px solid t.$navigation-active;
+  outline-offset: 3px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 1100px) {
+  .filters,
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .periods,
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .filters,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .surface,
+  nb-card-body {
+    padding: t.$space-sm;
+  }
+}
+@media (max-width: 420px) {
+  .bound-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.charts {
+  align-items: start;
+}
+.charts > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.kpis {
+  align-items: start;
+}
+.facts > div {
+  min-width: 0;
+}
+.facts {
+  margin-block: t.$space-md;
+  gap: t.$space-sm t.$space-lg;
+}
+.facts > div {
+  padding: t.$space-sm;
+  border-left: 3px solid t.$border-color;
+  background: t.$content-background;
+  border-radius: t.$border-radius;
+}
+.facts dd {
+  font-size: clamp(1.5rem, 2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.facts dd small {
+  font-weight: 400;
+}
+.section-nav {
+  gap: t.$space-sm;
+  margin-block: t.$space-sm;
+}
+.applied-period {
+  padding: t.$space-sm;
+  border-left: 3px solid t.$navigation-active;
+}
+.actions .action {
+  display: inline-flex;
+  gap: t.$space-sm;
+  align-items: center;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .presets .actions,
+  .section-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .presets .period-button {
+    min-width: 0;
+    width: 100%;
+  }
+  .section-nav .action {
+    width: 100%;
+  }
+  .actions .action {
+    max-width: 100%;
+  }
+}

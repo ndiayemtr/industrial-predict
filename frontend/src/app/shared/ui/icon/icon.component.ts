@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 // Local, decorative SVGs: one coordinate system and stroke weight, no icon font.
 const ICON_PATHS = {
   'equipment-monitoring': 'M3 3v18h18 M5 13h4l3-7 4 12 3-5h3',
+  analytics: 'M3 3v18h18 M7 17v-5 M12 17V7 M17 17v-8',
   alerts: 'M12 3 2 21h20L12 3Z M12 9v5 M12 17h.01',
   dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   companies: 'M5 21V3h14v18 M3 21h18 M9 7h1 M14 7h1 M9 11h1 M14 11h1 M10 21v-6h4v6',

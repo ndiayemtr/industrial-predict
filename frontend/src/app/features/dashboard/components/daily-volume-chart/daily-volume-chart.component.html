@@ -1,16 +1,107 @@
 <figure>
-  <figcaption>Volume quotidien des mesures</figcaption>
+  <figcaption>{{ title() }}</figcaption>
   @if (seriesState() === 'data') {
     <p class="chart-description">{{ description() }}</p>
-    <svg viewBox="0 0 800 148" role="img" [attr.aria-label]="description()" preserveAspectRatio="none">
-      <line x1="16" y1="130" x2="784" y2="130" class="baseline" />
-      <polyline [attr.points]="points()" />
-      @if (days().length === 1) { <circle cx="400" [attr.cy]="maximum() > 0 ? 18 : 130" r="4" /> }
-    </svg>
-    <div class="axis-labels"><span>{{ days()[0].date }}</span><span>{{ days()[days().length - 1].date }}</span></div>
+    @if (histogram()) {
+      <div
+        #histogramViewport
+        class="histogram-scroll"
+        [attr.tabindex]="needsScroll() ? 0 : null"
+        role="region"
+        [attr.aria-label]="
+          title() + (needsScroll() ? ' — graphique défilant' : ' — graphique quotidien')
+        "
+      >
+        <svg
+          class="histogram"
+          [attr.viewBox]="'0 0 ' + chartWidth() + ' 230'"
+          [style.width.px]="chartWidth()"
+          role="img"
+          [attr.aria-label]="description()"
+        >
+          <text x="56" y="15" class="unit">{{ countLabel() }}</text>
+          @for (tick of ticks(); track tick) {
+            <line
+              x1="52"
+              [attr.x2]="chartWidth() - 24"
+              [attr.y1]="180 - (tick / ceiling()) * 150"
+              [attr.y2]="180 - (tick / ceiling()) * 150"
+              class="baseline"
+            />
+            <text x="46" [attr.y]="184 - (tick / ceiling()) * 150" text-anchor="end">
+              {{ tick }}
+            </text>
+          }
+          @for (bar of bars(); track bar.date) {
+            <rect
+              [attr.x]="bar.x"
+              [attr.y]="180 - bar.height"
+              [attr.width]="bar.width"
+              [attr.height]="bar.height"
+            >
+              <title>{{ bar.date }} UTC : {{ bar.count }} {{ countLabel() }}</title>
+            </rect>
+          }
+          @for (tick of dateTicks(); track tick.date) {
+            <text [attr.x]="tick.labelX" y="205" text-anchor="middle">
+              {{ tick.label }}
+              <title>{{ tick.date }} UTC</title>
+            </text>
+          }
+          <text x="56" y="225">Dates UTC</text>
+        </svg>
+      </div>
+    } @else {
+      <svg
+        viewBox="0 0 800 148"
+        role="img"
+        [attr.aria-label]="description()"
+        preserveAspectRatio="none"
+      >
+        <line x1="16" y1="130" x2="784" y2="130" class="baseline" />
+        <polyline [attr.points]="points()" />
+        @if (days().length === 1) {
+          <circle cx="400" [attr.cy]="maximum() > 0 ? 18 : 130" r="4" />
+        }
+      </svg>
+      <div class="axis-labels">
+        <span>{{ days()[0].date }}</span
+        ><span>{{ days()[days().length - 1].date }}</span>
+      </div>
+    }
   } @else if (seriesState() === 'empty') {
-    <p class="no-measurements">Aucune mesure enregistrée sur la période sélectionnée</p>
+    <p class="no-measurements">{{ emptyMessage() }}</p>
   } @else if (seriesState() === 'invalid') {
     <p class="unavailable-series">Les volumes quotidiens sont indisponibles ou incohérents.</p>
-  } @else { <p>Données quotidiennes indisponibles.</p> }
+  } @else {
+    <p>Données quotidiennes indisponibles.</p>
+  }
 </figure>
+@if (showTable() && seriesState() !== 'invalid' && days().length) {
+  <details>
+    <summary>Valeurs quotidiennes exactes — {{ countLabel() }}</summary>
+    <div class="daily-table" tabindex="0" role="region" [attr.aria-label]="title()">
+      <table>
+        <caption>
+          {{
+            title()
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Date UTC</th>
+            <th scope="col">{{ countLabel() }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (day of days(); track day.date) {
+            <tr>
+              <th scope="row">{{ day.date }}</th>
+              <td>{{ day.count }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+}

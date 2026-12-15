@@ -13,7 +13,7 @@ import { EQUIPMENT_ROUTES } from './features/equipments/equipments.routes';
 
 const expectedPages = [
   ['/dashboard', 'Dashboard'], ['/companies', 'Entreprises'], ['/sites', 'Sites industriels'],
-  ['/equipments', 'Équipements'], ['/equipment-monitoring', 'Surveillance des équipements'], ['/alerts', 'Alertes'], ['/sensors', 'Capteurs'], ['/measurements', 'Mesures'],
+  ['/equipments', 'Équipements'], ['/equipment-monitoring', 'Surveillance des équipements'], ['/analytics', 'Analyses métier'], ['/alerts', 'Alertes'], ['/sensors', 'Capteurs'], ['/measurements', 'Mesures'],
   ['/maintenance', 'Maintenance'], ['/predictions', 'Prédictions'], ['/recommendations', 'Recommandations']
 ] as const;
 const children = routes[0].children!;
@@ -76,7 +76,7 @@ describe('Routing configuration invariants', () => {
     const componentRoutes = [routes[0], ...children.filter((route) => route.redirectTo === undefined)];
     for (const route of componentRoutes) {
       expect(route.component).toBeUndefined();
-      if (route.path === 'alerts' || route.path === 'companies' || route.path === 'sites' || route.path === 'equipments' || route.path === 'equipment-monitoring' || route.path === 'sensors' || route.path === 'measurements' || route.path === 'maintenance' || route.path === 'predictions') {
+      if (route.path === 'analytics' || route.path === 'alerts' || route.path === 'companies' || route.path === 'sites' || route.path === 'equipments' || route.path === 'equipment-monitoring' || route.path === 'sensors' || route.path === 'measurements' || route.path === 'maintenance' || route.path === 'predictions') {
         expect(typeof route.loadChildren).toBe('function');
         expect(route.loadComponent).toBeUndefined();
       } else {
