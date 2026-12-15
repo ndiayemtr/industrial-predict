@@ -1,5 +1,62 @@
 # Frontend Architecture - Industrial Predict AI
 
+## Consolidation finale AN-01 et correctifs — 15/12/2026
+
+Validation humaine finale déclarée par l’utilisateur le **15 décembre 2026**
+pour AN-01, AN-01-FIX-01 et AN-01-FIX-02. Statut final du lot : **clôturé**,
+effectif après réussite des quatre commits, de l’intégration `--ff-only` dans
+`main` et de sa publication GitHub. Cette validation humaine ne remplace pas les
+preuves techniques et ne constitue pas une qualification commerciale, industrielle
+ou WCAG exhaustive.
+
+Contrat livré : un GET `/api/v1/analytics` tenant/RBAC, lecture cumulative
+companies:read/assets:read/measurements:read/predictions:read, agrégations des
+six dimensions, périmètre industriel et UTC [début, fin), 365 jours maximum.
+Réutilisation de Dashboard, EM-01, AL-01, P101/R102/R102.5 et Maintenance sans
+nouveau moteur ML, migration ou écriture de qualification. Les options Dashboard
+conservent leurs valeurs par défaut et les calculs Analytics restent descriptifs.
+
+Validation humaine finale acquise pour les périodes, filtres, KPI, distributions,
+histogrammes, navigations, deux anomalies et corrections UX-01 à UX-18.
+Les campagnes distinctes, limites métier et réserves historiques restent détaillées
+dans [le statut final](project-status.md) et [AN-01](an-01-analytics.md).
+La cause initiale AN-BUG-02 n’a pas été reproduite avant correction ; le parcours
+final est confirmé par l’utilisateur. Scripts DEV autonomes livrés sans nouvelle
+infrastructure : [procédure](dev-runtime.md). Aucun nouveau contrôle SQL, test,
+build, redémarrage ou changement métier pendant la consolidation.
+
+
+La route lazy `/analytics`, le menu « Analyses métier », le guard, l’adaptateur
+HTTP et le fallback SPA HTTPS sont raccordés. Les boutons internes utilisent
+focus/scrollIntoView sans perdre route/filtres ni relancer les lectures API.
+Maintenance reçoit le scope validé et son site parent, sans période Analytics.
+Périodes rapides/personnalisées, durées, tokens Nebular résolus en SCSS, graphiques
+quotidiens dimensionnés par ResizeObserver et tableaux accessibles ; options des
+graphes partagés conservant leurs usages historiques. Aucun style global ou
+nouvelle dépendance. La recette rendue et les scénarios sont déclarés validés par
+l’utilisateur ; les tests DOM/couleurs ne constituent pas une qualification WCAG
+exhaustive. Prochaine fonctionnalité : Predictive insights, non commencée.
+
+## AN-01 — Analytics descriptif intégré, livraison clôturée
+
+GET `/api/v1/analytics` dans le runtime professionnel existant ; lecture cumulée
+companies:read/assets:read/measurements:read/predictions:read. Scope validé avant
+agrégation, UTC [début, fin), maximum 365 jours. Réutilisation Dashboard et DTO
+compatibles, projections SQL EM-01/AL-01 exhaustives, exécution Maintenance et
+dernières évaluations R102.5 persistées avec empreintes contrôlées. Aucun P101
+ou nouvelle évaluation déclenché, aucune écriture, persistance ou migration.
+Horodatage partagé ; ratios et valeurs Analytics non arrondis côté serveur.
+
+Route lazy `/analytics` présente dans PREPARATION_ROUTES, menu, guard, transport
+et admission serveur. Filtres/périodes précises et six sections, graphiques
+quotidiens paramétrés depuis Dashboard, distributions, top 20 explicite et liens
+métier. Nebular, états/KPI/helpers/tokens réutilisés sans changement global.
+Le détail des DTO, règles et réserves est dans [AN-01](an-01-analytics.md).
+Les appels Dashboard gardent leurs options par défaut ; Analytics peut omettre
+les dernières mesures inutilisées et fournir le même calculated_at.
+Aucune nouvelle dépendance graphique. Validation humaine exclusivement utilisateur.
+
+
 ## AL-01 — écran Alertes intégré au shell
 
 Routes différées `/alerts` et `/:alertId`, entreprise/session professionnelles et

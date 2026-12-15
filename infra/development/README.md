@@ -1,5 +1,14 @@
 # Environnement permanent de développement
 
+## Usage quotidien actuel — runtime HTTPS AN-01
+
+Depuis `D:\projets\industrial-predict` : `.\start-dev.ps1`,
+`.\status-dev.ps1`, `.\stop-dev.ps1`. Les commandes réutilisent le conteneur,
+le volume, les certificats, le lanceur et le dernier Angular publié existants ;
+aucune migration ou reconstruction. Voir les [commandes exactes et diagnostics](../../docs/dev-runtime.md).
+Les sections de qualification et d’activation ci-dessous conservent l’historique
+et ne constituent pas la procédure de démarrage courant.
+
 Le lancement explicite FastAPI `auth-only` est raccordé par ACT-2, sans activation
 par défaut : voir [AUTH_ONLY.md](AUTH_ONLY.md). Il réutilise les contrôles
 destination/TLS/révision, ACL candidates et fonctions existants. Le candidat reste

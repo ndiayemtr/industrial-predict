@@ -1,5 +1,125 @@
 # Industrial Predict AI - Roadmap
 
+## AN-01, FIX-01 et FIX-02 — clôturés ; priorité suivante : Predictive insights
+
+Validation humaine finale déclarée par l’utilisateur le **15 décembre 2026**
+pour AN-01, AN-01-FIX-01 et AN-01-FIX-02. Statut final du lot : **clôturé**,
+effectif après réussite des quatre commits, de l’intégration `--ff-only` dans
+`main` et de sa publication GitHub. Cette validation humaine ne remplace pas les
+preuves techniques et ne constitue pas une qualification commerciale, industrielle
+ou WCAG exhaustive.
+
+- [x] Analytics AN-01 : six dimensions descriptives, périodes, filtres, indicateurs,
+  histogrammes/distributions et navigations contextuelles acceptés.
+- [x] FIX-01 : AN-BUG-01/02 et AN-UX-01 à 13 acceptés sur les parcours humains.
+- [x] FIX-02 : finitions 08/12 et AN-UX-14 à 18 acceptées ; validation complète
+  AN-UX-01 à 18 acquise pour le périmètre livré.
+- [x] Scripts autonomes DEV et documentation intégrés, sans changement des scripts.
+- [ ] **Predictive insights : prochaine fonctionnalité métier prioritaire**,
+  développement non commencé, aucune implémentation autorisée par ce lot.
+
+Campagnes distinctes : AN-01 24 backend, 3 PostgreSQL, 131 Angular ; FIX-01
+153 Angular ; FIX-02 63 Angular puis 10 de distribution revérifiés sans cumul.
+Build FIX-02 réussi, 91 ressources HTTPS qualifiées lors de sa publication.
+Consolidation sans nouvelle campagne, SQL, build, activation ou redémarrage.
+DEV contrôlé le 15/12 : PID 27660, health/readiness HTTP 200, bundle validé
+`main-SSPIJNYK.js` et empreinte conforme.
+
+Toutes les réserves de [statut projet](project-status.md) et des rapports AN-01
+restent conservées : diagnostic initial AN-BUG-02 non reproduit, 24 Dashboard
+bloqués en préparation SQLite, données synthétiques, limites des indicateurs,
+devise commune absente, WCAG non exhaustif, catégories absentes qualifiées
+uniquement par tests ; qualification Docker Desktop arrêté/redémarrage Windows
+complet non démontrée. La clôture n’est pas une qualification production complète.
+
+## Historique avant consolidation
+
+Les sections suivantes relatent les états et réserves au moment des livraisons.
+Les mentions « recette attendue », « ouvert », anciens bundles/PID et absence de
+commit concernent ces étapes historiques ; le statut ci-dessus fait référence.
+
+
+## AN-01-FIX-02 — finitions publiées, validation humaine finale attendue
+
+Livraison frontend du 14/12/2026 sur `feature/an-01-analytics`. L’utilisateur
+confirme désormais AN-BUG-01 et AN-BUG-02 résolus sur ses parcours validés ;
+les réserves de diagnostic FIX-01 ci-dessous décrivent leur état historique.
+Périodes actives plus visibles, couleurs sémantiques Nebular compilées, histogrammes
+adaptés au conteneur, boutons medium, espaces, responsive et accessibilité affinés.
+Aucun changement backend, calcul/API, migration, donnée ou style global.
+
+**63 tests ciblés réussis sur trois fichiers** ; après ajustement du token de
+succès pour le contraste, **10 tests de distribution revérifiés**, non additionnés.
+Un seul build final et une publication DEV, aucun redémarrage. Bundle servi
+`main-SSPIJNYK.js`, SHA-256
+`f30aaec2d4cb2422a5ac23551b3ee6f3dc5cdc2b7b1b56533f4e7b845bf4f787`.
+PID 27660 ; 91 ressources HTTPS conformes, health/readiness locale et plateforme
+HTTP 200. Données/acquittements, ADMIN, TLS, scripts DEV et leur documentation,
+autres travaux et HEAD/main/index préservés. Aucun commit, merge ou push.
+
+Les simulations de largeur et contrôles de tokens ne sont pas une recette visuelle
+ou une qualification WCAG exhaustive. Validation humaine à 360/768/1024/1440 px,
+clavier et rendu final attendus ; réserves historiques conservées. AN-01 reste ouvert.
+[Rapport des sept points et parcours humain](an-01-fix-02.md).
+
+
+## AN-01-FIX-01 — correctif publié, recette humaine finale attendue
+
+Livraison corrective intégrée du 14/12/2026 sur `feature/an-01-analytics`.
+Navigation interne réparée (ancres résolues contre la base `/`), transfert
+Maintenance fondé sur le périmètre appliqué validé et site parent complété pour
+un équipement sélectionné avec tous les sites ; contrôles de périmètre conservés.
+Le scénario humain de perte avec site explicitement choisi n’a pas été reproduit
+par le test initial du parcours réel : cause non établie, reconfirmation requise.
+Treize améliorations de présentation livrées, options des graphiques activées
+uniquement dans Analytics, aucun changement backend ou calcul métier.
+
+Campagne finale : **153 Angular ciblés réussis sur six fichiers**, distincte des
+campagnes AN-01 antérieures. Un seul build `local-auth` et une publication DEV,
+sans redémarrage. Bundle servi `main-LC3UGE54.js`, SHA-256
+`4fe65cfe683ce29987b2f0ab9ff646e9ba9958f133ed22135d103c410ad5d0ea`.
+PID 27660 ; 91 ressources HTTPS conformes, health/readiness locale et plateforme
+HTTP 200. Données/acquittements, TLS, ADMIN, travail AN-01 hors correctif,
+scripts/documentation de gestion DEV, HEAD/main/index préservés.
+Lectures métier aux bornes historiques identiques : références 7/30/90 inchangées.
+
+La recette humaine initiale est acquise pour les indicateurs, périodes et liens
+Equipment/Alertes/R102 sur le jeu observé. La recette finale de ce correctif,
+le responsive et l’accessibilité rendus restent humains. Réserves historiques
+conservées ; aucune clôture AN-01, aucun commit, merge ou push.
+[Rapport des quinze points, preuves et parcours](an-01-fix-01.md).
+
+
+## AN-01 — Analyses métier, développé et publié pour recette humaine
+
+Cadrage et développement autorisés le 14/12/2026, branche
+`feature/an-01-analytics` depuis `a798e0b029c77108df70e477757e91f1cdb7af0a`.
+GET professionnel `/api/v1/analytics` en lecture seule, quatre permissions
+cumulées, filtres entreprise/site/équipement et période UTC [début, fin), 365 jours
+maximum. Six sections métier, déduplication AL-01 et dernières évaluations R102.5,
+classement, couverture et provenance ; aucun nouveau moteur, workflow ou migration.
+Page lazy `/analytics`, menu « Analyses métier », périodes 7/30/90 et 30 par défaut,
+styles/composants partagés, routage et admission explicitement raccordés.
+
+Campagnes distinctes : 24 backend isolés, 3 PostgreSQL en schéma jetable,
+131 Angular ciblés réussis ; aucun cumul. Réserve : 24 tests historiques Dashboard
+bloqués à la préparation SQLite sur des contraintes PostgreSQL antérieures ;
+contrat Dashboard réutilisé qualifié sur PostgreSQL séparément.
+Build local-auth réussi, `main-GJUSLXKM.js`, SHA-256
+`2fa7d40c79c5fb47bed821bcc6e009a72978a694f6d7339c786c0db7bc4de471`.
+Activation par le lanceur existant (aucun listener 4443 avant activation), PID 13908 ;
+publication vérifiée : 91 assets HTTPS conformes, health/readiness locale et
+plateforme HTTP 200, endpoints sans session refusés en 401. Empreintes métier,
+acquittements, ADMIN, TLS/configuration et main préservés. Les contrôles autorisés
+isolés et les lectures SQL app ne remplacent pas la recette HTTPS/Angular humaine.
+
+Recette visuelle/fonctionnelle exclusivement humaine, aucune clôture AN-01,
+aucun commit, merge ou push. Predictive insights reste futur, sans démarrage.
+Les réserves historiques et la provenance synthétique restent conservées.
+[Contrat, formules, qualification et parcours humain](an-01-analytics.md).
+Les sections suivantes conservent l’historique des livraisons précédentes.
+
+
 ## AL-01 clôturé — prochaine fonctionnalité : Analytics
 
 - [x] Alerts MVP AL-01 : backend/migration, Angular, routage et AL-UX-01 à 11,
