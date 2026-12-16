@@ -1,5 +1,57 @@
 # Industrial Predict AI - Project Status
 
+## PI-ML-04 — validation méthodologique expérimentale, 16/12/2026
+
+**Failure Risk : validation méthodologique expérimentale réussie sur données
+synthétiques, sans qualification industrielle ni activation applicative.**
+Validation humaine acquise le **16 décembre 2026**, sur les résultats du 15 décembre.
+La consolidation Git est autorisée ; son achèvement est effectif après les commits,
+l'intégration `main --ff-only`, la publication sans force et la vérification de
+l'identité de `main`, `origin/main` et du hash GitHub. La branche
+`codex/pi-ml-04-failure-risk` est conservée. Code expérimental : commit `89aff82`.
+
+Les cinq CSV Azure PdM sont lus directement par Pandas, hors base : 100 machines,
+876100 mesures horaires, 761 défaillances et 718 épisodes agrégés. Adaptateur
+expérimental indépendant, réutilisation des features/classifieurs/évaluateur
+existants sans modification des composants historiques. Horizon 24 h, données
+strictement passées, censure/exclusions, quatre partitions chronologiques et purge.
+Train/validation/calibration/test : 409018 / 145648 / 143296 / 143977 observations
+éligibles ; 332 / 120 / 112 / 114 épisodes représentés.
+
+Random Forest sélectionnée sur validation ; calibration indépendante sur
+septembre-octobre. Test novembre-décembre : AP 0,9939705, F1 0,969697, Brier brut
+0,0033021 puis calibré 0,0009420. Dénominateur événementiel distinct : **111 épisodes
+entièrement évaluables**, trois partiels exclus de ce seul dénominateur ; 111
+détectés, sept fausses alertes regroupées sur **143959 heures-machine**, anticipation
+médiane 23 h. Aucune assimilation à une détection de 100 % des pannes industrielles.
+
+**15 tests ciblés réussis lors de PI-ML-04**, campagne historique non relancée pour
+la consolidation. Aucun entraînement, suite globale, build, accès PostgreSQL,
+déploiement du modèle, modification ou redémarrage DEV dans cette consolidation.
+ADMIN est uniquement contrôlé en lecture Git, sans modification. Aucun contrôle
+de recette navigateur ni validation industrielle déduit des contrôles techniques.
+
+Datasets et artefacts restent hors Git :
+`D:/integration/industrial-predict/datasets/azure-pdm` et
+`D:/integration/industrial-predict/experiments/pi-ml-04/run-01`.
+Empreintes des CSV, du source entraîné et des artefacts vérifiées lors de la
+consolidation ; conformes. Aucun binaire ML, résultat volumineux, temporaire ou
+secret inclus dans les commits. [Rapport, protocole et réserves PI-ML-04](pi-ml-04-failure-risk.md).
+
+Réserves explicites : corpus synthétique, machines connues seulement, observations
+corrélées et une seule chronologie ; horaires arrondis/naïfs et disponibilité
+historique non attestée ; convention de réparation, 18 défauts de concordance
+défaillance/remplacement ; calibration imparfaite et coûts métier non validés.
+L'origine des copies locales et leur identité à une version amont ne sont pas
+authentifiées ; la licence MIT du dépôt Microsoft ne certifie pas la licence des
+copies locales, dépourvues de manifeste d'acquisition et de licence locale.
+Aucune redistribution des CSV. Toutes les réserves historiques ci-dessous restent
+conservées ; cette validation ne vaut ni qualification client ni production.
+
+Orientation actuelle : qualification ML préalable à Predictive Insights. Aucune
+nouvelle mission PI-ML-05, Health Score, RUL ou Predictive Insights engagée.
+Les priorités et états des sections suivantes sont leur historique daté.
+
 ## AN-01, FIX-01 et FIX-02 — clôture finale, 15/12/2026
 
 Validation humaine finale déclarée par l’utilisateur le **15 décembre 2026**

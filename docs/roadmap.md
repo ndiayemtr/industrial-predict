@@ -1,5 +1,43 @@
 # Industrial Predict AI - Roadmap
 
+## PI-ML-04 — validé expérimentalement, 16/12/2026
+
+**Failure Risk : validation méthodologique expérimentale réussie sur données
+synthétiques, sans qualification industrielle ni activation applicative.**
+Validation humaine acquise le 16 décembre 2026. L'orientation retenue est la
+qualification ML préalable à Predictive Insights, Failure Risk en premier.
+
+- [x] PI-01-AUDIT et PI-ML-01 : audits préalables terminés.
+- [x] PI-ML-02 : qualification MetroPT-3 terminée, NO-GO supervisé dans le périmètre demandé.
+- [x] PI-ML-04 : expérience Azure PdM indépendante acceptée ; horizon 24 h,
+  quatre partitions/purge, comparaison naïve/logistique/forêt, calibration séparée.
+- [x] 15 tests ciblés historiques réussis ; protocole, métriques et artefacts
+  externes conservés, sans nouvelle exécution pendant la consolidation.
+- [ ] Qualification industrielle client et activation applicative : non acquises.
+- [ ] PI-ML-05, Health Score, RUL et Predictive Insights : aucune nouvelle mission engagée.
+
+Consolidation autorisée : commits code/documentation, intégration `main --ff-only`,
+publication GitHub sans force et contrôle des trois hashes ; branche de travail
+conservée, ADMIN/DEV préservés. Achèvement effectif après réussite de ces contrôles.
+Aucune nouvelle campagne ML, suite globale, build, base ou publication applicative.
+
+Résultats acceptés sur ce benchmark : AP test forêt 0,9939705 ; Brier 0,0033021
+brut / 0,0009420 calibré ; 111/111 épisodes entièrement évaluables détectés,
+trois épisodes partiels distincts, sept fausses alertes sur 143959 heures-machine.
+Ces résultats ne sont pas des performances industrielles client.
+
+Données brutes : `D:/integration/industrial-predict/datasets/azure-pdm` ; artefacts :
+`D:/integration/industrial-predict/experiments/pi-ml-04/run-01`, tous hors Git.
+Réserves conservées : simulation, machines connues, dépendance des observations,
+horodatages/disponibilité, convention de réparation et 18 non-concordances,
+calibration résiduelle, coûts métier ; provenance locale et licence des copies
+non authentifiées malgré la licence MIT du dépôt documentaire Microsoft.
+Les réserves historiques des fonctionnalités précédentes ne sont pas levées.
+[Rapport PI-ML-04](pi-ml-04-failure-risk.md), [statut actuel](project-status.md).
+
+Les priorités et mentions d'autorisation des sections suivantes sont historiques ;
+elles ne constituent aucune autorisation de commencer une nouvelle fonctionnalité.
+
 ## AN-01, FIX-01 et FIX-02 — clôturés ; priorité suivante : Predictive insights
 
 Validation humaine finale déclarée par l’utilisateur le **15 décembre 2026**
