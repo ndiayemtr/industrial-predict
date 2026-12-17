@@ -1,5 +1,45 @@
 # Industrial Predict AI - Project Status
 
+## PI-ML-05 — étude de qualification clôturée, NO-GO SCADA-EDP
+
+Décision humaine validée le **17 décembre 2026** : PI-ML-05 est clôturé comme
+étude de qualification du corpus SCADA-EDP, **sans entraînement supervisé**.
+La phase B n'a pas été engagée ; aucun modèle, score prédictif ou calibrateur EDP
+n'a été produit. Ce NO-GO concerne les fichiers locaux étudiés et ne remet pas
+en cause l'objectif de validation de Failure Risk sur données industrielles réelles.
+
+Trois blocages scientifiques conservés :
+
+1. Causalité du filtrage F95/F99 non démontrée : paramètres d'ajustement et périodes
+   d'apprentissage non traçables, variantes de mêmes observations déjà sélectionnées.
+2. Annotations et suivi insuffisants pour qualifier débuts, fins, remises en service
+   et négatifs ; alarmes, défauts de capteur et réparations ne sont pas des pannes
+   physiques indépendantes. Sept signalements T09 sont sans télémétrie locale.
+3. Nombre insuffisant d'épisodes comparables pour apprentissage, validation,
+   calibration et test indépendants : au plus sept séquences physiques candidates,
+   avant les autres exclusions, aucun corpus supervisé final admissible.
+
+Les réserves de provenance/licence, horodatages, doublons, lacunes et unités du
+[rapport PI-ML-05](pi-ml-05-edp-failure-risk.md) restent ouvertes. Les acquis PI-ML-04
+sur données synthétiques et ses 15 tests ciblés historiques sont préservés,
+sans qualification industrielle client ni activation applicative ; aucune réserve
+scientifique ou de provenance/licence PI-ML-04 n'est levée par cette clôture.
+
+**Prochaine mission : PI-ML-06 — Backblaze Failure Risk.** Le corpus candidat
+Backblaze Drive Stats 2014 est déclaré téléchargé par l'utilisateur dans
+`D:/integration/industrial-predict/datasets/Backblaze-2014/`, mais **pas encore
+techniquement qualifié**. Aucun inventaire, audit, test ou entraînement Backblaze
+n'est effectué dans cette consolidation ; PI-ML-06 n'est pas commencé.
+
+Consolidation documentaire autorisée : un commit portant uniquement sur le rapport,
+ce statut et la roadmap ; intégration `main --ff-only`, publication sans force et
+contrôle de l'identité `main` / `origin/main` / GitHub. L'achèvement Git est effectif
+après réussite de ces opérations. Branche `codex/pi-ml-05-edp-failure-risk` conservée.
+Aucun nouveau développement, test, build, téléchargement, accès PostgreSQL,
+changement ou redémarrage DEV ; ADMIN contrôlé en lecture Git seulement et préservé.
+Datasets et artefacts volumineux restent hors Git. La suite nécessite une nouvelle
+mission humaine ; les sections suivantes conservent leurs états historiques datés.
+
 ## PI-ML-04 — validation méthodologique expérimentale, 16/12/2026
 
 **Failure Risk : validation méthodologique expérimentale réussie sur données

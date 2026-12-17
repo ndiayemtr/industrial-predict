@@ -1,5 +1,42 @@
 # Industrial Predict AI - Roadmap
 
+## PI-ML-05 clôturé — prochaine mission : PI-ML-06 Backblaze Failure Risk
+
+Décisions humaines validées le **17 décembre 2026** : NO-GO SCADA-EDP pour
+l'entraînement supervisé ; clôture de PI-ML-05 comme étude de qualification,
+sans phase B ni entraînement. L'objectif Failure Risk sur données industrielles
+réelles est maintenu. PI-ML-04 reste validé méthodologiquement sur données
+synthétiques, avec ses acquis, 15 tests historiques et toutes ses réserves ;
+aucune qualification industrielle ou activation du modèle n'en découle.
+
+Blocages EDP conservés : filtrage F95/F99 sans causalité démontrée ; annotations,
+suivi et négatifs insuffisamment qualifiés ; trop peu d'épisodes comparables pour
+quatre partitions et une calibration indépendante. Provenance/licence et autres
+limites détaillées dans le [rapport PI-ML-05](pi-ml-05-edp-failure-risk.md).
+
+Backblaze Drive Stats 2014 est retenu comme prochain corpus candidat. L'utilisateur
+confirme son acquisition dans
+`D:/integration/industrial-predict/datasets/Backblaze-2014/` ; le corpus est
+**téléchargé mais pas encore techniquement qualifié**. Aucun audit du corpus ou
+début de PI-ML-06 n'est autorisé par cette consolidation documentaire.
+
+| Ordre | Mission restante | État |
+|---|---|---|
+| 1 | PI-ML-06 — Backblaze Failure Risk | Prochaine mission, à engager ; qualification technique du corpus à réaliser |
+| 2 | PI-ML-07 — Health Score | À engager |
+| 3 | PI-ML-08 — RUL | À engager |
+| 4 | PI-01 — Predictive Insights | À engager après qualification ML préalable |
+| 5 | Qualification MVP | À engager |
+| 6 | Préparation commerciale | À engager |
+
+Clôture scientifique PI-ML-05 acquise. Consolidation Git autorisée : un commit
+documentaire, avance rapide exclusive vers `main`, publication GitHub sans force,
+identité des trois références et propreté des deux worktrees à vérifier ; branche
+PI-ML-05 conservée. Achèvement Git effectif après ces contrôles. Aucun développement,
+entraînement, téléchargement, test, build, base ou activation ; DEV/ADMIN préservés.
+Toutes les réserves historiques restent ouvertes. Les sections suivantes sont
+l'historique des états et priorités, sans autorisation de commencer une mission.
+
 ## PI-ML-04 — validé expérimentalement, 16/12/2026
 
 **Failure Risk : validation méthodologique expérimentale réussie sur données
