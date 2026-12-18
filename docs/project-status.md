@@ -1,5 +1,109 @@
 # Industrial Predict AI - Project Status
 
+## PI-ML-06, FIX-01 et FIX-02 — clôturés, validation humaine du 18 décembre 2026
+
+**GO de conformité méthodologique sur données réelles Backblaze ; NO-GO de
+qualification opérationnelle du modèle et du seuil actuels.** Aucune qualification
+industrielle client et aucune activation applicative. Améliorations Failure Risk
+différées. Le protocole B et ses résultats positifs/négatifs sont conservés :
+291/344/398/134 événements, logistique choisie sur validation, 3/134 détections,
+AP 0,02156327, Brier calibré 0,0012007728 contre 0,0012020825 naïf sans gain établi.
+
+FIX-02 clôturé en lecture seule : seuil maximum F1 très sélectif, redondances de
+features, changements de distribution et calendrier du marqueur opérationnel
+constituent des explications possibles, sans causalité unique établie. Le test
+chronologique adapté après examen des événements n'est pas confirmatoire aveugle.
+Tous les autres risques scientifiques et de provenance/licence restent ouverts.
+[Rapport final PI-ML-06 incluant FIX-02](pi-ml-06-backblaze-failure-risk.md),
+[arbitrage FIX-01 conservé](pi-ml-06-fix-01-temporal-protocol.md).
+
+20 tests ciblés historiques + 12 nouveaux tests de phase B réussis antérieurement,
+aucune nouvelle exécution lors de la consolidation. PI-ML-04 et ses 15 tests,
+ses résultats synthétiques et ses réserves sont préservés. Données et artefacts
+expérimentaux restent hors Git. Consolidation autorisée : commits code/tests puis
+documentation, intégration `main --ff-only`, publication sans force et contrôle
+des références ; branche expérimentale conservée. Achèvement Git effectif après
+ces opérations. DEV/ADMIN, runtime et bases préservés, aucun déploiement.
+
+**Prochaine mission : PI-ML-07 — Health Score**, non commencée et nécessitant une
+nouvelle instruction humaine. Les sections suivantes sont les états historiques.
+
+## PI-ML-06 — phase B exécutée sur B, validation des résultats attendue
+
+Validation humaine de PI-ML-06/FIX-01 et du protocole B acquise le 17 décembre 2026.
+Expérience réalisée hors runtime/base : 291/344/398/134 événements, mêmes fenêtres
+et purges, prévalence naturelle sur les trois partitions d'évaluation. Logistique
+sélectionnée sur AP validation, calibrée exclusivement en août–septembre ; seuil
+gelé avant test. Un fit par classifieur, aucun ajustement après test.
+
+Test : **3/134 événements détectés**, 131 manqués, précision 4,48 %, rappel 2,24 %,
+AP 0,02156327. Brier calibré 0,0012007728 contre 0,0012020825 naïf ; le faible gain
+n'est pas établi par les sensibilités bootstrap appariées. 16 fausses alertes
+regroupées / 111360 jours-équipement = 0,14368 pour 1000. SMART 187 détecte 85
+événements avec davantage de fausses alertes ; les trois détections du modèle
+avaient déjà 187 positif. Aucun gain d'anticipation physique n'est démontré.
+
+**GO de conformité méthodologique de l'expérience ; NO-GO de qualification du
+modèle/seuil actuel comme Failure Risk fiable.** Test chronologique adaptatif,
+non confirmatoire aveugle ; calibration et indépendance statistique non garanties.
+12 nouveaux tests ciblés réussis ; 20 tests historiques conservés. Nouveaux
+artefacts dans `D:/integration/industrial-predict/experiments/pi-ml-06/phase-b-run-02/`,
+sans déploiement. [Rapport PI-ML-06 actualisé](pi-ml-06-backblaze-failure-risk.md).
+
+Branche dédiée non consolidée ; aucun commit/merge/push avant validation humaine.
+Sources et artefacts antérieurs préservés ; DEV/ADMIN et Angular/FastAPI inchangés.
+Qualification client et activation applicative non autorisées. Aucune nouvelle
+campagne ou mission Health Score/RUL/Predictive Insights n'est engagée.
+
+Les états ci-dessous sont l'historique de qualification/arbitrage.
+
+## PI-ML-06-FIX-01 — protocole B proposé, validation humaine attendue
+
+Arbitrage descriptif du 17 décembre 2026 : les deux découpages demandés conservent
+les minima 100/50/50/50 sans réduire les fenêtres ou mélanger les modèles.
+**B recommandé : janvier–mai / juin–juillet / août–septembre / octobre–décembre**,
+avec **291/344/398/134 événements distincts** sur ST3000DM001. Avis : GO complet
+pour la faisabilité méthodologique expérimentale de B, **sans autorisation
+d'entraîner avant validation humaine**. A reste possible : 203/196/504/266.
+
+Les frontières sont adaptées après examen des événements : test chronologique
+séparé des ajustements futurs, mais aucune indépendance confirmatoire aveugle
+revendiquée. Dérive, retraits opérationnels, dépendance entre disques et réserves
+de provenance restent ouverts. Aucun entraînement, calibration ou nouveau résultat
+de tests logiciels ; les 20 tests PI-ML-06 sont préservés comme historiques.
+[Rapport FIX-01](pi-ml-06-fix-01-temporal-protocol.md). Aucun commit/merge/push,
+changement DEV/ADMIN ou modification des artefacts `run-01`. Le GO limité ci-dessous
+reste le résultat historique exact du protocole nominal.
+
+## PI-ML-06 — phase A Backblaze terminée, GO limité, validation humaine attendue
+
+Étude locale du **17 décembre 2026** : 365 CSV, dont le 2 novembre vide ;
+12 582 414 observations, 47 793 disques, 81 modèles, 2205 premiers marqueurs
+opérationnels de défaillance. Ces marqueurs incluent des retraits préventifs SMART
+et ne constituent pas une vérité indépendante de panne physique.
+
+Périmètre homogène ST3000DM001, cible au prochain jour calendaire, suivi J+1
+vérifié, censure, historique complet et purge : 399 / 504 / 237 / **29** événements
+en apprentissage / validation / calibration / test. Le test conserve 61 578
+observations ; les premières décisions éligibles commencent seulement le 10 novembre.
+**GO limité : arrêt avant phase B**, budget exploratoire de test non atteint et
+forte évolution du parc. Aucun entraînement, calibrateur, performance ML ou modèle
+activable n'est produit. Cela ne constitue pas un NO-GO général de Backblaze.
+
+20 tests ciblés du nouvel adaptateur réussis ; analyses Pandas progressives,
+données/matrices/manifestes hors Git, aucun import en base. Les disques après
+marqueur sont exclus, les disparitions sans suivi restent censurées. Les limites
+de provenance/licence, de politique de retrait et de dépendance restent explicites.
+[Rapport PI-ML-06](pi-ml-06-backblaze-failure-risk.md).
+
+Branche `codex/pi-ml-06-backblaze-failure-risk`, base `674aca8` ; aucun commit,
+merge ou push avant validation humaine. DEV/ADMIN et les acquis/réserves PI-ML-04
+et PI-ML-05 sont préservés. Prochaine étape soumise à arbitrage : protocole Backblaze
+révisé, sans entraînement automatiquement autorisé. Aucun début de Health Score,
+RUL, Predictive Insights ou qualification industrielle client.
+
+Les sections suivantes conservent les états historiques antérieurs.
+
 ## PI-ML-05 — étude de qualification clôturée, NO-GO SCADA-EDP
 
 Décision humaine validée le **17 décembre 2026** : PI-ML-05 est clôturé comme
