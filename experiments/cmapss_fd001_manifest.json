@@ -1,0 +1,188 @@
+{
+  "archive_sha256": "74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f",
+  "archive_bytes": 12425978,
+  "zip_crc": "OK",
+  "members": {
+    "readme.txt": {
+      "bytes": 2442,
+      "sha256": "4f5270554b775c67e73aff383c5436fd329d6e4cc3d3a116913276fae511269b"
+    },
+    "train_FD001.txt": {
+      "bytes": 3515356,
+      "sha256": "963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8"
+    },
+    "test_FD001.txt": {
+      "bytes": 2228855,
+      "sha256": "3cda7109ce17bafb5443f2ac926cfcf88154b941b8c4cf95eb55d1ddd6f52851"
+    },
+    "RUL_FD001.txt": {
+      "bytes": 429,
+      "sha256": "a19c8ec94931949d0485bdc35118206e9c81c4547b422efb9cf86f4ceddbceca"
+    }
+  },
+  "train": {
+    "engines": 100,
+    "rows": 20631,
+    "cycles_per_engine": {
+      "min": 128,
+      "max": 362
+    },
+    "shorter_than_feature_window": 0,
+    "missing_fields": 0,
+    "non_finite_fields": 0,
+    "duplicate_or_missing_cycles": 0,
+    "constant_channels": [
+      "setting_03",
+      "sensor_01",
+      "sensor_05",
+      "sensor_10",
+      "sensor_16",
+      "sensor_18",
+      "sensor_19"
+    ]
+  },
+  "official_test": {
+    "engines": 100,
+    "rows": 13096,
+    "cycles_per_engine": {
+      "min": 31,
+      "max": 303
+    },
+    "shorter_than_feature_window": 0,
+    "missing_fields": 0,
+    "non_finite_fields": 0,
+    "duplicate_or_missing_cycles": 0
+  },
+  "official_label_count": 100,
+  "official_label_alignment": "row_i_to_test_engine_i",
+  "exact_cross_split_prefix_overlap": false,
+  "partitions": {
+    "train": [
+      4,
+      8,
+      14,
+      15,
+      17,
+      18,
+      21,
+      22,
+      24,
+      25,
+      26,
+      31,
+      32,
+      33,
+      34,
+      36,
+      38,
+      39,
+      46,
+      47,
+      50,
+      52,
+      53,
+      55,
+      57,
+      59,
+      60,
+      63,
+      66,
+      67,
+      68,
+      71,
+      72,
+      73,
+      74,
+      77,
+      78,
+      79,
+      80,
+      82,
+      83,
+      84,
+      87,
+      88,
+      90,
+      91,
+      93,
+      98,
+      99,
+      100
+    ],
+    "validation": [
+      6,
+      9,
+      11,
+      12,
+      23,
+      29,
+      35,
+      43,
+      61,
+      62,
+      65,
+      76,
+      81,
+      95,
+      96
+    ],
+    "calibration": [
+      2,
+      3,
+      7,
+      13,
+      16,
+      19,
+      20,
+      30,
+      40,
+      42,
+      44,
+      45,
+      48,
+      49,
+      51,
+      54,
+      64,
+      69,
+      75,
+      92
+    ],
+    "internal_test": [
+      1,
+      5,
+      10,
+      27,
+      28,
+      37,
+      41,
+      56,
+      58,
+      70,
+      85,
+      86,
+      89,
+      94,
+      97
+    ]
+  },
+  "available_fixed_prefixes": {
+    "validation": 15,
+    "calibration": 20,
+    "internal_test": 15
+  },
+  "provenance": {
+    "publisher": "NASA Ames Prognostics Center of Excellence",
+    "catalogue": "https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data",
+    "resource": "https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data/resource/5224bcd1-ad61-490b-93b9-2817288accb8",
+    "request_url": "https://data.nasa.gov/docs/legacy/CMAPSSData.zip",
+    "final_host_and_path": "data-nasa-bucket-production.s3.us-east-1.amazonaws.com/legacy/CMAPSSData.zip",
+    "acquired_on_utc": "2026-12-19",
+    "http_status": 200,
+    "http_last_modified": "Wed, 26 Mar 2025 13:34:54 GMT",
+    "http_etag": "79a22f36e80606c69d0e9e4da5bb2b7a",
+    "publisher_checksum": null,
+    "licence": "License not specified",
+    "scope": "Local methodological research; no redistribution or commercial clearance."
+  }
+}
