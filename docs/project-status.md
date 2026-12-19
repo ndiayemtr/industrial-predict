@@ -1,5 +1,24 @@
 # Industrial Predict AI - Project Status
 
+## PI-ML-07 — clôture, livraison PI-ML-07-A validée humainement
+
+**GO pour la qualification descriptive de la condition observable. NO-GO pour
+le Health Score numérique opérationnel.** Le détail EM-01 expose les dernières
+observations, les preuves et leurs divergences, la couverture par capteur et
+le contexte maintenance. La fraîcheur opérationnelle reste `NOT_QUALIFIED`.
+Failure Risk, RUL et les anciens Health Scores restent exclus de la projection.
+
+**52 tests ciblés réussis** lors de la livraison sur SQLite isolé et doubles
+de session ASGI. Aucune qualification PostgreSQL ou industrielle. La
+qualification PostgreSQL est à prévoir dans PI-01 avant activation
+opérationnelle. PI-ML-08 reste non commencé.
+
+[Contrat, preuves et réserves PI-ML-07-A](pi-ml-07-health-score.md). Branche
+`codex/pi-ml-07-a` basée sur `d554c13a16f89e5cfad136b7137e27d861e1fe71`.
+Clôture effective après avancement rapide de `main`, publication et vérification
+de l'identité des trois références Git. Branche de développement conservée.
+DEV et ADMIN préservés.
+
 ## PI-ML-06, FIX-01 et FIX-02 — clôturés, validation humaine du 18 décembre 2026
 
 **GO de conformité méthodologique sur données réelles Backblaze ; NO-GO de
@@ -25,8 +44,8 @@ documentation, intégration `main --ff-only`, publication sans force et contrôl
 des références ; branche expérimentale conservée. Achèvement Git effectif après
 ces opérations. DEV/ADMIN, runtime et bases préservés, aucun déploiement.
 
-**Prochaine mission : PI-ML-07 — Health Score**, non commencée et nécessitant une
-nouvelle instruction humaine. Les sections suivantes sont les états historiques.
+La suite décidée lors de cette clôture était PI-ML-07 — Health Score. Son état
+actuel figure en tête du document. Les sections suivantes sont historiques.
 
 ## PI-ML-06 — phase B exécutée sur B, validation des résultats attendue
 

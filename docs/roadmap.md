@@ -1,6 +1,16 @@
 # Industrial Predict AI - Roadmap
 
-## PI-ML-06/FIX-01/FIX-02 clôturés — prochaine mission PI-ML-07
+## PI-ML-07 — clôture, livraison PI-ML-07-A validée humainement
+
+**GO pour la qualification descriptive de la condition observable. NO-GO pour
+le Health Score numérique opérationnel.** Les **52 tests ciblés réussis** sur
+SQLite isolé et doubles de session ASGI ne couvrent pas la qualification
+PostgreSQL ou industrielle. La fraîcheur opérationnelle reste `NOT_QUALIFIED`.
+Failure Risk, RUL et les anciens Health Scores sont exclus. La qualification
+PostgreSQL est à prévoir dans PI-01 avant activation opérationnelle.
+PI-ML-08 reste non commencé. Voir le [bilan PI-ML-07-A](pi-ml-07-health-score.md).
+
+## PI-ML-06/FIX-01/FIX-02 clôturés
 
 Décision humaine du **18 décembre 2026** : résultats Backblaze validés pour la
 conformité méthodologique réelle, modèle/seuil actuels non qualifiés
@@ -10,9 +20,9 @@ les résultats positifs/négatifs et toutes les réserves sont conservés dans l
 [rapport final](pi-ml-06-backblaze-failure-risk.md). Test temporel adaptatif,
 non confirmatoire entièrement aveugle ; aucune optimisation future sur ce test.
 
-| Ordre | Mission restante | État |
+| Ordre | Mission | État |
 |---|---|---|
-| 1 | PI-ML-07 — Health Score | Prochaine mission, non commencée ; instruction humaine requise |
+| 1 | PI-ML-07 — Health Score | Livraison descriptive validée, clôture effective après publication vérifiée |
 | 2 | PI-ML-08 — RUL | Non commencé |
 | 3 | PI-01 — Predictive Insights | Non commencé |
 | 4 | Qualification MVP | À engager |
