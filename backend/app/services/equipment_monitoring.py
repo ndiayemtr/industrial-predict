@@ -1,5 +1,7 @@
 """EM-01 bounded, company-scoped SQL projections; no writes or inference runs."""
-from datetime import timezone
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from math import isfinite
 from fastapi import HTTPException
 from sqlalchemy import select, func, case, and_, or_, literal, union_all
 
@@ -17,6 +19,8 @@ from app.schemas.equipment_monitoring import MonitoringPage, MonitoringDetail
 
 READ = (Permission.ASSETS_READ, Permission.MEASUREMENTS_READ, Permission.PREDICTIONS_READ)
 STATES = ('ANOMALY', 'NO_ANOMALY', 'INSUFFICIENT_DATA', 'ACTION_REQUIRED')
+P101_VERSIONS = ('p101-dev-stat-v1', 'p101-stat-v1')
+WITNESSES_PER_SENSOR = 20
 
 
 def utc(value):
@@ -24,15 +28,16 @@ def utc(value):
     return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
 
 
-def measurement_rows(equipment_ids):
-    return select(M.id, M.sensor_id, S.equipment_id, S.name.label('sensor_name'), S.unit,
+def measurement_rows(equipment_ids, *, cutoff=None):
+    statement = select(M.id, M.sensor_id, S.equipment_id, S.name.label('sensor_name'), S.unit,
         M.timestamp, M.value, M.quality,
         func.row_number().over(partition_by=M.sensor_id,
             order_by=(M.timestamp.desc(), M.id.desc())).label('position')).join(S, M.sensor_id == S.id
-        ).where(S.equipment_id.in_(equipment_ids)).subquery()
+        ).where(S.equipment_id.in_(equipment_ids))
+    return (statement.where(M.timestamp <= cutoff) if cutoff is not None else statement).subquery()
 
 
-def analysis_rows(company, equipment_ids):
+def analysis_rows(company, equipment_ids, *, cutoff=None):
     """Only verified P101 model contracts and persisted COMPUTED R102 witnesses.
 
     Order by observation time first: recording an old target later must not
@@ -44,7 +49,7 @@ def analysis_rows(company, equipment_ids):
         S.equipment_id == P.equipment_id)).join(M, and_(M.id == P.measurement_id, M.sensor_id == S.id)
         ).where(P.equipment_id.in_(equipment_ids), P.prediction_type == 'anomaly',
             P.model_name == 'statistical_deviation',
-            P.model_version.in_(('p101-dev-stat-v1', 'p101-stat-v1')), P.is_alert.is_not(None))
+            P.model_version.in_(P101_VERSIONS), P.is_alert.is_not(None))
     snapshots = select(literal('R102').label('source'), R.id, R.equipment_id,
         R.sensor_id, R.target_measurement_id.label('measurement_id'), M.timestamp.label('measured_at'),
         R.recorded_at.label('analyzed_at'), R.snapshot['is_alert'].as_boolean().label('is_alert')
@@ -53,7 +58,18 @@ def analysis_rows(company, equipment_ids):
         ).where(R.company_id == company, R.equipment_id.in_(equipment_ids),
             R.snapshot['status'].as_string() == 'COMPUTED',
             R.snapshot['is_alert'].as_boolean().is_not(None))
+    if cutoff is not None:
+        predictions = predictions.add_columns(
+            P.created_at.label('recorded_at'), P.model_version.label('protocol_version'),
+            P.details.label('payload'), literal(None).label('source_synthetic'), M.quality, M.value,
+        ).where(M.timestamp <= P.predicted_at, P.predicted_at <= P.created_at, P.created_at <= cutoff)
+        protocol = R.snapshot['protocol_version'].as_string()
+        snapshots = snapshots.add_columns(
+            R.recorded_at, protocol.label('protocol_version'), R.snapshot, R.synthetic, M.quality, M.value,
+        ).where(protocol.in_(P101_VERSIONS), M.timestamp <= R.recorded_at, R.recorded_at <= cutoff)
     evidence = union_all(predictions, snapshots).subquery()
+    if cutoff is not None:
+        return evidence
     return select(*evidence.c, func.row_number().over(partition_by=evidence.c.sensor_id,
         order_by=(evidence.c.measured_at.desc(), evidence.c.analyzed_at.desc(),
             evidence.c.source.desc(), evidence.c.id.desc())).label('position')).subquery()
@@ -153,6 +169,7 @@ def read_monitoring(db, company, query, equipment_id=None):
 
 
 def read_detail(db, company, equipment):
+    evaluated_at = datetime.now(timezone.utc)
     eid = equipment['id']
     ids = select(E.id).join(Site, E.site_id == Site.id).where(E.id == eid, Site.company_id == company)
     readings = measurement_rows(ids)
@@ -162,8 +179,9 @@ def read_detail(db, company, equipment):
     for row in history:
         grouped.setdefault(row['sensor_id'], []).append(dict(id=row['id'], timestamp=utc(row['timestamp']),
             value=row['value'], quality=row['quality']))
+    sensor_rows = db.scalars(select(S).where(S.equipment_id.in_(ids)).order_by(S.id)).all()
     sensors = [dict(id=s.id, name=s.name, code=s.code, unit=s.unit, status=s.status, readings=grouped.get(s.id, []))
-        for s in db.scalars(select(S).where(S.equipment_id.in_(ids)).order_by(S.id)).all()]
+        for s in sensor_rows]
     a = analysis_rows(company, ids)
     analysis_total = db.scalar(select(func.count()).select_from(a))
     rows = db.execute(select(a).order_by(a.c.measured_at.desc(), a.c.analyzed_at.desc(), a.c.id.desc()).limit(20)).mappings().all()
@@ -200,4 +218,120 @@ def read_detail(db, company, equipment):
         for w in db.scalars(work.order_by(W.created_at.desc(), W.id.desc()).limit(20)).all()]
     return MonitoringDetail(company_id=company, equipment=equipment, sensors=sensors, analyses=analyses,
         recommendations=recommendations, interventions=interventions, analysis_total=analysis_total,
-        recommendation_total=recommendation_total, intervention_total=intervention_total)
+        recommendation_total=recommendation_total, intervention_total=intervention_total,
+        observable_condition=dict(evaluated_at=evaluated_at, witnesses_per_sensor_limit=WITNESSES_PER_SENSOR,
+            **observable_observations(db, company, ids, sensor_rows, evaluated_at),
+            maintenance_context=dict(action_required=equipment['action_required'],
+                recommendation_total=recommendation_total, intervention_total=intervention_total)))
+
+
+def latest_witness_rows(db, company, ids, cutoff):
+    evidence = analysis_rows(company, ids, cutoff=cutoff)
+    observation = (evidence.c.sensor_id, evidence.c.measurement_id)
+    ranked = select(*evidence.c,
+        func.dense_rank().over(partition_by=evidence.c.sensor_id,
+            order_by=(evidence.c.measured_at.desc(), evidence.c.measurement_id.desc())).label('target_rank'),
+        func.row_number().over(partition_by=observation,
+            order_by=(evidence.c.recorded_at.desc(), evidence.c.source, evidence.c.id.desc())).label('witness_rank'),
+        func.count().over(partition_by=evidence.c.sensor_id).label('sensor_total'),
+        func.count().over(partition_by=observation).label('target_total'),
+        func.sum(case((evidence.c.is_alert.is_(True), 1), else_=0)).over(
+            partition_by=observation).label('alert_total'),
+    ).subquery()
+    return db.execute(select(ranked).where(ranked.c.target_rank == 1,
+        ranked.c.witness_rank <= WITNESSES_PER_SENSOR).order_by(
+        ranked.c.sensor_id, ranked.c.witness_rank)).mappings()
+
+
+def observable_measurement(row, identifier, timestamp, cutoff):
+    measured_at = utc(timestamp)
+    return dict(id=identifier, measured_at=measured_at,
+        age_seconds=(cutoff - measured_at).total_seconds(), quality=row['quality'],
+        finite_value=isfinite(row['value']))
+
+
+def observable_witness(row, cutoff, historical, contradictory, sensor_reasons):
+    payload = row['payload'] if isinstance(row['payload'], dict) else {}
+    recommendation = payload.get('recommendation')
+    provenance = payload.get('provenance')
+    declarations = [row['source_synthetic'], payload.get('synthetic')]
+    if isinstance(recommendation, dict):
+        nested = recommendation.get('provenance')
+        if isinstance(nested, dict):
+            declarations.append(nested.get('synthetic'))
+    if isinstance(provenance, dict):
+        declarations.append(provenance.get('synthetic'))
+    reasons = ['FRESHNESS_NOT_QUALIFIED', 'HISTORICAL_AVAILABILITY_NOT_ATTESTED', *sensor_reasons]
+    if any(value is True for value in declarations):
+        source = 'SYNTHETIC'
+        reasons.append('SYNTHETIC_SOURCE')
+    elif any(value is False for value in declarations) and all(
+            value is None or value is False for value in declarations):
+        source = 'DECLARED_NON_SYNTHETIC'
+        reasons.append('PHYSICAL_PROVENANCE_NOT_QUALIFIED')
+    else:
+        source = 'UNDETERMINED'
+        reasons.append('INDETERMINATE_PROVENANCE')
+    if historical:
+        reasons.append('HISTORICAL_TARGET')
+    if contradictory:
+        reasons.append('CONTRADICTORY_WITNESSES')
+    recorded_at = utc(row['recorded_at'])
+    return dict(source=row['source'], id=row['id'], protocol_version=row['protocol_version'],
+        predicted_at=utc(row['analyzed_at']) if row['source'] == 'P101' else None, recorded_at=recorded_at,
+        recording_age_seconds=(cutoff - recorded_at).total_seconds(), is_alert=row['is_alert'],
+        provenance=source, operational_exclusions=reasons)
+
+
+def observable_observations(db, company, ids, sensors, cutoff):
+    readings = measurement_rows(ids, cutoff=cutoff)
+    latest = {row['sensor_id']: observable_measurement(row, row['id'], row['timestamp'], cutoff)
+        for row in db.execute(select(readings).where(readings.c.position == 1)).mappings()}
+    witnesses = defaultdict(list)
+    for row in latest_witness_rows(db, company, ids, cutoff):
+        witnesses[row['sensor_id']].append(row)
+    sensor_conditions = []
+    for sensor in sensors:
+        measurement = latest.get(sensor.id)
+        rows = witnesses.get(sensor.id, ())
+        first = rows[0] if rows else None
+        analyzed = observable_measurement(first, first['measurement_id'], first['measured_at'], cutoff) if first else None
+        supported = sensor.sensor_type == 'temperature' and sensor.unit == '°C'
+        sensor_reasons = [] if supported else ['UNSUPPORTED_SENSOR']
+        if analyzed and (analyzed['quality'] != 'good' or not analyzed['finite_value']):
+            sensor_reasons.append('UNUSABLE_TARGET')
+        current = analyzed is not None and measurement is not None and analyzed['id'] == measurement['id']
+        historical = analyzed is not None and not current
+        contradictory = bool(first and 0 < first['alert_total'] < first['target_total'])
+        if current:
+            availability = 'LATEST_MEASUREMENT_ANALYZED'
+        elif historical:
+            availability = 'HISTORICAL_ONLY'
+        else:
+            availability = 'NO_ADMISSIBLE_WITNESS' if measurement else 'NO_MEASUREMENT'
+        reasons = list(sensor_reasons)
+        if not current:
+            reasons.append(availability)
+        if contradictory:
+            reasons.append('CONTRADICTORY_WITNESSES')
+        condition = 'INDETERMINATE'
+        if not reasons:
+            condition = 'STATISTICAL_DEVIATION' if first['alert_total'] else 'NO_DEVIATION_OBSERVED'
+        sensor_conditions.append(dict(sensor_id=sensor.id, unit=sensor.unit, supported=supported,
+            latest_measurement=measurement, latest_analyzed_measurement=analyzed, condition=condition,
+            reasons=reasons, evidence=dict(availability=availability, contradictory=contradictory,
+                witness_total=first['target_total'] if first else 0,
+                alert_witness_total=first['alert_total'] if first else 0,
+                older_witness_total=first['sensor_total'] - first['target_total'] if first else 0,
+                witnesses=[observable_witness(row, cutoff, historical, contradictory, sensor_reasons) for row in rows])))
+
+    def coverage(count, total):
+        return dict(numerator=count, denominator=total, ratio=count / total if total else None)
+
+    return dict(sensors=sensor_conditions, data_coverage=dict(
+        supported_sensors=coverage(sum(s['supported'] for s in sensor_conditions), len(sensors)),
+        sensors_with_measurement=coverage(len(latest), len(sensors)),
+        sensors_with_analysis=coverage(len(witnesses), len(sensors)),
+        latest_measurements_analyzed=coverage(sum(
+            s['evidence']['availability'] == 'LATEST_MEASUREMENT_ANALYZED' for s in sensor_conditions), len(latest)),
+        latest_measurement_quality_counts=dict(Counter(row['quality'] for row in latest.values()))))

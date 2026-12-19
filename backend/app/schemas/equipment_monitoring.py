@@ -94,6 +94,77 @@ class MonitoringIntervention(BaseModel):
     priority: str
 
 
+class ObservationCoverage(BaseModel):
+    numerator: int
+    denominator: int
+    ratio: float | None
+
+
+class ObservableDataCoverage(BaseModel):
+    supported_sensors: ObservationCoverage
+    sensors_with_measurement: ObservationCoverage
+    sensors_with_analysis: ObservationCoverage
+    latest_measurements_analyzed: ObservationCoverage
+    latest_measurement_quality_counts: dict[str, int]
+    operational_freshness: Literal['NOT_QUALIFIED'] = 'NOT_QUALIFIED'
+
+
+class ObservableMeasurement(BaseModel):
+    id: int
+    measured_at: datetime
+    age_seconds: float
+    quality: str
+    finite_value: bool
+
+
+class ObservableWitness(BaseModel):
+    source: Literal['P101', 'R102']
+    id: int
+    protocol_version: str | None
+    predicted_at: datetime | None
+    recorded_at: datetime
+    recording_age_seconds: float
+    is_alert: bool
+    provenance: Literal['SYNTHETIC', 'DECLARED_NON_SYNTHETIC', 'UNDETERMINED']
+    operational_exclusions: list[str]
+
+
+class ObservableEvidence(BaseModel):
+    availability: Literal['NO_MEASUREMENT', 'NO_ADMISSIBLE_WITNESS', 'HISTORICAL_ONLY', 'LATEST_MEASUREMENT_ANALYZED']
+    witness_total: int
+    alert_witness_total: int
+    older_witness_total: int
+    contradictory: bool
+    witnesses: list[ObservableWitness]
+    operational_eligible: Literal[False] = False
+
+
+class ObservableSensorCondition(BaseModel):
+    sensor_id: int
+    unit: str
+    supported: bool
+    latest_measurement: ObservableMeasurement | None
+    latest_analyzed_measurement: ObservableMeasurement | None
+    condition: Literal['STATISTICAL_DEVIATION', 'NO_DEVIATION_OBSERVED', 'INDETERMINATE']
+    reasons: list[str]
+    evidence: ObservableEvidence
+
+
+class ObservableMaintenanceContext(BaseModel):
+    action_required: bool
+    recommendation_total: int
+    intervention_total: int
+
+
+class ObservableConditionAssessment(BaseModel):
+    rules_version: Literal['pi-ml-07-a-v1'] = 'pi-ml-07-a-v1'
+    evaluated_at: datetime
+    witnesses_per_sensor_limit: int
+    data_coverage: ObservableDataCoverage
+    sensors: list[ObservableSensorCondition]
+    maintenance_context: ObservableMaintenanceContext
+
+
 class MonitoringDetail(BaseModel):
     company_id: int
     equipment: MonitoringEquipment
@@ -104,4 +175,5 @@ class MonitoringDetail(BaseModel):
     analysis_total: int
     recommendation_total: int
     intervention_total: int
+    observable_condition: ObservableConditionAssessment
     readings_per_sensor_limit: int = 100

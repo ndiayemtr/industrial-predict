@@ -44,7 +44,7 @@ def record(db, *, rid=10, company=1, eid=1, synthetic=True):
     db.add(em.R(id=rid, company_id=company, equipment_id=eid, sensor_id=eid, target_measurement_id=eid,
         rule_id='R102-THERMAL-P101', rule_version='1.0.0', synthetic=synthetic, author_user_id=1,
         recorded_at=NOW, deduplication_key=str(rid)*10,
-        snapshot={'status': 'COMPUTED', 'is_alert': True, 'synthetic': synthetic,
+        snapshot={'status': 'COMPUTED', 'protocol_version': 'p101-dev-stat-v1', 'is_alert': True, 'synthetic': synthetic,
             'statistics': {'mean': 20}, 'recommendation': {'title': 'Inspect', 'explanation': 'Deviation'}}))
     db.commit()
 
@@ -101,6 +101,9 @@ def test_r102_and_linked_maintenance_states(db):
     assert detail.equipment.action_required and detail.equipment.analysis_state == 'ANOMALY'
     assert detail.analyses[0].source == 'R102' and detail.analyses[0].synthetic is True
     assert detail.recommendations[0].status == 'ACTION_REQUIRED'
+    observed = detail.observable_condition
+    assert observed.maintenance_context.action_required
+    assert observed.sensors[0].condition == 'STATISTICAL_DEVIATION'
     db.add(em.W(id=10, equipment_id=1, title='Inspection', maintenance_type='corrective', status='completed'))
     db.add(em.L(recommendation_id=10, company_id=1, equipment_id=1, maintenance_id=10,
         tracking_version=1, created_by_user_id=1, created_at=NOW, creation_payload={}))
@@ -108,6 +111,8 @@ def test_r102_and_linked_maintenance_states(db):
     detail = em.read_monitoring(db, 1, {}, 1)
     assert not detail.equipment.action_required
     assert detail.equipment.analysis_state == 'ANOMALY'  # Closing work never clears evidence.
+    assert not detail.observable_condition.maintenance_context.action_required
+    assert detail.observable_condition.sensors[0].condition == observed.sensors[0].condition
     assert detail.recommendations[0].maintenance_id == detail.interventions[0].id == 10
     db.get(em.W, 10).status = 'in_progress'
     db.commit()
@@ -184,3 +189,94 @@ def test_router_permissions_and_admission(case, monkeypatch):
     for suffix, extra in [('?page=1&page=2', {}), ('', {'Origin': 'https://foreign.invalid'}), ('', {'X-Company-ID': '102'})]:
         assert case.request('GET', path+suffix, token=token, headers=headers | extra).status_code == 403
     read.assert_not_called()
+
+
+def test_observable_absence_partial_coverage_and_quality(db):
+    empty = em.read_monitoring(db, 1, {}, 3).observable_condition
+    assert empty.sensors == []
+    assert empty.data_coverage.sensors_with_measurement.model_dump() == dict(numerator=0, denominator=0, ratio=None)
+    assert empty.data_coverage.operational_freshness == 'NOT_QUALIFIED'
+    db.add(em.S(id=10, equipment_id=1, name='Vibration', code='V10', sensor_type='vibration', unit='mm/s'))
+    db.get(em.M, 1).quality = 'suspect'
+    db.commit()
+    assessment = em.read_monitoring(db, 1, {}, 1).observable_condition
+    assert assessment.data_coverage.sensors_with_measurement.model_dump() == dict(numerator=1, denominator=2, ratio=.5)
+    assert assessment.data_coverage.latest_measurement_quality_counts == {'suspect': 1}
+    assert [s.evidence.availability for s in assessment.sensors] == ['NO_ADMISSIBLE_WITNESS', 'NO_MEASUREMENT']
+    prediction(db, 1, False)
+    sensor = em.read_monitoring(db, 1, {}, 1).observable_condition.sensors[0]
+    assert sensor.condition == 'INDETERMINATE'
+    assert sensor.reasons == ['UNUSABLE_TARGET']
+
+
+def test_observable_distinguishes_measurement_and_recording_dates(db):
+    newer = NOW + timedelta(hours=1)
+    db.add_all([em.M(id=20, sensor_id=1, timestamp=newer, value=50),
+                em.M(id=21, sensor_id=1, timestamp=NOW + timedelta(hours=2), value=55)])
+    db.commit()
+    prediction(db, 1, False, created_at=NOW + timedelta(hours=4))
+    prediction(db, 1, True, mid=20, stamp=newer, created_at=NOW + timedelta(hours=3))
+    detail = em.read_monitoring(db, 1, {}, 1).observable_condition
+    sensor = detail.sensors[0]
+    assert sensor.latest_measurement.id == 21
+    assert sensor.latest_analyzed_measurement.id == 20
+    assert sensor.latest_measurement.age_seconds == (detail.evaluated_at - sensor.latest_measurement.measured_at).total_seconds()
+    assert sensor.evidence.availability == 'HISTORICAL_ONLY'
+    assert sensor.evidence.older_witness_total == 1
+    assert sensor.evidence.witnesses[0].recorded_at == NOW + timedelta(hours=3)
+    assert sensor.evidence.witnesses[0].predicted_at == newer
+    assert sensor.condition == 'INDETERMINATE'
+    assert detail.data_coverage.latest_measurements_analyzed.model_dump() == dict(numerator=0, denominator=1, ratio=0)
+
+
+def test_observable_conflict_and_provenance(db):
+    prediction(db, 1, False)
+    first = em.read_monitoring(db, 1, {}, 1).observable_condition.sensors[0]
+    assert first.condition == 'NO_DEVIATION_OBSERVED'
+    assert first.evidence.operational_eligible is False
+    assert first.evidence.witnesses[0].provenance == 'UNDETERMINED'
+    assert 'INDETERMINATE_PROVENANCE' in first.evidence.witnesses[0].operational_exclusions
+    record(db)
+    prediction(db, 1, True, details={'synthetic': False})
+    sensor = em.read_monitoring(db, 1, {}, 1).observable_condition.sensors[0]
+    assert sensor.condition == 'INDETERMINATE' and sensor.evidence.contradictory
+    assert sensor.evidence.witness_total == 3
+    assert {w.provenance for w in sensor.evidence.witnesses} == {
+        'SYNTHETIC', 'UNDETERMINED', 'DECLARED_NON_SYNTHETIC'}
+    assert all('FRESHNESS_NOT_QUALIFIED' in w.operational_exclusions for w in sensor.evidence.witnesses)
+
+
+def test_observable_coverage_and_conflict_ignore_display_limits(db):
+    db.add(em.S(id=10, equipment_id=1, name='Temperature 10', code='T10', sensor_type='temperature', unit='°C'))
+    db.add(em.M(id=10, sensor_id=10, timestamp=NOW - timedelta(days=1), value=40))
+    db.commit()
+    prediction(db, 1, False, created_at=NOW)
+    for n in range(21):
+        prediction(db, 1, True, created_at=NOW + timedelta(seconds=n + 1))
+    prediction(db, 1, False, sensor_id=10, mid=10, stamp=NOW - timedelta(days=1))
+    detail = em.read_monitoring(db, 1, {}, 1)
+    assert len(detail.analyses) == 20 and {a.sensor_id for a in detail.analyses} == {1}
+    first, second = detail.observable_condition.sensors
+    assert (first.evidence.witness_total, first.evidence.alert_witness_total) == (22, 21)
+    assert len(first.evidence.witnesses) == detail.observable_condition.witnesses_per_sensor_limit == 20
+    assert all(w.is_alert for w in first.evidence.witnesses) and first.evidence.contradictory
+    assert second.condition == 'NO_DEVIATION_OBSERVED'
+    assert detail.observable_condition.data_coverage.latest_measurements_analyzed.ratio == 1
+
+
+def test_observable_excludes_unqualified_types_foreign_and_future_sources(db):
+    prediction(db, 1, False)
+    before = em.read_monitoring(db, 1, {}, 1).observable_condition
+    for kind in ('failure_risk', 'rul', 'health_score'):
+        prediction(db, 1, True, prediction_type=kind)
+    prediction(db, 1, True, sensor_id=4, mid=4)
+    record(db, company=2)
+    future = datetime.now(timezone.utc) + timedelta(days=1)
+    prediction(db, 1, True, created_at=future)
+    db.add(em.M(id=20, sensor_id=1, timestamp=future, value=50))
+    db.commit()
+    after = em.read_monitoring(db, 1, {}, 1).observable_condition
+    assert before.data_coverage == after.data_coverage
+    assert after.sensors[0].latest_measurement.id == 1
+    assert after.sensors[0].condition == before.sensors[0].condition == 'NO_DEVIATION_OBSERVED'
+    assert after.sensors[0].evidence.witness_total == before.sensors[0].evidence.witness_total == 1
