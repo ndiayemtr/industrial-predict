@@ -1,5 +1,37 @@
 # Industrial Predict AI - Project Status
 
+## PI-ML-08 — clôture, étapes A, B et C validées humainement
+
+**GO méthodologique. NO-GO prédictif sur FD001. Intervalles prédictifs non
+qualifiés. NO-GO opérationnel industriel.** Sur les 15 moteurs de validation,
+les MAE en cycles sont de 51,47 pour la médiane constante, 35,03 pour la
+médiane d'âge retenue comme baseline, 39,33 pour Ridge et 36,41 pour la forêt
+retenue comme candidat.
+
+Le rayon nominal calibré sur 20 moteurs est de **139,39 cycles**, pour une
+largeur maximale autorisée de **120 cycles**. Le candidat s'est abstenu sur
+les **115 décisions finales** (15 internes et 100 officielles). Les métriques
+du candidat émis, le gain apparié et la couverture sont non estimables.
+Aucun réajustement après ouverture des résultats finaux. FD001 est simulé,
+avec un seul régime et des effectifs de calibration modestes. Le portail
+NASA ne spécifie pas la licence de la ressource. Le corpus et les artefacts
+restent hors Git.
+
+**8 tests de qualification et 12 tests de campagne réussis** lors des étapes
+B et C. La campagne de 12 comprend les huit tests de qualification, auxquels
+s'ajoutent quatre nouveaux. Aucune relance lors de la consolidation. Voir la
+[qualification FD001](pi-ml-08-b-cmapss-fd001.md) et le
+[rapport final RUL](pi-ml-08-c-rul.md). La branche `codex/pi-ml-08-rul` est
+conservée. Clôture effective après avance rapide de `main`, publication et
+vérification de l'identité des références. DEV et ADMIN préservés.
+
+**Prochaine fonctionnalité prioritaire : PI-01 — Predictive Insights.**
+Failure Risk reste non qualifié opérationnellement. Health Score reste
+descriptif, avec une fraîcheur `NOT_QUALIFIED`. RUL reste non qualifié,
+sans durée ni intervalle opérationnel. La qualification PostgreSQL est
+requise avant toute activation opérationnelle. La qualification industrielle
+des trois composantes est différée à un pilote adapté. PI-01 reste non commencé.
+
 ## PI-ML-07 — clôture, livraison PI-ML-07-A validée humainement
 
 **GO pour la qualification descriptive de la condition observable. NO-GO pour
@@ -11,7 +43,7 @@ Failure Risk, RUL et les anciens Health Scores restent exclus de la projection.
 **52 tests ciblés réussis** lors de la livraison sur SQLite isolé et doubles
 de session ASGI. Aucune qualification PostgreSQL ou industrielle. La
 qualification PostgreSQL est à prévoir dans PI-01 avant activation
-opérationnelle. PI-ML-08 reste non commencé.
+opérationnelle. L'état actuel de PI-ML-08 figure en tête du document.
 
 [Contrat, preuves et réserves PI-ML-07-A](pi-ml-07-health-score.md). Branche
 `codex/pi-ml-07-a` basée sur `d554c13a16f89e5cfad136b7137e27d861e1fe71`.

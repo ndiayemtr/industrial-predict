@@ -1,5 +1,23 @@
 # Industrial Predict AI - Roadmap
 
+## PI-ML-08 — clôture, PI-01 prochaine priorité
+
+Étapes A, B et C validées humainement. **GO méthodologique, NO-GO prédictif
+sur FD001, intervalles prédictifs non qualifiés et NO-GO opérationnel
+industriel.** Le rayon de 139,39 cycles dépasse la largeur maximale
+autorisée de 120 cycles. Les 115 décisions finales sont des abstentions.
+Les métriques finales du candidat émis sont non estimables. Aucun
+réajustement n'a suivi l'ouverture des résultats finaux.
+[Rapport final RUL et réserves](pi-ml-08-c-rul.md).
+
+**PI-01 — Predictive Insights** est la prochaine fonctionnalité prioritaire,
+en attente d'une instruction. Failure Risk reste non qualifié
+opérationnellement, Health Score reste descriptif avec fraîcheur
+`NOT_QUALIFIED`, et RUL reste non qualifié, sans durée ni intervalle
+opérationnel. Qualification PostgreSQL avant toute activation
+opérationnelle. Qualification industrielle des trois composantes différée
+à un pilote adapté.
+
 ## PI-ML-07 — clôture, livraison PI-ML-07-A validée humainement
 
 **GO pour la qualification descriptive de la condition observable. NO-GO pour
@@ -8,7 +26,7 @@ SQLite isolé et doubles de session ASGI ne couvrent pas la qualification
 PostgreSQL ou industrielle. La fraîcheur opérationnelle reste `NOT_QUALIFIED`.
 Failure Risk, RUL et les anciens Health Scores sont exclus. La qualification
 PostgreSQL est à prévoir dans PI-01 avant activation opérationnelle.
-PI-ML-08 reste non commencé. Voir le [bilan PI-ML-07-A](pi-ml-07-health-score.md).
+Voir le [bilan PI-ML-07-A](pi-ml-07-health-score.md).
 
 ## PI-ML-06/FIX-01/FIX-02 clôturés
 
@@ -23,8 +41,8 @@ non confirmatoire entièrement aveugle ; aucune optimisation future sur ce test.
 | Ordre | Mission | État |
 |---|---|---|
 | 1 | PI-ML-07 — Health Score | Livraison descriptive validée, clôture effective après publication vérifiée |
-| 2 | PI-ML-08 — RUL | Non commencé |
-| 3 | PI-01 — Predictive Insights | Non commencé |
+| 2 | PI-ML-08 — RUL | Clôture après publication vérifiée |
+| 3 | PI-01 — Predictive Insights | Prochaine priorité, non commencé |
 | 4 | Qualification MVP | À engager |
 | 5 | Préparation commerciale | À engager |
 
