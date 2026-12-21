@@ -13,7 +13,7 @@ export const professionalBusinessInterceptor: HttpInterceptorFn = (request, next
   const predictionRead = request.method === 'GET' && /^\/api\/v1\/equipments\/[1-9]\d*\/predictions$/.test(url.pathname);
   const analyticsRead = request.method === 'GET' && url.pathname === '/api/v1/analytics';
   const alertRead = request.method === 'GET' && /^\/api\/v1\/alerts(?:\/(?:[1-9]\d*|indicators))?$/.test(url.pathname);
-  if (url.origin !== origin || (!analyticsRead && !alertRead && !predictionRead && !/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard|equipment-monitoring)(\/[^/]+)?$/.test(url.pathname))) {
+  if (url.origin !== origin || (!analyticsRead && !alertRead && !predictionRead && !/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard|equipment-monitoring|predictive-insights)(\/[^/]+)?$/.test(url.pathname))) {
     return next(request);
   }
   // Readiness is requested while the auth backend is being constructed.

@@ -1,0 +1,205 @@
+@let s = state();
+<app-page-header title="Predictive Insights" description="Observations par équipement et état de qualification des capacités prédictives.">
+  <button class="action-button" type="button" (click)="retry()" [disabled]="s.kind === 'loading'"><app-icon name="refresh" />Actualiser</button>
+</app-page-header>
+
+@if (!equipmentId()) {
+  <form class="filter-panel filters" #filterForm="ngForm" (ngSubmit)="filterForm.valid && apply()" aria-label="Filtres Predictive Insights">
+    <div>
+      <label for="pi-company">Entreprise</label>
+      <select id="pi-company" name="company" [ngModel]="company()?.companyId" (ngModelChange)="changeCompany($event)">
+        @for (c of companies(); track c.companyId) {
+          <option [value]="c.companyId">{{ c.displayName || 'Entreprise nº' + c.companyId }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="pi-site">Site</label>
+      <select id="pi-site" name="site" [ngModel]="site" (ngModelChange)="changeSite($event)" [disabled]="s.kind === 'loading'">
+        <option value="">Tous les sites</option>
+        @if (s.kind === 'list') {
+          @for (entry of s.data.sites; track entry.id) { <option [value]="entry.id">{{ entry.name }}</option> }
+        }
+      </select>
+    </div>
+    <div>
+      <label for="pi-equipment">Équipement</label>
+      <select id="pi-equipment" name="equipment" [(ngModel)]="equipment" [disabled]="equipmentOptions().loading || !!equipmentOptions().error">
+        <option value="">Tous les équipements</option>
+        @for (entry of equipmentOptions().items; track entry.id) {
+          <option [value]="entry.id">{{ entry.name }}</option>
+        }
+        @if (equipment && !hasSelectedEquipment()) {
+          <option [value]="equipment">Équipement sélectionné (nom indisponible)</option>
+        }
+      </select>
+      @if (equipmentOptions().loading) { <small role="status">Chargement des équipements…</small> }
+      @if (equipmentOptions().error) { <small role="alert">{{ equipmentOptions().error }}</small> }
+    </div>
+    <div class="filter-actions">
+      <button class="action-button primary" type="submit" [disabled]="filterForm.invalid">Appliquer</button>
+      <button class="action-button" type="button" (click)="reset()">Réinitialiser</button>
+    </div>
+  </form>
+} @else {
+  <a class="action-button" routerLink="/predictive-insights" [queryParams]="{company_id: company()?.companyId}"><app-icon name="equipments" />Retour aux équipements</a>
+}
+
+@if (s.kind === 'loading') { <app-loading-state message="Chargement des observations…" /> }
+@if (s.kind === 'error') {
+  <app-error-state title="Predictive Insights indisponible" [message]="s.message" [retryable]="true" (retry)="retry()" />
+}
+
+@if (s.kind === 'list') {
+  <section class="pi-capabilities" aria-label="Qualification des capacités">
+    @for (capability of capabilities; track capability.key) {
+      <article class="surface">
+        <h2>{{ capability.title }}</h2>
+        <span class="badge">{{ label(s.data.capabilities[capability.key].status) }}</span>
+        <p>{{ label(s.data.capabilities[capability.key].reason) }}</p>
+      </article>
+    }
+  </section>
+}
+
+@if (s.kind === 'list') {
+  @let d = s.data;
+  <section class="kpis" aria-label="Indicateurs du périmètre filtré">
+    <div class="pi-kpi"><app-icon name="equipments" /><app-dashboard-kpi-card label="Équipements" [value]="d.indicators.total" temporalScope="État actuel" /></div>
+    <div class="pi-kpi"><app-icon name="recommendations" /><app-dashboard-kpi-card label="Action requise" [value]="d.indicators.action_required" temporalScope="État actuel" /></div>
+    <div class="pi-kpi"><app-icon name="measurements" /><app-dashboard-kpi-card label="Écart observé" [value]="d.indicators.statistical_deviation" temporalScope="État actuel" /></div>
+    <div class="pi-kpi"><app-icon name="sensors" /><app-dashboard-kpi-card label="Couverture incomplète" [value]="d.indicators.coverage_gap" temporalScope="État actuel" /></div>
+  </section>
+  <section class="surface">
+    <h2>Équipements accessibles</h2>
+    <p class="scope-note">Évaluation du {{ time(d.evaluated_at) }}. Les indicateurs couvrent toutes les pages du périmètre filtré et peuvent se recouper.</p>
+    @if (!d.items.length) { <p class="empty-state" role="status">Aucun équipement sur cette page pour les filtres sélectionnés.</p> }
+    @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Équipements et observations">
+        <table>
+          <thead><tr><th scope="col">Équipement et site</th><th scope="col">Action</th><th scope="col">Condition observable</th><th scope="col">Couverture</th></tr></thead>
+          <tbody>
+            @for (e of d.items; track e.id) {
+              <tr>
+                <th scope="row"><a class="table-action" [routerLink]="['/predictive-insights', e.id]" [queryParams]="{company_id: d.company_id}">{{ e.name }}</a><small>{{ e.code }} · {{ e.site_name }}</small></th>
+                <td><span class="badge" [class.badge-warning]="e.action_required">{{ e.action_required ? 'Action requise' : 'Aucune action ouverte identifiée' }}</span></td>
+                <td><span class="badge">{{ label(e.condition) }}</span></td>
+                <td>
+                  @if (e.sensors_total) { {{ e.sensors_currently_analyzed }} / {{ e.sensors_total }} dernières mesures analysées }
+                  @else { Non applicable : aucun capteur }
+                  @if (e.coverage_gap) { <small class="badge badge-warning">Couverture incomplète</small> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <nav class="pagination" aria-label="Pagination des équipements">
+      <span>Page {{ d.page }} / {{ d.pages || 1 }}</span>
+      <div>
+        <button class="action-button" type="button" [disabled]="d.page <= 1" (click)="page(d.page - 1)">Précédent</button>
+        <button class="action-button" type="button" [disabled]="d.page >= d.pages" (click)="page(d.page + 1)">Suivant</button>
+      </div>
+    </nav>
+  </section>
+}
+
+@if (s.kind === 'detail') {
+  @let d = s.data;
+  @let observed = d.observable_condition;
+  @let ctx = context(d);
+  <section class="surface pi-section">
+    <h1 class="equipment-title"><app-icon name="equipments" /> {{ d.equipment.name }}</h1>
+    <p>{{ d.equipment.code }} · {{ d.equipment.site_name }} · Évaluation du {{ time(observed.evaluated_at) }}</p>
+    <p>{{ label(d.equipment.condition) }} · {{ d.equipment.action_required ? 'Action requise' : 'Aucune action ouverte identifiée' }}</p>
+    <div class="actions">
+      <a class="action-button" [routerLink]="['/equipment-monitoring', d.equipment.id]" [queryParams]="{company_id:d.company_id}"><app-icon name="equipment-monitoring" />Surveillance</a>
+      <a class="action-button" routerLink="/predictions" [queryParams]="ctx"><app-icon name="predictions" />Historique Prédictions</a>
+      <a class="action-button" routerLink="/alerts" [queryParams]="ctx"><app-icon name="alerts" />Alertes</a>
+      <a class="action-button" routerLink="/maintenance" [queryParams]="ctx"><app-icon name="maintenance" />Historique Maintenance</a>
+    </div>
+    @if (d.equipment.action_required) {
+      <ul aria-label="Actions ouvertes">
+        @for (id of d.actions.recommendation_ids; track id) {
+          <li><a routerLink="/predictions" [queryParams]="{...ctx, r102_id:id}">Action requise R102 nº{{ id }}</a></li>
+        }
+        @for (id of d.actions.maintenance_ids; track id) {
+          <li><a [routerLink]="['/maintenance', id]" [queryParams]="ctx">Intervention ouverte nº{{ id }}</a></li>
+        }
+      </ul>
+      @if (d.actions.truncated) { <p>Autres actions ouvertes dans les historiques métier.</p> }
+    }
+  </section>
+@if (s.kind === 'detail') {
+  <section class="pi-capabilities" aria-label="Qualification des capacités">
+    @for (capability of capabilities; track capability.key) {
+      <article class="surface">
+        <h2>{{ capability.title }}</h2>
+        <span class="badge">{{ label(s.data.capabilities[capability.key].status) }}</span>
+        <p>{{ label(s.data.capabilities[capability.key].reason) }}</p>
+      </article>
+    }
+  </section>
+}
+
+  <section class="surface pi-section">
+    <h2>Couverture et preuves</h2>
+    @let c = observed.data_coverage;
+    <p class="scope-note">Limites de qualification · Fraîcheur opérationnelle : {{ label(c.operational_freshness) }}. Les sources synthétiques ou indéterminées sont exclues des conclusions opérationnelles.</p>
+    @if (d.equipment.coverage_gap) { <p class="notice">Couverture incomplète</p> }
+    <dl class="fact-grid">
+      <div><dt>Capteurs pris en charge</dt><dd>{{ c.supported_sensors.numerator }} / {{ c.supported_sensors.denominator }} @if (c.supported_sensors.denominator > 0) { <progress [value]="c.supported_sensors.numerator" [max]="c.supported_sensors.denominator" aria-label="Capteurs pris en charge"></progress> } @else { <small>Non applicable</small> }</dd></div>
+      <div><dt>Capteurs avec une mesure</dt><dd>{{ c.sensors_with_measurement.numerator }} / {{ c.sensors_with_measurement.denominator }} @if (c.sensors_with_measurement.denominator > 0) { <progress [value]="c.sensors_with_measurement.numerator" [max]="c.sensors_with_measurement.denominator" aria-label="Capteurs avec une mesure"></progress> } @else { <small>Non applicable</small> }</dd></div>
+      <div><dt>Capteurs avec une analyse</dt><dd>{{ c.sensors_with_analysis.numerator }} / {{ c.sensors_with_analysis.denominator }} @if (c.sensors_with_analysis.denominator > 0) { <progress [value]="c.sensors_with_analysis.numerator" [max]="c.sensors_with_analysis.denominator" aria-label="Capteurs avec une analyse"></progress> } @else { <small>Non applicable</small> }</dd></div>
+      <div><dt>Dernières mesures analysées</dt><dd>{{ c.latest_measurements_analyzed.numerator }} / {{ c.latest_measurements_analyzed.denominator }} @if (c.latest_measurements_analyzed.denominator > 0) { <progress [value]="c.latest_measurements_analyzed.numerator" [max]="c.latest_measurements_analyzed.denominator" aria-label="Dernières mesures analysées"></progress> } @else { <small>Non applicable</small> }</dd></div>
+    </dl>
+    @if (sensorMetadata().warning) { <p class="scope-note">{{ sensorMetadata().warning }}</p> }
+    @for (sensor of observed.sensors; track sensor.sensor_id) {
+      <details>
+        <summary>{{ sensorTitle(sensor.sensor_id) }} · {{ label(sensor.condition) }}</summary>
+        <p>{{ label(sensor.evidence.availability) }}. @for (reason of sensor.reasons; track reason) {
+          @if (reason !== sensor.evidence.availability) { {{ label(reason) }}. }
+        }</p>
+        <p>Dernière mesure : @if (sensor.latest_measurement; as m) { {{ time(m.measured_at) }} · qualité {{ label(m.quality) }} } @else { Indisponible }</p>
+        <p>Dernière mesure analysée : @if (sensor.latest_analyzed_measurement; as m) { {{ time(m.measured_at) }} } @else { Indisponible }</p>
+        @for (ref of d.observations; track ref.measurement_id) {
+          @if (ref.sensor_id === sensor.sensor_id) {
+            <p><a [routerLink]="['/measurements', ref.measurement_id]" [queryParams]="{company_id:d.company_id}"><app-icon name="measurements" />Mesure nº{{ ref.measurement_id }}</a>
+              @if (ref.alert_id; as alert) { · <a [routerLink]="['/alerts', alert]" [queryParams]="ctx"><app-icon name="alerts" />Alerte associée</a> }
+              · {{ sensor.evidence.witnesses.length }} / {{ sensor.evidence.witness_total }} témoins affichés</p>
+          }
+        }
+        @for (w of sensor.evidence.witnesses; track w.source + ':' + w.id) {
+          <div class="witness">
+            <strong>{{ w.source }} nº{{ w.id }}</strong> · {{ label(w.provenance) }} · {{ w.is_alert ? 'Écart signalé' : 'Aucun écart signalé' }}
+            <small>Enregistré le {{ time(w.recorded_at) }} · {{ w.protocol_version || 'Version indisponible' }}</small>
+
+          </div>
+        }
+        <div class="technical-evidence"><strong>Abstention opérationnelle</strong>
+          @for (group of exclusionGroups(sensor); track group.reason) {
+            <p>{{ label(group.reason) }} <small> · {{ group.witnesses }}</small></p>
+          }
+        </div>
+      </details>
+    } @empty { <p role="status">Données insuffisantes : aucun capteur enregistré.</p> }
+  </section>
+  <section class="surface pi-section">
+    <h2>Recommandations et interventions</h2>
+    <p>{{ d.recommendations.length }} / {{ observed.maintenance_context.recommendation_total }} recommandations et
+      {{ d.interventions.length }} / {{ observed.maintenance_context.intervention_total }} interventions affichées.</p>
+    <h3><app-icon name="recommendations" /> Recommandations R102</h3>
+    <ul>
+      @for (r of d.recommendations; track r.id) {
+        <li><a routerLink="/predictions" [queryParams]="{...ctx, r102_id:r.id}">R102 nº{{ r.id }} : {{ r.title }}</a> · <span class="badge">{{ recommendationStatus(r.status) }}</span> @if (r.synthetic) { · Synthétique }</li>
+      }
+    </ul>
+    <h3><app-icon name="maintenance" /> Interventions de maintenance</h3>
+    <ul>
+      @for (w of d.interventions; track w.id) {
+        <li><a [routerLink]="['/maintenance', w.id]" [queryParams]="ctx">{{ w.title }}</a> · <span class="badge">{{ maintenanceStatus(w.status) }}</span></li>
+      }
+    </ul>
+  </section>
+}

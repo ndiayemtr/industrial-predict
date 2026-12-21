@@ -40,7 +40,7 @@ describe('Sidebar navigation', () => {
     return Array.from(harness.routeNativeElement!.querySelectorAll('nav a[aria-current="true"]'));
   }
 
-  it('should render all eleven entries in order inside a single Nebular sidebar', async () => {
+  it('should render all entries in order inside a single Nebular sidebar', async () => {
     const harness = await open();
     const root = harness.routeNativeElement!;
 
@@ -50,10 +50,11 @@ describe('Sidebar navigation', () => {
     expect(Array.from(root.querySelectorAll('nav li')).map(
       (item) => item.querySelector('a, .is-unavailable > span')!.textContent!.trim()
     )).toEqual([
-      'Dashboard', 'Entreprises', 'Sites', 'Équipements', 'Capteurs', 'Mesures',
+      'Dashboard', 'Entreprises', 'Sites', 'Équipements', 'Surveillance des équipements',
+      'Predictive Insights', 'Analyses métier', 'Alertes', 'Capteurs', 'Mesures',
       'Maintenance', 'Prédictions', 'Recommandations', 'Rapports', 'Administration'
     ]);
-    expect(root.querySelectorAll('nav a[href]')).toHaveLength(9);
+    expect(root.querySelectorAll('nav a[href]')).toHaveLength(13);
   });
 
   it('should follow Router navigation and ignore query parameters for the active link', async () => {
@@ -68,7 +69,7 @@ describe('Sidebar navigation', () => {
     expect(harness.routeNativeElement!.querySelector('main h1')?.textContent).toBe('Sites industriels');
   });
 
-  it('should provide eleven distinct decorative icons while retaining text labels and link focusability', async () => {
+  it('should provide distinct decorative icons while retaining text labels and link focusability', async () => {
     const harness = await open();
     const entries = Array.from(harness.routeNativeElement!.querySelectorAll('nav .navigation-item'));
     const paths = entries.map((entry) => {
@@ -82,8 +83,8 @@ describe('Sidebar navigation', () => {
       if (entry.tagName === 'A') expect((entry as HTMLAnchorElement).tabIndex).toBe(0);
       return svg.querySelector('path')!.getAttribute('d');
     });
-    expect(entries).toHaveLength(11);
-    expect(new Set(paths).size).toBe(11);
+    expect(entries).toHaveLength(15);
+    expect(new Set(paths).size).toBe(entries.length);
     expect(paths.every(Boolean)).toBe(true);
   });
 

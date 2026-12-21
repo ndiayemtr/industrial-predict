@@ -6,6 +6,7 @@ export type NavigationItemId =
   | 'equipment-monitoring'
   | 'alerts'
   | 'analytics'
+  | 'predictive-insights'
   | 'sensors'
   | 'measurements'
   | 'maintenance'

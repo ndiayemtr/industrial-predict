@@ -33,6 +33,8 @@ export const routes: Routes = [
           ? { loadChildren: () => import('./features/equipments/equipments.routes').then(m => m.EQUIPMENT_ROUTES) }
           : item.id === 'equipment-monitoring'
           ? { loadChildren: () => import('./features/equipment-monitoring/monitoring.routes').then(m => m.MONITORING_ROUTES) }
+          : item.id === 'predictive-insights'
+          ? { loadChildren: () => import('./features/predictive-insights/insights.routes').then(m => m.INSIGHTS_ROUTES) }
           : item.id === 'analytics'
           ? { loadChildren: () => import('./features/analytics/analytics.routes').then(m => m.ANALYTICS_ROUTES) }
           : item.id === 'alerts'
@@ -116,7 +118,7 @@ export const PREPARATION_ROUTES: Routes = [
       { path: 'utilisateurs', title: 'Utilisateurs | Industrial Predict AI',
         runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () => import('./features/auth/pages/company-users/company-users.component').then(m => m.CompanyUsersComponent) },
-      ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'alerts', 'analytics'].includes(route.path ?? ''))
+      ...routes[0].children!.filter(route => ['companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'alerts', 'analytics', 'predictive-insights'].includes(route.path ?? ''))
         .map(route => ({ ...route, runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const })),
       { path: 'dashboard', canActivate: [professionalHomeGuard], children: [] },
       { path: '', pathMatch: 'full', canActivate: [professionalHomeGuard], children: [] },

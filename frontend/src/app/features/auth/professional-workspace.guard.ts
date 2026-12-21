@@ -9,6 +9,7 @@ export const WORKSPACE_PERMISSIONS: Record<string, string> = {
   'equipment-monitoring': 'assets:read',
   alerts: 'assets:read',
   analytics: 'assets:read',
+  'predictive-insights': 'assets:read',
 };
 
 export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => {
@@ -41,13 +42,13 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
     && auth.canUpdateCompany(Number(segments[1]))) return true;
   const permission = WORKSPACE_PERMISSIONS[segments[0]];
   if (segments[0] === 'analytics' && !(['companies:read','assets:read','measurements:read','predictions:read'] as const).every(p=>company?.permissions.includes(p))) return router.createUrlTree(['/acces-refuse']);
-  if (['equipment-monitoring', 'alerts'].includes(segments[0]) && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
+  if (['equipment-monitoring', 'alerts', 'predictive-insights'].includes(segments[0]) && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
     .every(p => company?.permissions.includes(p))) return router.createUrlTree(['/acces-refuse']);
   if (company && permission && company.permissions.some(p => p === permission)
     && (segments[0] !== 'predictions' || segments.length === 1)
     && (segments.length === 1 || (segments.length === 2 && /^[1-9]\d*$/.test(segments[1])))) {
     if (segments.length === 1 && !requested.length && segments[0] !== 'companies') {
-      tree.queryParams = { ...tree.queryParams, company_id: company.companyId };
+      tree.queryParams = { ...tree.queryParams, company_id: String(company.companyId) };
       return tree;
     }
     return true;

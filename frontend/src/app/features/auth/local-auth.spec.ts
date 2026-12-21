@@ -115,9 +115,12 @@ describe('Local password in the existing professional Angular application', () =
       expect(received).toBe(true);
     }
   });
-  it('transports AN-01 descriptive GET through the real same-origin session adapter', () => {
+  it.each([
+    '/api/v1/analytics?company_id=2&start_time=2026-12-12T00:00:00.123456Z&end_time=2026-12-13T00:00:00Z',
+    '/api/v1/predictive-insights?company_id=2&site_id=3&page=1',
+    '/api/v1/predictive-insights/23?company_id=2',
+  ])('transports descriptive GET %s through the same-origin session adapter', path => {
     r102Login();
-    const path='/api/v1/analytics?company_id=2&start_time=2026-12-12T00:00:00.123456Z&end_time=2026-12-13T00:00:00Z';
     auth.readBusiness(path).subscribe();
     const r=http.expectOne(ORIGIN+path);expect(r.request.method).toBe('GET');
     expect(r.request.headers.get('X-Company-ID')).toBe('2');expect(r.request.headers.get('Authorization')).toBe('Bearer '+token);
@@ -692,6 +695,34 @@ describe('Local password in the existing professional Angular application', () =
     http.expectOne(ORIGIN + '/api/v1/companies').flush({}, { status: 401, statusText: 'Expired' });
     expect(status).toBe(401); expect(auth.state().status).toBe('expired'); expect(auth.activeCompany()).toBeNull();
   });
+  it('starts PI-01 from the professional menu with the guarded company and authenticated transport', async () => {
+    vi.useRealTimers();
+    r102Login(false, true);
+    vi.mocked(TestBed.inject(Router).navigate).mockRestore();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const h = await RouterTestingHarness.create('/acces-refuse');
+    const entry = h.routeNativeElement!.querySelector<HTMLAnchorElement>('nav a[href^="/predictive-insights"]');
+    expect(entry).not.toBeNull();
+    await h.navigateByUrl(entry!.getAttribute('href')!);
+    expect(TestBed.inject(Router).url).toBe('/predictive-insights?company_id=2');
+    const router = TestBed.inject(Router);
+    expect(router.routerState.snapshot.root.queryParamMap.get('company_id')).toBe('2');
+    const sites = http.expectOne(r => r.url.startsWith(ORIGIN + '/api/v1/sites?'));
+    expect(sites.request.headers.get('X-Company-ID')).toBe('2');
+    sites.flush({ items: [], page: 1, pages: 0, total: 0, page_size: 100 }, { headers: HEADERS });
+    const req = http.expectOne(r => r.url.startsWith(ORIGIN + '/api/v1/predictive-insights?'));
+    expect(req.request.headers.get('X-Company-ID')).toBe('2');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer ' + token);
+    req.flush({ company_id: 2, evaluated_at: '2026-12-19T12:00:00Z', sites: [], items: [],
+      page: 1, page_size: 20, pages: 0, indicators: { total: 0, action_required: 0, statistical_deviation: 0, coverage_gap: 0 },
+      capabilities: { failure_risk: { status: 'NOT_QUALIFIED', reason: 'PI_ML_06_OPERATIONAL_NO_GO' },
+        health_score: { status: 'DESCRIPTIVE_ONLY', reason: 'PI_ML_07_OBSERVABLE_CONDITION_ONLY' },
+        rul: { status: 'NOT_QUALIFIED', reason: 'PI_ML_08_PREDICTIVE_AND_OPERATIONAL_NO_GO' } },
+    }, { headers: HEADERS });
+    h.detectChanges();
+    expect(h.routeNativeElement?.textContent).toContain('Aucun équipement');
+    expect(h.routeNativeElement?.querySelector('app-insights app-loading-state')).toBeNull();
+  }, 15_000);
   it('never attaches a session to external or unrelated HTTP requests', () => {
     ready(); auth.loginLocal('pilot@example.invalid', password); issued(); me();
     TestBed.inject(HttpClient).get('https://elsewhere.invalid/api/v1/companies').subscribe();

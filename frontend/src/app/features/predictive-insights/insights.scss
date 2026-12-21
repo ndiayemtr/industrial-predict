@@ -1,0 +1,22 @@
+.pi-capabilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.pi-capabilities .badge { margin-top: .5rem; }
+.pi-capabilities p { margin-bottom: 0; }
+.pi-section { margin-top: 1rem; }
+.pi-section li { margin-block: .5rem; }
+.pi-section .witness { overflow-wrap: anywhere; }
+
+.pi-kpi { position: relative; border-top: 3px solid #394c66; border-radius: .375rem; }
+.pi-kpi > app-icon { position: absolute; top: 1rem; right: 1rem; color: #394c66; }
+.pi-kpi:nth-child(2), .pi-kpi:nth-child(4) { border-color: #735008; }
+.pi-kpi:nth-child(2) > app-icon, .pi-kpi:nth-child(4) > app-icon { color: #735008; }
+.equipment-title { display: flex; align-items: center; gap: .75rem; font-size: 1.65rem; }
+progress { display: block; width: min(100%, 12rem); height: .5rem; accent-color: #394c66; margin-top: .4rem; }
+.pi-section .witness { padding: .6rem 0; }
+.pi-section .witness small, tbody th small { display: block; }
+.pi-section h3 { display: flex; align-items: center; gap: .5rem; font-size: 1rem; margin-top: 1.25rem; }
