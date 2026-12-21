@@ -75,6 +75,24 @@ def analysis_rows(company, equipment_ids, *, cutoff=None):
             evidence.c.source.desc(), evidence.c.id.desc())).label('position')).subquery()
 
 
+def open_maintenance_actions(equipment_id):
+    return select(W.id, W.title).where(W.equipment_id == equipment_id, W.status.in_(('planned', 'in_progress')))
+
+
+def open_recommendation_actions(company, equipment_id):
+    return select(R.id).join(T, and_(T.recommendation_id == R.id,
+        T.company_id == company, T.equipment_id == equipment_id)).outerjoin(L,
+        and_(L.recommendation_id == R.id, L.company_id == company, L.equipment_id == equipment_id)
+        ).outerjoin(W, and_(W.id == L.maintenance_id, W.equipment_id == equipment_id)
+        ).where(R.company_id == company, R.equipment_id == equipment_id, T.status == 'ACTION_REQUIRED',
+            or_(W.id.is_(None), W.status != 'completed'))
+
+
+def action_required(company):
+    return or_(open_maintenance_actions(E.id).correlate(E).exists(),
+               open_recommendation_actions(company, E.id).correlate(E).exists())
+
+
 def projection(company):
     ids = select(E.id).join(Site, E.site_id == Site.id).where(Site.company_id == company)
     readings = measurement_rows(ids)
@@ -91,20 +109,13 @@ def projection(company):
         ).where(S.equipment_id.in_(ids)).group_by(S.equipment_id).subquery()
     last = select(*latest_readings.c, func.row_number().over(partition_by=latest_readings.c.equipment_id,
         order_by=(latest_readings.c.timestamp.desc(), latest_readings.c.id.desc())).label('equipment_position')).subquery()
-    open_work = select(W.id).where(W.equipment_id == E.id, W.status.in_(('planned', 'in_progress'))).exists()
-    required = select(R.id).join(T, and_(T.recommendation_id == R.id,
-        T.company_id == company, T.equipment_id == E.id)).outerjoin(L,
-        and_(L.recommendation_id == R.id, L.company_id == company, L.equipment_id == E.id)
-        ).outerjoin(W, and_(W.id == L.maintenance_id, W.equipment_id == E.id)
-        ).where(R.company_id == company, R.equipment_id == E.id, T.status == 'ACTION_REQUIRED',
-            or_(W.id.is_(None), W.status != 'completed')).correlate(E).exists()
     count = func.coalesce(coverage.c.sensor_count, 0)
     state = case((coverage.c.anomaly_count > 0, 'ANOMALY'),
         (and_(count > 0, coverage.c.current_count == count), 'NO_ANOMALY'), else_='INSUFFICIENT_DATA')
     return select(E.id, E.name, E.code, E.site_id, Site.name.label('site_name'),
         count.label('sensor_count'), func.coalesce(coverage.c.analyzed_sensor_count, 0).label('analyzed_sensor_count'),
         func.coalesce(coverage.c.anomaly_count, 0).label('anomaly_count'),
-        or_(open_work, required).label('action_required'), state.label('analysis_state'),
+        action_required(company).label('action_required'), state.label('analysis_state'),
         last.c.id.label('last_measurement_id'), last.c.sensor_name.label('last_sensor_name'),
         last.c.value.label('last_value'), last.c.unit.label('last_unit'),
         last.c.timestamp.label('last_measured_at'), coverage.c.last_analyzed_at
@@ -225,10 +236,10 @@ def read_detail(db, company, equipment):
                 recommendation_total=recommendation_total, intervention_total=intervention_total)))
 
 
-def latest_witness_rows(db, company, ids, cutoff):
+def ranked_observable_witnesses(company, ids, cutoff):
     evidence = analysis_rows(company, ids, cutoff=cutoff)
     observation = (evidence.c.sensor_id, evidence.c.measurement_id)
-    ranked = select(*evidence.c,
+    return select(*evidence.c,
         func.dense_rank().over(partition_by=evidence.c.sensor_id,
             order_by=(evidence.c.measured_at.desc(), evidence.c.measurement_id.desc())).label('target_rank'),
         func.row_number().over(partition_by=observation,
@@ -238,6 +249,10 @@ def latest_witness_rows(db, company, ids, cutoff):
         func.sum(case((evidence.c.is_alert.is_(True), 1), else_=0)).over(
             partition_by=observation).label('alert_total'),
     ).subquery()
+
+
+def latest_witness_rows(db, company, ids, cutoff):
+    ranked = ranked_observable_witnesses(company, ids, cutoff)
     return db.execute(select(ranked).where(ranked.c.target_rank == 1,
         ranked.c.witness_rank <= WITNESSES_PER_SENSOR).order_by(
         ranked.c.sensor_id, ranked.c.witness_rank)).mappings()
