@@ -1,5 +1,27 @@
 # Industrial Predict AI - Project Status
 
+## PI-01 — clôture officielle validée le 21 décembre 2026
+
+PI-01, PI-BUG-01 et PI-01-FIX-01 sont validés humainement sur les parcours
+vérifiés, avec les 17 améliorations UI/UX et le sélecteur complet par entreprise
+et site indépendant de la pagination. Branche conservée
+`codex/pi-01-predictive-insights`, base
+`c9ef81180c9ca2bcb40025dc77a047a177ac03ca`.
+
+Résultats acquis, sans nouvelle exécution pour consolidation — 19 tests backend,
+1 PostgreSQL isolé, 127 Angular initiaux puis 16 Angular ciblés finaux.
+Build final local-auth publié le 19 décembre, empreintes vérifiées. Le contrôle
+sur disque du 21 décembre conserve main-H7CZ3HHW.js et chunk-VBLLHZYD.js.
+PID 3680 et listener 4443 absents au contrôle, sans redémarrage.
+
+Failure Risk reste **NO-GO opérationnel**, Health Score **GO descriptif uniquement**,
+RUL **NO-GO prédictif et industriel**, fraîcheur **NOT_QUALIFIED**. Qualification
+industrielle différée jusqu’à un pilote adapté. PostgreSQL isolé ne qualifie pas
+les performances industrielles. ADMIN préservé à d87acb28.
+
+Voir le [rapport PI-01](pi-01-predictive-insights.md). Prochaine étape — cadrage
+Qualification MVP, sur instruction humaine distincte.
+
 ## PI-ML-08 — clôture, étapes A, B et C validées humainement
 
 **GO méthodologique. NO-GO prédictif sur FD001. Intervalles prédictifs non
@@ -30,7 +52,8 @@ Failure Risk reste non qualifié opérationnellement. Health Score reste
 descriptif, avec une fraîcheur `NOT_QUALIFIED`. RUL reste non qualifié,
 sans durée ni intervalle opérationnel. La qualification PostgreSQL est
 requise avant toute activation opérationnelle. La qualification industrielle
-des trois composantes est différée à un pilote adapté. PI-01 reste non commencé.
+des trois composantes est différée à un pilote adapté. L’état actuel de
+PI-01 figure en tête du document.
 
 ## PI-ML-07 — clôture, livraison PI-ML-07-A validée humainement
 

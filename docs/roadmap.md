@@ -1,5 +1,18 @@
 # Industrial Predict AI - Roadmap
 
+## PI-01 — clôture officielle validée le 21 décembre 2026
+
+[Predictive Insights](pi-01-predictive-insights.md), PI-BUG-01 et PI-01-FIX-01
+sont validés humainement, avec les 17 améliorations UI/UX et le sélecteur complet.
+Les campagnes techniques et le build final sont acquis. Consolidation en trois
+commits cohérents, intégration ff-only et publication sans force autorisées.
+
+Prochaine étape prioritaire — **Qualification MVP**, à cadrer sur une mission
+humaine distincte. Aucun nouveau développement engagé par cette clôture.
+Failure Risk reste NO-GO opérationnel, Health Score GO descriptif uniquement,
+RUL NO-GO prédictif et industriel, fraîcheur NOT_QUALIFIED. Qualification
+industrielle différée jusqu’à un pilote adapté. Gardes HTTP 503 conservées.
+
 ## PI-ML-08 — clôture, PI-01 prochaine priorité
 
 Étapes A, B et C validées humainement. **GO méthodologique, NO-GO prédictif
@@ -10,8 +23,8 @@ Les métriques finales du candidat émis sont non estimables. Aucun
 réajustement n'a suivi l'ouverture des résultats finaux.
 [Rapport final RUL et réserves](pi-ml-08-c-rul.md).
 
-**PI-01 — Predictive Insights** est la prochaine fonctionnalité prioritaire,
-en attente d'une instruction. Failure Risk reste non qualifié
+**PI-01 — Predictive Insights** a été désigné comme la prochaine
+fonctionnalité prioritaire lors de cette clôture. Failure Risk reste non qualifié
 opérationnellement, Health Score reste descriptif avec fraîcheur
 `NOT_QUALIFIED`, et RUL reste non qualifié, sans durée ni intervalle
 opérationnel. Qualification PostgreSQL avant toute activation
@@ -42,7 +55,7 @@ non confirmatoire entièrement aveugle ; aucune optimisation future sur ce test.
 |---|---|---|
 | 1 | PI-ML-07 — Health Score | Livraison descriptive validée, clôture effective après publication vérifiée |
 | 2 | PI-ML-08 — RUL | Clôture après publication vérifiée |
-| 3 | PI-01 — Predictive Insights | Prochaine priorité, non commencé |
+| 3 | PI-01 — Predictive Insights | Clôturé, recette finale validée le 21 décembre 2026 |
 | 4 | Qualification MVP | À engager |
 | 5 | Préparation commerciale | À engager |
 
