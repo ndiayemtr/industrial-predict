@@ -1,5 +1,33 @@
 # Architecture - Industrial Predict AI
 
+## Session locale et qualification transversale — décembre 2026
+
+FIX-01 restaure la session local-auth via le POST /api/v1/auth/local/session,
+avec cookie __Host-ip-local-session Secure/HttpOnly/SameSite=Strict. Le runtime
+vérifie session et appartenances. Le bearer reste en mémoire Angular, sans
+localStorage/sessionStorage. Le profil expose les noms des seules entreprises
+actives de l’utilisateur, sans grant métier supplémentaire.
+
+FIX-02 inclut le profil déjà validé dans la réponse de restauration, évitant
+un second /me. L’initialisation est bornée et précède les guards. Les ressources
+publiques du SPA local sont servies sans lecture SQL ; les API/auth/diagnostics
+conservent une qualification complète par requête. La preuve est réutilisée
+uniquement dans la requête, sans cache interrequêtes. RBAC et session sont
+contrôlés par les services existants. Aucun changement de READ_ONLY_WORKSPACE.
+
+Les durées Server-Timing et Performance sont locales et sans jeton ni identité.
+Les recettes humaines sont acceptées sur leurs scénarios. Après FIX-02, délai
+humain estimé à 5–6 secondes jusqu’aux données principales contre 40–45 avant,
+sans mesure instrumentée. Cible 3 secondes non atteinte, sélecteur PI intégral
+non chronométré. Le gain HTTP du graphe statique ne vaut pas mesure de rendu.
+
+Le parcours transversal validé sur G301 est en lecture d’états existants.
+L’acquisition externe sécurisée et la restauration effective avant pilote
+persistant restent à qualifier. Ni qualification industrielle ni clôture globale
+de Phase 14. Voir la [matrice](q-mvp-acceptance-matrix.md) et le
+[bilan de qualification](q-mvp-qualification-transversale.md).
+
+
 ## Consolidation finale AN-01 et correctifs — 15/12/2026
 
 Validation humaine finale déclarée par l’utilisateur le **15 décembre 2026**

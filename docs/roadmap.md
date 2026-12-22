@@ -1,5 +1,43 @@
 # Industrial Predict AI - Roadmap
 
+## Phase 14 — qualification transversale acceptée avec réserves
+
+Les recettes humaines Q-MVP-03, FIX-01 T01 à T07 et FIX-02 P01 à P04 sont
+acceptées sur les scénarios vérifiés, avec réserve de performance. Parcours
+transversal en lecture sur G301, administrateur à neuf permissions et Lecteur
+à zéro permission, période sans données, restauration après F5, accès direct,
+noms réels, refus interentreprises avec session conservée et protection après
+déconnexion sont validés. Cette consultation d’états historiques ne constitue
+pas une exécution complète des commandes métier de bout en bout.
+
+Avant FIX-02, délai estimé humainement à environ 40–45 secondes. Après FIX-02,
+environ 5–6 secondes jusqu’aux données principales selon les vidéos humaines.
+Ces estimations ne sont pas instrumentées. L’objectif de trois secondes est
+NON SATISFAIT. Le chargement intégral du sélecteur PI n’est pas chronométré.
+Aucune nouvelle optimisation n’est engagée par cette consolidation.
+
+GO technique limité au socle testé. Campagnes distinctes conservées sans cumul —
+Q-MVP-02 70 backend/16 Angular, FIX-01 73/212, FIX-02 77/155 réussis.
+Les correctifs et leur publication DEV sont acceptés sur les parcours observés.
+La Phase 14 n’est pas globalement terminée. Les statuts actuels figurent dans
+la [matrice M01–M12 / X01–X09](q-mvp-acceptance-matrix.md) et le
+[bilan consolidé](q-mvp-qualification-transversale.md).
+
+Failure Risk — GO méthodologique / NO-GO opérationnel. Health Score — GO
+descriptif uniquement. RUL — GO méthodologique / NO-GO prédictif et industriel.
+Fraîcheur opérationnelle — NOT_QUALIFIED. Qualification industrielle différée.
+
+Admission sécurisée des données industrielles externes ouverte, restauration
+effective obligatoire avant pilote persistant, limites historiques PostgreSQL
+et concurrence, couverture humaine multi-comptes et accessibilité non exhaustive,
+et restauration Google non qualifiée restent conservées.
+
+Suite à autoriser séparément — Q-MVP-04, acquisition externe sécurisée. Aucun
+développement Q-MVP-04 engagé. Les priorités et attentes des sections suivantes
+restent leur historique daté. Aucun redémarrage DEV, test ou build pour cette
+consolidation Git, prévue par commits distincts, ff-only et publication sans force.
+
+
 ## PI-01 — clôture officielle validée le 21 décembre 2026
 
 [Predictive Insights](pi-01-predictive-insights.md), PI-BUG-01 et PI-01-FIX-01
@@ -56,7 +94,7 @@ non confirmatoire entièrement aveugle ; aucune optimisation future sur ce test.
 | 1 | PI-ML-07 — Health Score | Livraison descriptive validée, clôture effective après publication vérifiée |
 | 2 | PI-ML-08 — RUL | Clôture après publication vérifiée |
 | 3 | PI-01 — Predictive Insights | Clôturé, recette finale validée le 21 décembre 2026 |
-| 4 | Qualification MVP | À engager |
+| 4 | Qualification MVP | En cours — socle et parcours vérifiés acceptés, acquisition et restauration ouvertes |
 | 5 | Préparation commerciale | À engager |
 
 Clôture scientifique acquise ; consolidation Git autorisée par commits cohérents,
