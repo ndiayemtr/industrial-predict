@@ -105,7 +105,7 @@ describe('FastAPI professional auth adapter and popup integration (HTTP doubles)
     expect(req.request.method).toBe('POST'); expect(req.request.body).toBeNull();
     expect(req.request.headers.get('Authorization')).toBe('Bearer ' + TOKEN);
     expect(req.request.params.keys()).toEqual([]);
-    expect(req.request.credentials).toBe('omit'); expect(req.request.redirect).toBe('error');
+    expect(req.request.credentials).toBe('same-origin'); expect(req.request.redirect).toBe('error');
     req.flush(null, { status: 204, statusText: 'No Content', headers: HEADERS });
     expect(result).toHaveBeenCalledExactlyOnceWith(undefined);
   });
@@ -282,7 +282,7 @@ describe('Native auth Fetch transport isolation (no live network)', () => {
     fetch.mockResolvedValueOnce(logout);
     expect(await firstValueFrom(adapter.revokeSession(TOKEN))).toBeUndefined();
     expect(fetch.mock.calls[1][0]).toBe(ORIGIN + AUTH_LOGOUT_PATH);
-    expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'POST', body: null, credentials: 'omit',
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'POST', body: null, credentials: 'same-origin',
       mode: 'same-origin', redirect: 'error', referrer: ORIGIN + '/', referrerPolicy: 'same-origin' });
     expect(interceptor).not.toHaveBeenCalled();
     TestBed.inject(HttpClient).get('/api/v1/companies').subscribe();

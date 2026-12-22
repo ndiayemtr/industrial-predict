@@ -58,6 +58,9 @@ class LocalSession(SimulatedSession):
             self.h.events.append('verify:credential')
             return Result(rows=[(NS(**r), NS(**e)) for r in found for e in self.h.external
                                 if r['external_identity_id'] == e['id'] and r['user_id'] == e['user_id']])
+        elif getattr(statement, 'is_select', False) and any(getattr(table, 'name', None) == 'companies' for table in statement.get_final_froms()):
+            ids = statement.compile().params.get('id_1', [])
+            return Result(rows=[(cid, f'Industry {cid}') for cid in ids])
         return super().execute(statement, params)
 
     def commit(self):
@@ -139,7 +142,9 @@ def test_existing_sessions_profile_company_denials_and_logout(case):
         token = response.json()['session_token']
         reference = session_reference(token)
         assert response.headers['cache-control'] == 'no-store'
-        assert 'set-cookie' not in response.headers
+        assert 'HttpOnly' in response.headers['set-cookie']
+        assert 'Secure' in response.headers['set-cookie']
+        assert 'SameSite=strict' in response.headers['set-cookie']
         assert reference.digest in case.h.rows  # Existing application_sessions table.
         assert token not in repr(case.h.rows)
         caller = case.runtime.current_caller(reference=reference, now=case.h.now)
@@ -252,7 +257,7 @@ def test_zero_grants_allow_membership_login_without_inventing_permissions(case):
     assert response.status_code == 200
     profile = case.request('GET', '/api/v1/auth/me', token=response.json()['session_token'])
     assert profile.status_code == 200
-    assert profile.json()['companies'] == [{'companyId': 101, 'displayName': None, 'permissions': []}]
+    assert profile.json()['companies'] == [{'companyId': 101, 'displayName': 'Industry 101', 'permissions': []}]
     assert not case.h.permissions
 
 
@@ -303,3 +308,39 @@ def test_schema_compiles_with_existing_composite_identity_and_no_session_copy():
     assert 'argon2id' in credential
     bucket = str(CreateTable(LocalLoginBucket.__table__).compile(dialect=postgresql.dialect()))
     assert 'TIMESTAMP WITH TIME ZONE' in bucket
+
+
+def test_reload_restores_only_a_valid_same_origin_session(case):
+    from app.api.routes.local_auth import SESSION_COOKIE
+    issued = authenticate(case)
+    token = issued.json()['session_token']
+    headers = {'Cookie': f'{SESSION_COOKIE}={token}'}
+    restored = case.request('POST', '/api/v1/auth/local/session', headers=headers)
+    assert restored.status_code == 200
+    assert {key: restored.json()[key] for key in issued.json()} == issued.json()
+    assert restored.json()['profile']['companies'][0]['displayName'] == 'Industry 101'
+    assert 'no-store' in restored.headers['cache-control']
+    profile = case.request('GET', '/api/v1/auth/me', token=token).json()
+    assert profile['companies'][0]['displayName'] == 'Industry 101'
+    assert [company['companyId'] for company in profile['companies']] == [101]
+    # A cookie cannot authenticate the existing business/bearer surface.
+    assert case.request('GET', '/api/v1/auth/me', headers=headers).status_code == 401
+    denied = case.request('POST', '/api/v1/auth/local/session', headers={**headers, 'Origin': 'https://evil.invalid'})
+    assert denied.status_code == 403
+    assert case.request('POST', '/api/v1/auth/local/session', headers={**headers, 'Sec-Fetch-Site': 'cross-site'}).status_code == 403
+    assert case.request('POST', '/api/v1/auth/local/session').status_code == 401
+    logout = case.request('POST', '/api/v1/auth/logout', token=token)
+    assert logout.status_code == 204 and 'Max-Age=0' in logout.headers['set-cookie']
+    assert case.request('POST', '/api/v1/auth/local/session', headers=headers).status_code == 401
+
+
+def test_profile_names_for_zero_grants_never_grant_business_access(case):
+    from app.api.routes.local_auth import SESSION_COOKIE
+    issued = authenticate(case)
+    token = issued.json()['session_token']
+    case.h.permissions.clear()
+    profile = case.request('GET', '/api/v1/auth/me', token=token)
+    assert profile.status_code == 200
+    assert profile.json()['companies'] == [{'companyId': 101, 'displayName': 'Industry 101', 'permissions': []}]
+    case.h.now += timedelta(hours=9)
+    assert case.request('POST', '/api/v1/auth/local/session', headers={'Cookie': f'{SESSION_COOKIE}={token}'}).status_code == 401

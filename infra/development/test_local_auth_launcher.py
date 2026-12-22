@@ -241,5 +241,74 @@ class LocalLauncherTests(unittest.TestCase):
             self.assertNotIn(forbidden, review)
 
 
+
+
+class RequestQualificationPerformanceTests(unittest.TestCase):
+    def application(self, *, local=True, fail=False):
+        from unittest.mock import Mock
+        engine = MagicMock()
+        inspector = Mock(return_value={'qualified': True})
+        if fail:
+            inspector.side_effect = ValueError('synthetic qualification failure')
+        app = manage._runtime_app({'mode': 'test'}, engine,
+            mode=manage.PROFESSIONAL_LOCAL if local else manage.AUTH_ONLY, inspector=inspector)
+        app.state.local_auth_runtime = object()
+
+        @app.get('/bundle.js')
+        def asset():
+            return {'public': True}
+
+        @app.get('/api/probe')
+        def api():
+            app.state.development_identity()
+            app.state.development_identity()
+            return {'allowed': True}
+
+        return app, inspector
+
+    def request(self, app, path):
+        import asyncio
+        import httpx
+        async def send():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://localhost:4443') as client:
+                return await client.get(path)
+        return asyncio.run(send())
+
+    def test_public_local_asset_does_not_open_a_sql_connection(self):
+        app, inspector = self.application(fail=True)
+        response = self.request(app, '/bundle.js')
+        self.assertEqual(response.status_code, 200)
+        inspector.assert_not_called()
+        self.assertIn('Server-Timing', response.headers)
+        self.assertEqual(self.request(app, '/api/probe').status_code, 503)
+        self.assertEqual(inspector.call_count, 1)
+
+    def test_sql_qualification_reused_only_within_the_same_request(self):
+        app, inspector = self.application()
+        self.assertEqual(self.request(app, '/api/probe').status_code, 200)
+        self.assertEqual(inspector.call_count, 1)
+        self.assertEqual(self.request(app, '/api/probe').status_code, 200)
+        self.assertEqual(inspector.call_count, 2)
+        inspector.side_effect = ValueError('changed qualification')
+        self.assertEqual(self.request(app, '/api/probe').status_code, 503)
+        self.assertEqual(inspector.call_count, 3)
+
+    def test_nonlocal_profile_keeps_its_original_qualification(self):
+        app, inspector = self.application(local=False, fail=True)
+        self.assertEqual(self.request(app, '/bundle.js').status_code, 503)
+        self.assertEqual(inspector.call_count, 1)
+
+    def test_concurrent_requests_do_not_share_a_qualification(self):
+        import asyncio
+        import httpx
+        app, inspector = self.application()
+        async def send():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://localhost:4443') as client:
+                return await asyncio.gather(client.get('/api/probe'), client.get('/api/probe'))
+        responses = asyncio.run(send())
+        self.assertTrue(all(response.status_code == 200 for response in responses))
+        self.assertEqual(inspector.call_count, 2)
+
+
 if __name__ == '__main__':
     unittest.main()

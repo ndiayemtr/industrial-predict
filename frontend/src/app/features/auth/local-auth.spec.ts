@@ -10,7 +10,8 @@ import { NbToastrService } from '@nebular/theme';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree, ActivatedRouteSnapshot, RouterStateSnapshot, NavigationEnd } from '@angular/router';
-import { filter, firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, NEVER } from 'rxjs';
+import { FastApiProfessionalAuthBackend } from './fastapi-professional-auth.service';
 import { Component, inject } from '@angular/core';
 import { professionalHomeGuard, professionalWorkspaceGuard } from './professional-workspace.guard';
 import { professionalDashboardGuard } from './professional-dashboard.guard';
@@ -83,14 +84,14 @@ describe('Local password in the existing professional Angular application', () =
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'pilot@example.invalid', password });
     expect(req.request.headers.has('Authorization')).toBe(false);
-    expect(req.request.credentials).toBe('omit'); expect(req.request.redirect).toBe('error');
+    expect(req.request.credentials).toBe('same-origin'); expect(req.request.redirect).toBe('error');
     expect(req.request.cache).toBe('no-store'); expect(req.request.transferCache).toBe(false);
     req.flush(value, { headers: HEADERS });
   }
-  function me(profile = PROFILE): void {
+  function me(profile: unknown = PROFILE): void {
     const req = http.expectOne(ORIGIN + '/api/v1/auth/me');
     expect(req.request.headers.get('Authorization')).toBe('Bearer ' + token);
-    req.flush(profile, { headers: HEADERS }); TestBed.tick();
+    req.flush(profile as object, { headers: HEADERS }); TestBed.tick();
   }
   const p101Body = { company_id: 101, site_id: 202, sensor_id: 404, target_measurement_id: 11,
     cutoff_utc: '2026-11-27T12:00:00.123456Z' };
@@ -100,6 +101,103 @@ describe('Local password in the existing professional Angular application', () =
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
+  it('restores a fresh local session before direct protected navigation and retains company context', async () => {
+    vi.useRealTimers();
+    let completed = false;
+    auth.bootstrapSession().subscribe(() => completed = true);
+    TestBed.tick();
+    http.expectNone(ORIGIN + '/api/v1/auth/local/session');
+    expect(completed).toBe(false);
+    http.expectOne(ORIGIN + '/api/v1/auth/readiness').flush({}, { status: 503, statusText: 'Google unavailable' });
+    http.expectOne(ORIGIN + '/api/v1/auth/local/readiness').flush({ status: 'ready', profile: 'local-auth', bridgeVersion: B2B_BROWSER_BRIDGE }, { headers: HEADERS });
+    TestBed.tick();
+    const restore = http.expectOne(ORIGIN + '/api/v1/auth/local/session');
+    expect(restore.request.credentials).toBe('same-origin');
+    expect(restore.request.headers.has('Authorization')).toBe(false);
+    expect(completed).toBe(false);
+    restore.flush({ token_type: 'Bearer', session_token: token,
+      absolute_expires_at: new Date(Date.now() + 3600000).toISOString(),
+      profile: { ...PROFILE, companies: [{ companyId: 2, displayName: 'INDUSTRIE DEMO B',
+        permissions: ['companies:read', 'assets:read', 'measurements:read', 'predictions:read'] }] } }, { headers: HEADERS });
+    http.expectNone(ORIGIN + '/api/v1/auth/me');
+    TestBed.tick();
+    expect(completed).toBe(true);
+    vi.mocked(TestBed.inject(Router).navigate).mockRestore();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const h = await RouterTestingHarness.create('/predictive-insights?company_id=2');
+    expect(TestBed.inject(Router).url).toBe('/predictive-insights?company_id=2');
+    http.match(r => r.url.startsWith(ORIGIN + '/api/v1/sites?')).forEach(r => r.flush({ items: [], page: 1, pages: 0 }, { headers: HEADERS }));
+    http.expectOne(r => r.url.startsWith(ORIGIN + '/api/v1/predictive-insights?')).flush({ company_id: 2, evaluated_at: '2026-12-19T12:00:00Z', sites: [], items: [],
+      page: 1, page_size: 20, pages: 0, indicators: { total: 0, action_required: 0, statistical_deviation: 0, coverage_gap: 0 },
+      capabilities: { failure_risk: { status: 'NOT_QUALIFIED', reason: 'PI_ML_06_OPERATIONAL_NO_GO' },
+        health_score: { status: 'DESCRIPTIVE_ONLY', reason: 'PI_ML_07_OBSERVABLE_CONDITION_ONLY' },
+        rul: { status: 'NOT_QUALIFIED', reason: 'PI_ML_08_PREDICTIVE_AND_OPERATIONAL_NO_GO' } } }, { headers: HEADERS });
+    h.detectChanges();
+    expect(h.routeNativeElement?.textContent).toContain('INDUSTRIE DEMO B');
+    await h.navigateByUrl('/predictive-insights?company_id=999');
+    expect(TestBed.inject(Router).url).toBe('/acces-refuse');
+  });
+
+  it('exits startup when restoration never responds', () => {
+    ready();
+    const backend = TestBed.inject(FastApiProfessionalAuthBackend);
+    vi.spyOn(backend, 'restoreLocalSession').mockReturnValue(NEVER);
+    let completed = false;
+    auth.bootstrapSession().subscribe(() => completed = true);
+    TestBed.tick();
+    vi.advanceTimersByTime(15000);
+    expect(completed).toBe(true);
+    expect(auth.state()).toEqual({ status: 'unavailable', reason: 'service' });
+    expect(auth.authenticated()).toBe(false);
+  });
+
+  it('rejects an invalid restored profile without fetching a second profile', () => {
+    ready(); auth.bootstrapSession().subscribe(); TestBed.tick();
+    http.expectOne(ORIGIN + '/api/v1/auth/local/session').flush({ token_type: 'Bearer', session_token: token,
+      absolute_expires_at: new Date(Date.now() + 3600000).toISOString(), profile: { userId: 0, companies: [] } }, { headers: HEADERS });
+    TestBed.tick();
+    expect(auth.authenticated()).toBe(false);
+    expect(auth.state()).toEqual({ status: 'error', reason: 'invalid-response' });
+    http.expectNone(ORIGIN + '/api/v1/auth/me');
+  });
+
+  it.each([401, 403])('refuses restoration with status %s and never loads a profile', status => {
+    ready(); auth.bootstrapSession().subscribe(); TestBed.tick();
+    http.expectOne(ORIGIN + '/api/v1/auth/local/session').flush({}, { status, statusText: 'Denied' });
+    expect(auth.authenticated()).toBe(false);
+    http.expectNone(ORIGIN + '/api/v1/auth/me');
+  });
+
+  it('shows the authorized company name for a reader with zero permissions and no null context', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    me({ ...PROFILE, companies: [{ companyId: 2, displayName: 'INDUSTRIE DEMO B', permissions: [] }] });
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('sidebarState', 'expanded'); fixture.componentRef.setInput('sidebarTag', 'main'); fixture.componentRef.setInput('sidebarId', 'shell-sidebar');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('INDUSTRIE DEMO B');
+    expect(fixture.nativeElement.textContent).not.toMatch(/Entreprise nº|null|undefined/);
+    expect(auth.activeCompany()).toBeNull();
+    let denied = false;
+    auth.readBusiness('/api/v1/predictive-insights?company_id=2').subscribe({ error: e => denied = [401, 403].includes(e.status) });
+    expect(denied).toBe(true);
+    http.expectNone(r => r.url.includes('/api/v1/predictive-insights'));
+  });
+
+  it('shows an absent company context and updates its name only after authorized selection', () => {
+    ready(); auth.loginLocal('pilot@example.invalid', password); issued();
+    const permissions = ['companies:read', 'assets:read', 'measurements:read'];
+    me({ ...PROFILE, companies: [{ companyId: 2, displayName: 'INDUSTRIE DEMO B', permissions },
+      { companyId: 3, displayName: 'Autre entreprise', permissions }] });
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('sidebarState', 'expanded'); fixture.componentRef.setInput('sidebarTag', 'main'); fixture.componentRef.setInput('sidebarId', 'shell-sidebar');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Aucune entreprise sélectionnée');
+    expect(auth.selectCompany(3)).toBe(true); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Autre entreprise');
+    expect(auth.selectCompany(999)).toBe(false); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Autre entreprise');
+  });
+
   it('transports EM-01 list and detail through the existing scoped session without writes', () => {
     r102Login(false);
     for (const path of ['/api/v1/equipment-monitoring?company_id=2&page=1', '/api/v1/equipment-monitoring/4?company_id=2']) {
@@ -770,7 +868,7 @@ describe('Local password in the existing professional Angular application', () =
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     expect(root.querySelector('.header-actions.has-session')).not.toBeNull();
-    expect(root.textContent).toContain('Entreprise nº101');
+    expect(root.textContent).toContain('Nom de l’entreprise indisponible');
     expect(root.textContent).not.toContain('Profil utilisateur');
     const logout = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Se déconnecter'))!;
     logout.click();
@@ -788,7 +886,7 @@ describe('Local password in the existing professional Angular application', () =
     }
     for (const module of ['sites', 'equipments', 'sensors', 'measurements', 'maintenance']) {
       const preset = workspace(`/${module}?page=2&search=groupe#results`) as UrlTree;
-      expect(preset.queryParams).toEqual({ page: '2', search: 'groupe', company_id: 101 });
+      expect(preset.queryParams).toEqual({ page: '2', search: 'groupe', company_id: '101' });
       expect(preset.fragment).toBe('results');
       expect(workspace(`/${module}?company_id=101&page=2&search=groupe#results`)).toBe(true);
     }
