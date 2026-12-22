@@ -1,5 +1,7 @@
 """Explicit local development tooling, separate from normal API/Angular startup."""
 import argparse
+from contextvars import ContextVar
+from time import perf_counter
 from datetime import datetime, timezone
 import json
 import os
@@ -747,9 +749,14 @@ def _runtime_app(config, engine, *, mode=RUNTIME_MODE, inspector=None):
     from starlette.concurrency import run_in_threadpool
     from starlette.responses import JSONResponse
 
+    request_qualification = ContextVar('development_request_qualification', default=None)
+
     def identity():
         if inspector is not None and app.state.sql_runtime._closed:
             raise ValueError('Auth-only SQL runtime is closed')
+        scope = request_qualification.get()
+        if scope is not None and 'proof' in scope:
+            return scope['proof']
         with engine.connect() as connection:
             if inspector is None:
                 proof = inspect_runtime_connection(connection, config)
@@ -761,17 +768,35 @@ def _runtime_app(config, engine, *, mode=RUNTIME_MODE, inspector=None):
                     proof = inspector(connection)
                 finally:
                     connection.exec_driver_sql('ROLLBACK')
-        return {'mode':'local-development',**proof}
+        result = {'mode':'local-development',**proof}
+        if scope is not None:
+            scope['proof'] = result
+        return result
 
     @app.middleware('http')
     async def enforce_target(request, call_next):
+        token = request_qualification.set({})
+        started = perf_counter()
+        # The public SPA contains no tenant data. API/auth/diagnostic requests
+        # retain a fresh SQL qualification, shared only within this request.
+        public_frontend = (mode == PROFESSIONAL_LOCAL and request.method in ('GET', 'HEAD')
+            and getattr(app.state, 'local_auth_runtime', None) is not None
+            and not request.url.path.startswith(('/api', '/auth', '/__dev'))
+            and request.url.path != '/health')
         try:
-            await run_in_threadpool(identity)
-        except Exception:
-            return JSONResponse({'detail':'Development identity unavailable; request blocked'},status_code=503)
-        response = await call_next(request)
-        response.headers['X-Industrial-Predict-Environment'] = 'local-development'
-        return response
+            if not public_frontend:
+                try:
+                    await run_in_threadpool(identity)
+                except Exception:
+                    return JSONResponse({'detail':'Development identity unavailable; request blocked'},status_code=503)
+            qualified_ms = (perf_counter() - started) * 1000
+            response = await call_next(request)
+            response.headers['X-Industrial-Predict-Environment'] = 'local-development'
+            timings = response.headers.get('Server-Timing', '')
+            response.headers['Server-Timing'] = (timings + ', ' if timings else '') + f'sql_qualification;dur={qualified_ms:.2f}, application;dur={(perf_counter() - started) * 1000:.2f}'
+            return response
+        finally:
+            request_qualification.reset(token)
 
     app.add_api_route('/__dev/identity', identity, methods=['GET'], include_in_schema=False)
     @app.get('/health')

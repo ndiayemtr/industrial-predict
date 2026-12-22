@@ -1,3 +1,4 @@
+import { authStartupTiming } from './auth-startup-timing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, defer, map, Observable, throwError, timeout } from 'rxjs';
@@ -46,6 +47,6 @@ export class FastApiAuthReadinessVerifier implements ProfessionalAuthReadinessVe
           throw new TypeError();
         }
       }));
-    }).pipe(catchError(() => throwError(() => new HttpErrorResponse({ status: 503, statusText: 'B2B_RUNTIME_UNAVAILABLE' }))));
+    }).pipe(authStartupTiming(local ? 'readiness-local' : 'readiness-google'), catchError(() => throwError(() => new HttpErrorResponse({ status: 503, statusText: 'B2B_RUNTIME_UNAVAILABLE' }))));
   }
 }

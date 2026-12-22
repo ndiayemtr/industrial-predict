@@ -23,7 +23,7 @@
     @if ((platformContext && platform.authenticated())) {
       <span>Administration de plateforme</span>
     } @else if (auth?.localEnabled() && auth?.authenticated()) {
-      <span>{{ auth?.activeCompany()?.displayName || ('Entreprise nº' + auth?.activeCompany()?.companyId) }}</span>
+      <span>{{ auth?.contextCompany()?.displayName || (auth?.contextCompany() ? 'Nom de l’entreprise indisponible' : 'Aucune entreprise sélectionnée') }}</span>
     } @else {
       <span>Profil utilisateur <span class="unavailable-label">· À venir</span></span>
     }

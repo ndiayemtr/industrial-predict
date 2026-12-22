@@ -69,3 +69,21 @@ body:has(.shell-layout.drawer-open) {
     outline-offset: 2px;
   }
 }
+
+// Public bootstrap uses the same identity mark, tokens and indicator as the shell/loading state.
+.startup-state {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: tokens.$space-lg;
+  padding: tokens.$space-lg;
+  text-align: center;
+  .product-identity, .loading-state { display: flex; align-items: center; gap: tokens.$space-md; }
+  .product-mark { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: tokens.$border-radius; background: tokens.$sidebar-background; color: tokens.$sidebar-text; font-weight: 700; }
+  .loading-state { flex-direction: column; color: tokens.$text-secondary; }
+  .loading-indicator { width: tokens.$space-lg; height: tokens.$space-lg; border: 3px solid tokens.$border-color; border-top-color: tokens.$navigation-active; border-radius: 50%; animation: startup-spin 1s linear infinite; }
+}
+@keyframes startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .startup-state .loading-indicator { animation: none; } }

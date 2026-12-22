@@ -1,10 +1,11 @@
+import { toObservable } from '@angular/core/rxjs-interop';
 import { ExecutionOperation,ExecutionView,AssigneePage,parseExecution,parseAssignees,validateExecutionCommand } from '../maintenance/models/maintenance-execution.model';
 import { EffectivenessOperation,EffectivenessView,EffectivenessPage,parseEffectiveness,parseEffectivenessPage,validateEffectivenessCommand } from '../maintenance/models/maintenance-effectiveness.model';
 import { measurementInstant } from '../measurements/utils/measurement-time';
 import { InterventionOperation, InterventionView, parseIntervention, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
-import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { catchError, defer, finalize, forkJoin, map, Observable, shareReplay, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
+import { computed, DestroyRef, Injector, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { filter, switchMap, of, tap, catchError, defer, finalize, forkJoin, map, Observable, shareReplay, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
 import {
   B2B_BROWSER_BRIDGE, GOOGLE_OIDC_START_PATH, PROFESSIONAL_AUTH_BACKEND,
   PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthState, authJsonRecord as record,
@@ -30,6 +31,8 @@ export class ProfessionalAuthService {
   private readonly deployment = inject(ISOLATED_AUTH_DEPLOYMENT);
   private readonly current = signal<ProfessionalAuthState>({ status: 'initial' });
   private readonly loginMethod = signal<'google' | 'local'>('google');
+  private readonly injector = inject(Injector);
+  private readonly startupStatus = computed(() => this.backend?.availability?.() ?? (this.backendReady() ? 'ready' : 'unavailable'));
   private initialized = false;
   private token: string | null = null;
   private expiresAt = 0;
@@ -61,6 +64,11 @@ export class ProfessionalAuthService {
   readonly activeCompany = computed(() => {
     const companies = this.dashboardCompanies();
     return companies.find(c => c.companyId === this.selectedCompany()) ?? (companies.length === 1 ? companies[0] : null);
+  });
+  readonly contextCompany = computed(() => {
+    const companies = this.profile()?.companies ?? [];
+    return companies.find(company => company.companyId === this.selectedCompany())
+      ?? this.activeCompany() ?? (companies.length === 1 ? companies[0] : null);
   });
   selectCompany(companyId: number): boolean {
     if (!this.dashboardCompanies().some(c => c.companyId === companyId)) return false;
@@ -545,9 +553,45 @@ export class ProfessionalAuthService {
   initialize(): void {
     if (this.initialized) return;
     this.initialized = true;
-    // Reload starts without a bearer: no cookie bootstrap or persistent storage.
+    // Interactive initialization does not read browser storage. Bootstrap restores through the qualified backend.
     this.current.set(this.backendReady() ? { status: 'anonymous', reason: 'initial' }
       : { status: 'unavailable', reason: this.backend?.availability?.() === 'unavailable' ? 'service' : 'preparation' });
+  }
+
+  bootstrapSession(): Observable<void> {
+    if (!this.localEnabled()) return of(undefined);
+    return toObservable(this.startupStatus, { injector: this.injector }).pipe(
+      filter(status => status !== 'checking'), take(1), timeout(12_000),
+      switchMap(() => {
+        this.initialize();
+        if (!this.backendReady() || !this.backend?.restoreLocalSession) return of(undefined);
+        this.current.set({ status: 'loading-profile' });
+        return this.backend.restoreLocalSession().pipe(take(1), throwIfEmpty(),
+          tap(value => this.acceptLocalSession(value, true)),
+          switchMap(() => toObservable(this.state, { injector: this.injector }).pipe(
+            filter(state => !['initial', 'connecting', 'loading-profile'].includes(state.status)),
+            take(1), map(() => undefined),
+          )));
+      }),
+      timeout({ first: 15_000 }),
+      catchError(error => {
+        this.fail(error instanceof HttpErrorResponse && error.status === 401
+          ? { status: 'anonymous', reason: 'initial' }
+          : error instanceof HttpErrorResponse && error.status === 403
+          ? { status: 'denied' } : { status: 'unavailable', reason: 'service' });
+        return of(undefined);
+      }),
+    );
+  }
+
+  private acceptLocalSession(value: unknown, restored = false): void {
+    if (!record(value) || !keys(value, ['token_type', 'session_token', 'absolute_expires_at', ...(restored ? ['profile'] : [])])
+      || value['token_type'] !== 'Bearer' || !isApplicationSessionToken(value['session_token'])
+      || (restored && !record(value['profile']))
+      || typeof value['absolute_expires_at'] !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|\+00:00)$/.test(value['absolute_expires_at'])) {
+      this.fail({ status: 'error', reason: 'invalid-response' }); return;
+    }
+    this.acceptSession(value['session_token'], value['absolute_expires_at'], restored ? value['profile'] : undefined);
   }
 
   login(): void {
@@ -581,12 +625,7 @@ export class ProfessionalAuthService {
     pending.add(defer(() => this.backend!.loginLocal!(email, password)).pipe(take(1), throwIfEmpty(), timeout(10_000)).subscribe({
       next: value => {
         if (generation !== this.generation) return;
-        if (!record(value) || !keys(value, ['token_type', 'session_token', 'absolute_expires_at'])
-          || value['token_type'] !== 'Bearer' || !isApplicationSessionToken(value['session_token'])
-          || typeof value['absolute_expires_at'] !== 'string' || !/^\d{4}-\d{2}-\d{2}T.+(?:Z|\+00:00)$/.test(value['absolute_expires_at'])) {
-          this.fail({ status: 'error', reason: 'invalid-response' }); return;
-        }
-        this.acceptSession(value['session_token'], value['absolute_expires_at']);
+        this.acceptLocalSession(value);
       },
       error: error => {
         if (generation !== this.generation) return;
@@ -668,7 +707,7 @@ export class ProfessionalAuthService {
     this.acceptSession(data['session_token'], data['absolute_expires_at']);
   }
 
-  private acceptSession(token: string, absoluteExpiresAt: string): void {
+  private acceptSession(token: string, absoluteExpiresAt: string, restoredProfile?: unknown): void {
     const expires = Date.parse(absoluteExpiresAt);
     if (!Number.isFinite(expires)) { this.fail({ status: 'error', reason: 'invalid-response' }); return; }
     if (expires <= Date.now()) { this.fail({ status: 'expired' }); return; }
@@ -676,7 +715,13 @@ export class ProfessionalAuthService {
     this.token = token;
     this.expiresAt = expires;
     this.armExpiry();
-    this.fetchProfile(false);
+    if (restoredProfile !== undefined) {
+      try {
+        this.current.set({ status: 'authenticated', profile: parseProfessionalProfile(restoredProfile), expiresAt: new Date(expires).toISOString() });
+      } catch { this.fail({ status: 'error', reason: 'invalid-response' }); }
+    } else {
+      this.fetchProfile(false);
+    }
   }
 
   private fetchProfile(wasAuthenticated: boolean): void {

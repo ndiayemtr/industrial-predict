@@ -1,5 +1,7 @@
 """Opt-in same-origin local login; existing /me and /logout remain authoritative."""
 import json
+from time import perf_counter
+from http.cookies import SimpleCookie
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -7,10 +9,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.routes.b2b_login import HEADERS
 from app.api.routes.local_auth_paths import LOCAL_AUTH_PATHS
-from app.application_session_store import SessionStoreRejected
+from app.application_session_store import SessionStoreRejected, session_reference
 from app.core.b2b_browser import BROWSER_BRIDGE, BrowserAuthProfile
-from app.core.caller_session import CallerForbidden, CallerProviderUnavailable
+from app.core.caller_session import CallerForbidden, CallerProviderUnavailable, CallerUnauthenticated
 from app.local_auth import LocalPasswordLogin, LoginLimited
+
+SESSION_COOKIE = "__Host-ip-local-session"
 
 
 def install_local_auth(app, *, login, profile):
@@ -60,6 +64,38 @@ def install_local_auth(app, *, login, profile):
         except Exception:
             return failure(503)
 
+    @router.post('/api/v1/auth/local/session')
+    def restore(request: Request):
+        try:
+            qualified(request)
+            cookies = SimpleCookie()
+            raw = '; '.join(request.headers.getlist('cookie'))
+            if sum(part.strip().split('=', 1)[0] == SESSION_COOKIE for part in raw.split(';')) != 1:
+                raise CallerUnauthenticated()
+            cookies.load(raw)
+            token = cookies[SESSION_COOKIE].value
+            # Restore the existing session without extending its expiry or granting business access.
+            reference = session_reference(token)
+            started = perf_counter()
+            current_profile = login.runtime.browser_profile(reference=reference)
+            profile_ms = (perf_counter() - started) * 1000
+            started = perf_counter()
+            record = login.runtime.sessions.read(reference)
+            session_ms = (perf_counter() - started) * 1000
+            return JSONResponse({'token_type': 'Bearer', 'session_token': token,
+                'absolute_expires_at': record.absolute_expires_at.isoformat(), 'profile': current_profile}, headers={**HEADERS,
+                    'Server-Timing': f'profile;dur={profile_ms:.2f}, session_read;dur={session_ms:.2f}'})
+        except (CallerUnauthenticated, SessionStoreRejected, KeyError):
+            response = failure(401)
+        except CallerForbidden:
+            response = failure(403)
+        except ValueError:
+            response = failure(401)
+        except Exception:
+            return failure(503)
+        response.delete_cookie(SESSION_COOKIE, path='/', secure=True, httponly=True, samesite='strict')
+        return response
+
     @router.post('/api/v1/auth/local/login')
     async def authenticate(request: Request):
         try:
@@ -88,8 +124,10 @@ def install_local_auth(app, *, login, profile):
                 return failure(403)
             issued = await run_in_threadpool(login.login, email=data['email'], password=data['password'], peer=request.client.host)
             data.clear()
-            return JSONResponse({'token_type': 'Bearer', 'session_token': issued.secret,
+            response = JSONResponse({'token_type': 'Bearer', 'session_token': issued.secret,
                 'absolute_expires_at': issued.record.absolute_expires_at.isoformat()}, headers=HEADERS)
+            response.set_cookie(SESSION_COOKIE, issued.secret, path='/', secure=True, httponly=True, samesite='strict')
+            return response
         except LoginLimited:
             return failure(429)
         except CallerForbidden:

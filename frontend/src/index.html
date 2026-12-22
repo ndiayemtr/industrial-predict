@@ -8,6 +8,12 @@
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
-  <app-root></app-root>
+  <app-root>
+    <main class="startup-state" aria-busy="true">
+      <div class="product-identity"><span class="product-mark" aria-hidden="true">IP</span><strong>Industrial Predict AI</strong></div>
+      <div class="loading-state" role="status" aria-atomic="true"><span class="loading-indicator" aria-hidden="true"></span><p id="startup-message">Restauration de votre session professionnelle…</p></div>
+      <a id="startup-retry" href="/connexion">Réessayer la connexion</a>
+    </main>
+  </app-root>
 </body>
 </html>

@@ -62,7 +62,7 @@
     <div class="scope-grid">
       <section class="access-card" aria-labelledby="access-company-scope-title">
         <h2 id="access-company-scope-title">Périmètre entreprise</h2>
-        <p class="summary-value">Entreprise nº {{ result.data.scope.companyId }} uniquement</p>
+        <p class="summary-value">{{ auth.accessCompany()?.displayName || 'Nom de l’entreprise indisponible' }} uniquement</p>
         <p class="supporting-text">Les permissions affichées s’appliquent à cette entreprise, pas aux autres.</p>
       </section>
       <section class="access-card" aria-labelledby="access-site-scope-title">

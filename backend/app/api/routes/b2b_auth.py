@@ -91,7 +91,11 @@ def create_b2b_auth_router(*, runtime, profile, client_secret_loader, dashboard_
     def logout(request: Request):
         try:
             runtime.logout(reference=context(request))
-            return Response(status_code=204, headers=HEADERS)
+            response = Response(status_code=204, headers=HEADERS)
+            if getattr(request.app.state, 'local_auth_runtime', None) is runtime:
+                from app.api.routes.local_auth import SESSION_COOKIE
+                response.delete_cookie(SESSION_COOKIE, path='/', secure=True, httponly=True, samesite='strict')
+            return response
         except (HTTPException, CallerUnauthenticated, CallerForbidden, CallerProviderUnavailable) as error:
             return failure(error)
         except Exception:

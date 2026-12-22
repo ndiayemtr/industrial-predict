@@ -1,3 +1,4 @@
+import { authStartupTiming } from './auth-startup-timing';
 import { InterventionOperation, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { FetchBackend, HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
@@ -102,7 +103,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       if (!config || !this.localReady()) return throwError(() => this.failure(503));
       const url = new URL('/api/v1/auth/local/login', config.origin).href;
       return this.http.post<unknown>(url, { email, password }, {
-        headers: { Accept: 'application/json' }, observe: 'response', credentials: 'omit', mode: 'same-origin',
+        headers: { Accept: 'application/json' }, observe: 'response', credentials: 'same-origin', mode: 'same-origin',
         redirect: 'error', cache: 'no-store', referrer: config.origin + '/', referrerPolicy: 'same-origin', transferCache: false,
       }).pipe(timeout(8_000), map(response => {
         this.response(response, url, 200);
@@ -112,11 +113,27 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     });
   }
 
+  restoreLocalSession(): Observable<unknown> {
+    return defer(() => {
+      const config = this.configuration();
+      if (!config || !this.localReady()) return throwError(() => this.failure(503));
+      const url = new URL('/api/v1/auth/local/session', config.origin).href;
+      return this.http.post<unknown>(url, null, {
+        headers: { Accept: 'application/json' }, observe: 'response', credentials: 'same-origin', mode: 'same-origin',
+        redirect: 'error', cache: 'no-store', referrer: config.origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+      }).pipe(authStartupTiming('restore'), timeout(8_000), map(response => {
+        this.response(response, url, 200);
+        if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError();
+        return response.body;
+      }));
+    });
+  }
+
   loadProfile(sessionToken: string): Observable<ProfessionalProfile> {
     return this.request(sessionToken, AUTH_ME_PATH, (url, headers) => this.http.get<unknown>(url, {
       headers, observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error',
       cache: 'no-store', referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
-    }).pipe(map(response => {
+    }).pipe(authStartupTiming('profile'), map(response => {
       this.response(response, url, 200);
       if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('Invalid auth response');
       return parseProfessionalProfile(response.body);
@@ -125,7 +142,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
 
   revokeSession(sessionToken: string): Observable<void> {
     return this.request(sessionToken, AUTH_LOGOUT_PATH, (url, headers) => this.http.post<unknown>(url, null, {
-      headers, observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error',
+      headers, observe: 'response', credentials: 'same-origin', mode: 'same-origin', redirect: 'error',
       // Keep the browser-generated same-origin Origin required by logout.
       // A root-only referrer discloses no page path, query or session data.
       cache: 'no-store', referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,

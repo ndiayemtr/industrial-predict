@@ -136,6 +136,11 @@ class B2BRouteRuntime:
             if self.identity_display_enabled:
                 from app.services.user_identity import self_identity
                 result['displayName'] = self_identity(db,caller.identity.user_id)
+                from app.models.company import Company
+                names = dict(db.execute(select(Company.id, Company.name).where(
+                    Company.id.in_([company['companyId'] for company in result['companies']]))).all())
+                for company in result['companies']:
+                    company['displayName'] = names.get(company['companyId'])
             return result
 
     def access_overview(self, *, reference, company_id):
