@@ -36,6 +36,25 @@ describe('ING professional private transport', () => {
     TestBed.tick();
   });
   afterEach(() => http.verify());
+  it('allows dedicated CSV POST with the professional private transport', async () => {
+    const path = '/api/v1/ingestion-management/csv/preview';
+    const pending = firstValueFrom(
+      adapter.ingestionManagement(session, 2, 'POST', path, { source_id: sid }),
+    );
+    const req = http.expectOne(origin + path);
+    expect(req.request.headers.get('X-Company-ID')).toBe('2');
+    expect(req.request.cache).toBe('no-store');
+    expect(req.request.credentials).toBe('omit');
+    req.flush(
+      { company_id: 2 },
+      { headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' } },
+    );
+    await pending;
+    const error = await firstValueFrom(adapter.ingestionManagement(session, 2, 'GET', path)).catch(
+      (e) => e,
+    );
+    expect((error as HttpErrorResponse).status).toBe(403);
+  });
   it('binds company/session to the bounded management route with no store', async () => {
     const pending = firstValueFrom(
       adapter.ingestionManagement(
@@ -69,6 +88,31 @@ describe('ING professional private transport', () => {
     expect(error).toBeInstanceOf(HttpErrorResponse);
     expect((error as HttpErrorResponse).status).toBe(403);
     expect(JSON.stringify(error)).not.toContain('PRIVATE_RESPONSE');
+  });
+
+  it.each([408, 413, 415, 422, 429])('preserves CSV HTTP %s with a strict diagnostic projection', async status => {
+    const path = '/api/v1/ingestion-management/csv/preview';
+    const pending = firstValueFrom(adapter.ingestionManagement(session, 2, 'POST', path, {})).catch(e => e);
+    http.expectOne(origin + path).flush({
+      detail: { code: 'CSV_HEADERS_INVALID', correlation_id: '00000000-0000-0000-0000-000000000001',
+        token: 'PRIVATE_RESPONSE', company: 'PRIVATE_COMPANY', message: 'PRIVATE_SENSOR',
+        errors: [{ row: 2, field: 'value', code: 'CSV_NUMBER_FORMAT', input: 'PRIVATE_INPUT' }] },
+    }, { status, statusText: 'refused' });
+    const error = await pending as HttpErrorResponse;
+    expect(error.status).toBe(status);
+    expect(error.error.code).toBe('CSV_HEADERS_INVALID');
+    expect(error.error.errors).toEqual([{ row: 2, field: 'value', code: 'CSV_NUMBER_FORMAT' }]);
+    expect(JSON.stringify(error)).not.toContain('PRIVATE');
+  });
+  it('never exposes foreign resource metadata on a scope refusal', async () => {
+    const path = '/api/v1/ingestion-management/csv/preview';
+    const pending = firstValueFrom(adapter.ingestionManagement(session, 2, 'POST', path, {})).catch(e => e);
+    http.expectOne(origin + path).flush({ detail: { code: 'INGESTION_SENSOR_NOT_AUTHORIZED', company: 'PRIVATE' } },
+      { status: 403, statusText: 'refused' });
+    const error = await pending as HttpErrorResponse;
+    expect(error.status).toBe(403);
+    expect(error.error).toEqual({ code: 'INGESTION_SENSOR_NOT_AUTHORIZED' });
+    expect(JSON.stringify(error)).not.toContain('PRIVATE');
   });
   it('refuses generic writes and the technical channel', async () => {
     for (const path of [

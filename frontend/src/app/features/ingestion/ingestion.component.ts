@@ -9,6 +9,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { CsvImportComponent } from './csv-import.component';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { NbButtonModule, NbCardModule, NbCheckboxModule } from '@nebular/theme';
@@ -43,6 +45,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
+    NgTemplateOutlet,
+    CsvImportComponent,
     RouterLink,
     NbButtonModule,
     NbCardModule,
@@ -73,7 +77,7 @@ export class IngestionComponent {
       ),
     ),
   );
-  readonly tab = signal<'sources' | 'history'>('sources');
+  readonly tab = signal<'sources' | 'history' | 'csv'>('sources');
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');
@@ -92,6 +96,8 @@ export class IngestionComponent {
     () => this.auth.accessCompany()?.displayName || 'Entreprise sélectionnée',
   );
   readonly creating = signal(false);
+  readonly creationMode = signal<'API_CSV' | 'CSV_ONLY'>('API_CSV');
+  readonly createdCsvSourceId = signal('');
   readonly confirmation = signal<'rotate' | 'revoke' | null>(null);
   readonly formatTime = formatUtcDateTime;
   readonly formatNumber = formatMeasurementValue;
@@ -157,6 +163,7 @@ export class IngestionComponent {
         this.sourcePage.set(null);
         this.history.set(null);
         this.sourceChoices.set([]);
+        this.createdCsvSourceId.set('');
         this.mapping.set([]);
         this.sites.set([]);
         this.equipments.set([]);
@@ -238,7 +245,7 @@ export class IngestionComponent {
       },
     );
   }
-  switchTab(tab: 'sources' | 'history') {
+  switchTab(tab: 'sources' | 'history' | 'csv') {
     if (this.busy()) return;
     this.clearToken();
     this.tab.set(tab);
@@ -250,14 +257,16 @@ export class IngestionComponent {
   tabKey(event: KeyboardEvent) {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
+      const tabs = ['sources', 'history', 'csv'] as const;
+      const current = tabs.indexOf(this.tab());
       const tab =
-        event.key === 'Home'
-          ? 'sources'
-          : event.key === 'End'
-            ? 'history'
-            : this.tab() === 'sources'
-              ? 'history'
-              : 'sources';
+        tabs[
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? 2
+              : (current + (event.key === 'ArrowLeft' ? 2 : 1)) % 3
+        ];
       this.switchTab(tab);
       this.focus('tab-' + this.tab());
     }
@@ -268,7 +277,8 @@ export class IngestionComponent {
       const detail = this.detail();
       this.loadSources(this.sourcePage()?.page ?? 1);
       if (detail) this.open(detail);
-    } else this.loadHistory(this.history()?.page ?? 1);
+    } else if (this.tab() === 'history') this.loadHistory(this.history()?.page ?? 1);
+    else this.loadChoices();
   }
   sensorLabels(source: Source) {
     return (
@@ -297,7 +307,8 @@ export class IngestionComponent {
     });
   }
   newSource() {
-    if (!this.canManage()) return;
+    if (!this.canManage() || this.busy()) return;
+    this.creationMode.set(this.tab() === 'csv' ? 'CSV_ONLY' : 'API_CSV');
     this.clearToken();
     this.detail.set(null);
     this.mapping.set([]);
@@ -307,6 +318,10 @@ export class IngestionComponent {
     this.equipmentId = '';
     this.sensorId = '';
     this.reference = '';
+    this.writePermission = true;
+    this.readPermission = true;
+    this.equipments.set([]);
+    this.sensors.set([]);
     this.creating.set(true);
     this.loadCatalogue('sites');
     this.focus('create-heading');
@@ -385,9 +400,11 @@ export class IngestionComponent {
       !this.name.trim() ||
       this.name.trim().length > 150 ||
       !this.mapping().length ||
-      (!this.writePermission && !this.readPermission)
+      (this.creationMode() === 'API_CSV' && !this.writePermission && !this.readPermission)
     ) {
-      this.error.set('Renseignez un nom, au moins un capteur et une permission technique.');
+      this.error.set(this.creationMode() === 'CSV_ONLY'
+        ? 'Renseignez un nom et au moins un capteur autorisé.'
+        : 'Renseignez un nom, au moins un capteur et une permission technique.');
       return;
     }
     for (const [key, , min, max] of this.limitFields)
@@ -398,7 +415,7 @@ export class IngestionComponent {
     const mapping = Object.fromEntries(
       this.mapping().map((m) => [m.sensor_ref, { sensor_id: m.sensor_id, unit: m.unit }]),
     );
-    const permissions = [
+    const permissions = this.creationMode() === 'CSV_ONLY' ? [] : [
       ...(this.writePermission ? ['measurements:ingest'] : []),
       ...(this.readPermission ? ['ingestion:read'] : []),
     ];
@@ -412,19 +429,24 @@ export class IngestionComponent {
           data_origin: this.origin,
           mapping,
           permissions,
+          access_mode: this.creationMode(),
           ...this.limits,
         },
       ),
       (v) => {
         this.creating.set(false);
-        this.detail.set(v.source);
+        this.detail.set(this.tab() === 'csv' ? null : v.source);
         this.showToken(v.token);
-        this.success.set(
-          'Source créée. Enregistrez maintenant le jeton : il ne sera plus consultable ensuite.',
-        );
+        this.success.set(v.source.access_mode === 'CSV_ONLY'
+          ? 'Source CSV créée, sans identité technique ni jeton API.'
+          : 'Source créée. Enregistrez maintenant le jeton : il ne sera plus consultable ensuite.');
+        if (this.tab() === 'csv') {
+          this.sourceChoices.update(items => [v.source, ...items.filter(s => s.id !== v.source.id)]);
+          this.createdCsvSourceId.set(v.source.id);
+        }
         this.loadSources();
         this.loadChoices();
-        this.focus('token-heading');
+        this.focus(this.tab() === 'csv' ? 'csv-source' : v.token ? 'token-heading' : 'source-heading');
       },
     );
   }
@@ -443,7 +465,8 @@ export class IngestionComponent {
   act() {
     const source = this.detail(),
       action = this.confirmation();
-    if (!source || !action || this.busy() || !this.canManage()) return;
+    if (!source || !action || this.busy() || !this.canManage() ||
+        action === 'rotate' && source.access_mode === 'CSV_ONLY') return;
     this.confirmation.set(null);
     this.run(
       this.api.call<SourceResult>(

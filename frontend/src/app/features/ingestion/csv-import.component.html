@@ -1,0 +1,390 @@
+<section class="csv-surface" aria-labelledby="csv-heading">
+  <h2 id="csv-heading"><app-icon name="data-acquisition" /> Importation CSV sécurisée</h2>
+  <p class="notice">
+    L’analyse n’insère aucune mesure. Une confirmation explicite et un nouveau contrôle serveur sont
+    nécessaires. Aucun fichier brut n’est conservé.
+  </p>
+  @if (!canImport()) {
+    <p role="status">
+      Consultation uniquement : vos permissions ne permettent pas d’importer des mesures.
+    </p>
+  } @else {
+    <div class="csv-form">
+      <div>
+        <label for="csv-source">Source d’ingestion autorisée</label
+        ><select
+          id="csv-source"
+          [ngModel]="sourceId()"
+          (ngModelChange)="changeSource($event)"
+          [disabled]="busy()"
+        >
+          <option value="">Sélectionner une source active</option>
+          @for (source of sources(); track source.id) {
+            <option
+              [value]="source.id"
+              [disabled]="
+                source.state !== 'ACTIVE' ||
+                (source.access_mode !== 'CSV_ONLY' &&
+                  !source.permissions.includes('measurements:ingest'))
+              "
+            >
+              {{ source.name }}{{ source.state === 'REVOKED' ? ' (révoquée)' : '' }}
+            </option>
+          }
+        </select>
+        @if (moreSources()) {
+          <button
+            nbButton
+            status="basic"
+            type="button"
+            (click)="loadMore.emit()"
+            [disabled]="busy()"
+          >
+            Charger d’autres sources
+          </button>
+        }
+        <button nbButton status="basic" type="button" (click)="requestSource()" [disabled]="busy()">
+          <app-icon name="plus" /> Créer une source
+        </button>
+        @if (!activeSources().length) {
+          <p class="notice warning" role="status">
+            <app-icon name="alerts" /> Aucune source active autorisée n’est disponible dans la liste
+            chargée. Créez une source CSV ici{{
+              moreSources() ? ' ou chargez les sources suivantes.' : '.'
+            }}
+          </p>
+        }
+        <small
+          >La création utilise vos autorisations professionnelles. Aucun jeton API n’est requis pour
+          le CSV.</small
+        >
+      </div>
+      <div>
+        <label for="csv-profile">Profil CSV versionné</label
+        ><select
+          id="csv-profile"
+          [ngModel]="profile()"
+          (ngModelChange)="changeProfile($event)"
+          [disabled]="busy()"
+        >
+          <option value="csv-v1-comma-dot">UTF-8 · virgule · décimale point (v1)</option>
+          <option value="csv-v1-semicolon-comma">
+            UTF-8 · point-virgule · décimale virgule (v1)
+          </option>
+        </select>
+      </div>
+      <div class="csv-file">
+        <label for="csv-file">Fichier CSV</label>
+        <input
+          #fileInput
+          id="csv-file"
+          class="sr-only"
+          type="file"
+          accept=".csv,text/csv"
+          (change)="chooseFile($event)"
+          [disabled]="!selected() || selected()?.state !== 'ACTIVE' || busy()"
+          aria-describedby="csv-file-summary"
+        />
+        <div class="file-picker">
+          <button
+            nbButton
+            status="basic"
+            type="button"
+            (click)="fileInput.click()"
+            [disabled]="!activeSources().length || !selected() || busy()"
+          >
+            <app-icon name="data-acquisition" />
+            {{ filename() ? 'Remplacer le fichier' : 'Choisir un fichier CSV' }}
+          </button>
+          <span id="csv-file-summary" role="status" aria-live="polite">
+            {{ filename() || 'Aucun fichier sélectionné' }}
+            @if (filename()) {
+              <small>{{ size() }} octets</small>
+            }
+          </span>
+          @if (filename()) {
+            <button nbButton status="basic" type="button" (click)="invalidate(true)">
+              <app-icon name="close" /> Effacer le fichier
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+    @if (selected(); as source) {
+      <div class="mapping">
+        <strong>Mapping immuable · version 1 · source version {{ source.version }}</strong>
+        @for (m of source.mapping; track m.sensor_ref) {
+          <p>
+            <code>{{ m.sensor_ref }}</code> → {{ m.site_name }} / {{ m.equipment_name }} /
+            {{ m.sensor_name }} · {{ m.unit }}
+          </p>
+        }
+        <p>
+          Limites : {{ source.limits['max_rows'] }} lignes ·
+          {{ source.limits['max_bytes'] }} octets.
+        </p>
+      </div>
+    }
+    <p class="help">
+      Colonnes obligatoires : <code>sensor_ref, observed_at, value, unit, quality</code>. Colonne
+      facultative : <code>event_id</code>. Dates ISO 8601 avec fuseau obligatoire ; qualité
+      explicite. Aucun capteur n’est créé.
+    </p>
+    <div class="actions">
+      <button
+        nbButton
+        status="primary"
+        class="primary"
+        type="button"
+        (click)="analyze()"
+        [disabled]="busy() || !filename()"
+      >
+        <app-icon name="reports" /> Analyser le fichier
+      </button>
+      <button nbButton status="basic" type="button" (click)="invalidate(true)">
+        Effacer le fichier et l’aperçu
+      </button>
+    </div>
+  }
+  @if (busy()) {
+    <p role="status" aria-live="polite">Traitement du fichier CSV…</p>
+  }
+  @if (error()) {
+    <div class="error feedback" role="alert">
+      <app-icon [name]="conflictCode(errorCode()) ? 'lock' : 'alerts'" />
+      <div>
+        <strong>{{
+          conflictCode(errorCode()) ? 'Conflit : importation bloquée' : 'Importation non aboutie'
+        }}</strong>
+        <p>{{ error() }}</p>
+        @if (errorCode()) {
+          <small
+            >Code de diagnostic : <code>{{ errorCode() }}</code></small
+          >
+        }
+        @if (correlationId()) {
+          <small
+            >Référence de diagnostic : <code>{{ correlationId() }}</code></small
+          >
+        }
+      </div>
+    </div>
+  }
+  @if (uncertain()) {
+    <p class="notice">
+      L’admission n’est pas confirmée : consultez l’historique. Réanalysez le même fichier avec le
+      même profil et la même source pour retrouver son reçu sans dupliquer les mesures.
+    </p>
+  }
+  @if (preview(); as p) {
+    <section class="preview" aria-labelledby="csv-preview-heading">
+      <h3 id="csv-preview-heading">Aperçu et validation</h3>
+      <p>
+        Source {{ p.source.name }} · mapping version {{ p.mapping_version }} · source version
+        {{ p.source_version }}. Confirmation valable au maximum 5 minutes ; toute modification exige
+        une nouvelle analyse.
+      </p>
+      <div class="csv-kpis">
+        <app-dashboard-kpi-card
+          label="Lignes analysées"
+          icon="reports"
+          tone="primary"
+          [showScope]="false"
+          [value]="p.rows"
+          temporalScope="Au calcul"
+        />
+        <app-dashboard-kpi-card
+          label="Lignes conformes"
+          icon="check"
+          tone="success"
+          [showScope]="false"
+          [value]="p.valid_rows"
+          temporalScope="Au calcul"
+        />
+        <app-dashboard-kpi-card
+          label="Lignes en erreur"
+          icon="alerts"
+          tone="warning"
+          [attention]="true"
+          [showScope]="false"
+          [value]="p.invalid_rows"
+          temporalScope="Au calcul"
+        />
+        <app-dashboard-kpi-card
+          label="Nouvelles mesures prévues"
+          icon="measurements"
+          tone="primary"
+          [showScope]="false"
+          [value]="newMeasures(p)"
+          temporalScope="Au calcul"
+        />
+        <app-dashboard-kpi-card
+          label="Répétitions"
+          icon="refresh"
+          tone="neutral"
+          [showScope]="false"
+          [value]="repetitions(p)"
+          temporalScope="Au calcul"
+        />
+      </div>
+      <p class="help">
+        {{ p.total_errors }} diagnostic(s). Une erreur de lot peut bloquer l’importation sans
+        désigner de ligne.
+      </p>
+      @if (p.replay) {
+        <p class="notice">
+          <app-icon name="refresh" /><strong>Rejeu intégral d’un lot déjà admis.</strong> Le reçu
+          initial sera restitué ; aucune nouvelle admission ni nouvelle mesure. Les compteurs du
+          reçu décrivent son admission initiale.
+        </p>
+      } @else if (p.counts && p.counts.inserted === 0 && p.counts.repeated > 0) {
+        <p class="notice">
+          <app-icon name="refresh" /><strong
+            >Nouvelle admission composée uniquement de répétitions.</strong
+          >
+          Un nouveau reçu sera créé, sans nouvelle mesure. Ce n’est pas le rejeu intégral d’un lot.
+        </p>
+      }
+      <p class="help">
+        Aperçu borné à 10 lignes ; diagnostics bornés à 20. Un conflit de lot peut interrompre les
+        contrôles : corrigez puis réanalysez. L’aperçu ne réserve ni droits ni données.
+      </p>
+      @if (p.errors.length) {
+        <div class="table-scroll">
+          <table>
+            <caption>
+              Erreurs et conflits détectés
+            </caption>
+            <thead>
+              <tr>
+                <th>Ligne CSV</th>
+                <th>Champ</th>
+                <th>Explication et diagnostic</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of p.errors; track $index) {
+                <tr>
+                  <td>{{ e.row ?? 'Lot' }}</td>
+                  <td>{{ diagnosticField(e.field) }}</td>
+                  <td>
+                    <span class="diagnostic-label" [class.conflict]="conflictCode(e.code)">
+                      <app-icon [name]="conflictCode(e.code) ? 'lock' : 'alerts'" />
+                      {{ diagnosticMessage(e.code) }}
+                    </span>
+                    <small
+                      >Code : <code>{{ e.code }}</code></small
+                    >
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (p.preview.length) {
+        <div class="table-scroll">
+          <table>
+            <caption>
+              Données canoniques interprétées (UTC)
+            </caption>
+            <thead>
+              <tr>
+                <th>Ligne CSV</th>
+                <th>Référence capteur</th>
+                <th>Observation UTC</th>
+                <th>Valeur</th>
+                <th>Qualité</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of p.preview; track row.row) {
+                <tr>
+                  <td>{{ row.row }}</td>
+                  <td>{{ row.sensor_ref }}</td>
+                  <td>{{ row.observed_at }}</td>
+                  <td>{{ formatNumber(row.value) }} {{ row.unit }}</td>
+                  <td>
+                    <span
+                      class="badge"
+                      [class.warning]="row.quality === 'suspect' || row.quality === 'estimated'"
+                      [class.revoked]="row.quality === 'bad'"
+                      [class.muted]="row.quality === 'missing'"
+                    >
+                      {{ qualityLabels[row.quality] || 'Non renseignée' }}</span
+                    >
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state
+          title="Aucune ligne canonique disponible"
+          message="Aucune ligne exploitable ne peut être affichée. Consultez les diagnostics, corrigez le fichier puis relancez l’analyse."
+          icon="reports"
+        />
+      }
+      @if (p.can_confirm && !expired()) {
+        <p class="confirm-choice">
+          <input
+            id="csv-confirm"
+            type="checkbox"
+            [ngModel]="checked()"
+            (ngModelChange)="checked.set($event)"
+            [disabled]="busy()"
+          /><label for="csv-confirm"
+            >Je confirme l’importation atomique de ce fichier dans la source
+            {{ p.source.name }}.</label
+          >
+        </p>
+        <button
+          nbButton
+          status="primary"
+          class="primary"
+          type="button"
+          (click)="confirm()"
+          [disabled]="busy() || !checked()"
+        >
+          <app-icon name="check" /> Confirmer l’importation
+        </button>
+      } @else {
+        <p
+          class="feedback"
+          [class.warning]="expired() || hasConflict()"
+          [class.error]="!expired() && !hasConflict()"
+          role="alert"
+        >
+          <app-icon [name]="expired() ? 'clock' : hasConflict() ? 'lock' : 'alerts'" />
+          {{
+            expired()
+              ? 'Aperçu expiré ou contexte modifié. Analysez à nouveau le fichier.'
+              : 'Importation bloquée : corrigez les erreurs puis analysez à nouveau.'
+          }}
+        </p>
+      }
+    </section>
+  }
+  @if (result(); as r) {
+    <section class="success" role="status">
+      <h3>
+        {{
+          r.replay
+            ? 'Reçu existant retrouvé — aucune nouvelle admission'
+            : r.receipt.counts.inserted === 0 && r.receipt.counts.repeated > 0
+              ? 'Nouvelle admission de répétitions confirmée — aucune nouvelle mesure'
+              : 'Importation confirmée'
+        }}
+      </h3>
+      <p>
+        Compteurs du reçu {{ r.receipt.batch_id }} · {{ r.receipt.counts.inserted }} mesure(s)
+        admise(s) · {{ r.receipt.counts.repeated }} répétition(s). Canal CSV · qualification
+        industrielle non acquise.
+      </p>
+      <button nbButton status="basic" type="button" (click)="openReceipt.emit(r.receipt.batch_id)">
+        <app-icon name="reports" /> Consulter le reçu
+      </button>
+    </section>
+  }
+</section>

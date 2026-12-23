@@ -1,0 +1,32 @@
+import { diagnosticMessage, diagnosticField, safeIngestionDetail } from './ingestion-diagnostics';
+
+describe('Confidential ingestion diagnostics', () => {
+  it('translates known codes and fields without changing backend keys', () => {
+    expect(diagnosticField('sensor_ref')).toBe('Référence du capteur');
+    expect(diagnosticField('observed_at')).toBe('Date d’observation');
+    expect(diagnosticMessage('CSV_NUMBER_FORMAT')).toContain('séparateur décimal');
+    expect(diagnosticMessage('INGESTION_EVENT_CONFLICT')).toContain('identifiant d’événement');
+  });
+  it('never reflects unknown server messages, fields or submitted values', () => {
+    const body = { detail: { code: '<PRIVATE>', message: 'PRIVATE', token: 'PRIVATE',
+      errors: [{ row: 2, field: 'PRIVATE', code: 'CSV_NUMBER_FORMAT', input: 'PRIVATE' }] } };
+    expect(JSON.stringify(safeIngestionDetail(422, body))).not.toContain('PRIVATE');
+    expect(diagnosticField('PRIVATE')).toBe('Donnée');
+    expect(diagnosticMessage('PRIVATE')).not.toContain('PRIVATE');
+  });
+  it.each([401, 403, 404])('only preserves allowlisted code/correlation on HTTP %s', status => {
+    const detail = safeIngestionDetail(status, { detail: {
+      code: 'INGESTION_SENSOR_NOT_AUTHORIZED', company_id: 999, sensor_name: 'PRIVATE',
+      correlation_id: '00000000-0000-0000-0000-000000000001',
+      errors: [{ row: 2, field: 'sensor_ref', code: 'INGESTION_SENSOR_NOT_AUTHORIZED' }],
+    } });
+    expect(detail).toEqual({ code: 'INGESTION_SENSOR_NOT_AUTHORIZED', correlation_id: '00000000-0000-0000-0000-000000000001' });
+  });
+  it('bounds error diagnostics and rejects malformed row or correlation metadata', () => {
+    const error = { row: 2, field: 'value', code: 'CSV_NUMBER_FORMAT' };
+    expect((safeIngestionDetail(422, { detail: { errors: Array(30).fill(error) } })!['errors'] as unknown[]).length).toBe(20);
+    const detail = safeIngestionDetail(422, { detail: { correlation_id: 'PRIVATE',
+      errors: [null, { ...error, row: -1 }, { ...error, row: 1002 }, { ...error, code: 'PRIVATE' }] } });
+    expect(detail).toEqual({ errors: [] });
+  });
+});

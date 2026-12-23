@@ -23,6 +23,7 @@ export interface Source {
   data_origin: 'synthetic_test' | 'declared_external';
   qualification: 'NOT_QUALIFIED';
   permissions: string[];
+  access_mode?: 'API_CSV' | 'CSV_ONLY';
   mapping: Mapping[];
   limits: Record<string, number>;
 }
@@ -43,6 +44,7 @@ export interface SourceResult {
   token?: string;
 }
 export interface Batch {
+  channel?: 'REST_JSON' | 'CSV';
   id: string;
   source_id: string;
   source_name: string;
@@ -78,7 +80,7 @@ export interface ReceiptResult {
     state: string;
     source_version: number;
     counts: { total: number; inserted: number; repeated: number; rejected: number };
-    provenance: { declared_origin: string; qualification: string };
+    provenance: { declared_origin: string; qualification: string; channel?: 'REST_JSON' | 'CSV' };
     lines: ReceiptLine[];
   };
 }
@@ -93,7 +95,7 @@ export interface MeasurementProvenance {
   company_id: number;
   documented: boolean;
   provenance: null | {
-    channel: 'REST_JSON';
+    channel: 'REST_JSON' | 'CSV';
     source_id: string;
     source_name: string;
     source_state: 'ACTIVE' | 'REVOKED';
@@ -126,7 +128,9 @@ export function validateIngestionResponse(
       typeof s['name'] !== 'string' ||
       !integer(s['version']) ||
       !Array.isArray(s['mapping']) ||
-      !Array.isArray(s['permissions'])
+      !Array.isArray(s['permissions']) ||
+      (s['access_mode'] !== undefined && !['API_CSV', 'CSV_ONLY'].includes(s['access_mode'])) ||
+      (s['access_mode'] === 'CSV_ONLY' && s['permissions'].length !== 0)
     )
       throw new TypeError('Source invalide');
     for (const m of s['mapping'])
@@ -137,6 +141,8 @@ export function validateIngestionResponse(
         typeof m['sensor_name'] !== 'string'
       )
         throw new TypeError('Mapping invalide');
+    if (s['access_mode'] === 'CSV_ONLY' && 'token' in value)
+      throw new TypeError('Jeton interdit pour une source CSV');
     if ('secret_digest' in s || 'token' in s) throw new TypeError('Métadonnée privée interdite');
   };
   if (value['source']) source(value['source']);
@@ -187,7 +193,7 @@ export function validateIngestionResponse(
     if (value['documented']) {
       if (
         !record(p) ||
-        p['channel'] !== 'REST_JSON' ||
+        !['REST_JSON', 'CSV'].includes(p['channel']) ||
         !uuid.test(p['source_id']) ||
         !uuid.test(p['batch_id']) ||
         typeof p['source_name'] !== 'string' ||
@@ -210,6 +216,40 @@ export function validateIngestionResponse(
 @Injectable({ providedIn: 'root' })
 export class IngestionApiService {
   private readonly auth = inject(ProfessionalAuthService);
+  csv<T>(action: 'preview' | 'confirm', body: unknown) {
+    const company = this.auth.accessCompany()?.companyId;
+    return this.auth
+      .ingestionManagement('POST', '/api/v1/ingestion-management/csv/' + action, body)
+      .pipe(
+        map((value) => {
+          if (
+            !company ||
+            this.auth.accessCompany()?.companyId !== company ||
+            !record(value) ||
+            value['company_id'] !== company
+          )
+            throw new TypeError('Contexte CSV modifié');
+          validateIngestionResponse(value, company);
+          if (
+            action === 'preview' &&
+            (!Array.isArray(value['errors']) ||
+              !Array.isArray(value['preview']) ||
+              typeof value['can_confirm'] !== 'boolean' ||
+              !integer(value['rows']) ||
+              !integer(value['expires_at']) ||
+              value['rows'] > 1000 ||
+              value['preview'].length > 10 ||
+              value['errors'].length > 20 ||
+              (value['can_confirm'] &&
+                (typeof value['confirmation'] !== 'string' ||
+                  !/^\d+\.[0-9a-f]{64}$/.test(value['confirmation']))))
+          )
+            throw new TypeError('Aperçu CSV invalide');
+          if (action === 'confirm' && !value['receipt']) throw new TypeError('Reçu CSV manquant');
+          return value as T;
+        }),
+      );
+  }
   call<T>(path: string, query: Record<string, string | number> = {}, body?: unknown) {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== '') params.set(k, String(v));
@@ -236,7 +276,13 @@ export class IngestionApiService {
             if (!value['source'] || typeof value['can_manage'] !== 'boolean')
               throw new TypeError('Source manquante');
           }
-          if (body !== undefined && !path.endsWith('/revoke') && typeof value['token'] !== 'string')
+          const csvCreation = path === 'sources' && record(body) && body['access_mode'] === 'CSV_ONLY';
+          if (path === 'sources' && body !== undefined &&
+              (value['source'].access_mode === 'CSV_ONLY') !== csvCreation)
+            throw new TypeError('Mode de source incohérent');
+          if (body !== undefined && !path.endsWith('/revoke') &&
+              !csvCreation &&
+              typeof value['token'] !== 'string')
             throw new TypeError('Jeton manquant');
           if (path.startsWith('batches/') && !value['receipt'])
             throw new TypeError('Reçu manquant');

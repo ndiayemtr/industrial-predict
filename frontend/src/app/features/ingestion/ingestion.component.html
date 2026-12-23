@@ -1,7 +1,7 @@
 <div [attr.inert]="confirmation() ? '' : null">
   <app-page-header
     title="Acquisition de données"
-    description="Sources API, admissions enregistrées et provenance des mesures."
+    description="Sources d’ingestion API et CSV, admissions enregistrées et provenance des mesures."
   >
     <button
       nbButton
@@ -40,7 +40,7 @@
       [disabled]="busy()"
       (click)="switchTab('sources')"
     >
-      Sources API
+      Sources d’ingestion
     </button>
     <button
       id="tab-history"
@@ -55,17 +55,18 @@
       Historique des ingestions
     </button>
     <button
+      id="tab-csv"
       type="button"
       role="tab"
-      disabled
-      aria-disabled="true"
-      aria-selected="false"
-      aria-describedby="csv-note"
+      aria-controls="panel-csv"
+      [attr.aria-selected]="tab() === 'csv'"
+      [attr.tabindex]="tab() === 'csv' ? 0 : -1"
+      [disabled]="busy()"
+      (click)="switchTab('csv')"
     >
-      Import CSV <span class="badge muted">À venir</span>
+      Import CSV
     </button>
   </nav>
-  <p id="csv-note" class="muted">Import CSV indisponible — prévu dans ING-01.1.</p>
   @if (error()) {
     <app-error-state
       [title]="error().startsWith('Accès refusé') ? 'Accès refusé' : 'Opération non aboutie'"
@@ -134,162 +135,28 @@
       </p>
     </section>
   }
-  @if (tab() === 'sources') {
-    <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources">
-      @if (sourcePage(); as page) {
-        <div class="kpis">
-          <app-dashboard-kpi-card
-            label="Sources API"
-            icon="data-acquisition"
-            tone="primary"
-            [showScope]="false"
-            [value]="page.counts.total"
-            temporalScope="État actuel"
-          /><app-dashboard-kpi-card
-            label="Sources actives"
-            icon="check"
-            tone="success"
-            [showScope]="false"
-            [value]="page.counts.active"
-            temporalScope="État actuel"
-          /><app-dashboard-kpi-card
-            label="Sources révoquées"
-            icon="lock"
-            tone="warning"
-            [showScope]="false"
-            [value]="page.counts.revoked"
-            temporalScope="État actuel"
-          />
-        </div>
-        <section class="surface">
-          <div class="section-header">
-            <h2>Sources API de {{ companyLabel() }}</h2>
-            @if (canManage()) {
-              <button
-                nbButton
-                status="primary"
-                class="action primary"
-                type="button"
-                [disabled]="busy()"
-                (click)="newSource()"
-              >
-                <app-icon name="plus" /> Créer une source
-              </button>
-            } @else {
-              <span class="badge muted">Consultation uniquement</span>
-            }
-          </div>
-          <form class="filters" (ngSubmit)="loadSources()">
-            <div>
-              <label for="ing-search">Rechercher une source</label
-              ><input
-                id="ing-search"
-                name="sourceSearch"
-                maxlength="100"
-                [(ngModel)]="search"
-                type="search"
-              />
-            </div>
-            <button nbButton class="action" status="basic" type="submit" [disabled]="busy()">
-              <app-icon name="eye" /> Rechercher
-            </button>
-          </form>
-          @if (page.items.length) {
-            <div class="table-scroll">
-              <table>
-                <caption class="sr-only">
-                  Sources API autorisées de l’entreprise
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Source</th>
-                    <th scope="col">Capteurs autorisés</th>
-                    <th scope="col">Origine déclarée</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (source of page.items; track source.id) {
-                    <tr>
-                      <td>
-                        <strong>{{ source.name }}</strong
-                        ><small>Créée le {{ formatTime(source.created_at) }}</small>
-                      </td>
-                      <td>
-                        {{ sensorLabels(source)
-                        }}<small>{{ source.mapping.length }} référence(s)</small>
-                      </td>
-                      <td>
-                        {{
-                          source.data_origin === 'synthetic_test'
-                            ? 'Synthétique (test)'
-                            : 'Externe déclarée'
-                        }}<small>Non qualifiée industriellement</small>
-                      </td>
-                      <td>
-                        <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
-                          source.state === 'ACTIVE' ? 'Active' : 'Révoquée'
-                        }}</span>
-                      </td>
-                      <td>
-                        <button
-                          nbButton
-                          status="basic"
-                          class="action compact"
-                          type="button"
-                          [disabled]="busy()"
-                          (click)="open(source)"
-                          [attr.aria-label]="'Consulter la source ' + source.name"
-                        >
-                          <app-icon name="eye" /> Consulter
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else {
-            <app-empty-state
-              title="Aucune source API"
-              message="Aucune source ne correspond aux filtres de cette entreprise."
-              icon="data-acquisition"
-            />
-          }
-          <div class="pagination" aria-label="Pagination des sources">
-            <span>{{ page.total }} source(s) · Page {{ page.page }} sur {{ page.pages || 1 }}</span
-            ><button
-              nbButton
-              class="action"
-              status="basic"
-              type="button"
-              [disabled]="busy() || page.page <= 1"
-              (click)="loadSources(page.page - 1)"
-            >
-              Précédente</button
-            ><button
-              nbButton
-              class="action"
-              status="basic"
-              type="button"
-              [disabled]="busy() || page.page >= page.pages"
-              (click)="loadSources(page.page + 1)"
-            >
-              Suivante
-            </button>
-          </div>
-        </section>
-      }
+  <ng-template #sourceCreation>
       @if (creating()) {
         <nb-card
           ><nb-card-body
-            ><h2 id="create-heading" tabindex="-1">Créer une source API</h2>
+            ><h2 id="create-heading" tabindex="-1">Créer une source d’ingestion</h2>
             <p>
-              Le mapping et les permissions techniques sont immuables après création. Une autre
+              Le mapping et le mode d’accès sont immuables après création. Une autre
               configuration exige une nouvelle source.
             </p>
             <form (ngSubmit)="create()" class="creation">
+              @if (tab() !== 'csv') {
+                <label for="ing-access-mode">Utilisation de la source</label>
+                <select id="ing-access-mode" name="accessMode" [ngModel]="creationMode()"
+                  (ngModelChange)="creationMode.set($event)">
+                  <option value="API_CSV">API et CSV — avec identité technique</option>
+                  <option value="CSV_ONLY">CSV uniquement — sans jeton API</option>
+                </select>
+              }
+              @if (creationMode() === 'CSV_ONLY') {
+                <p class="notice">Import CSV avec votre session professionnelle et vos autorisations serveur.
+                  Aucun jeton ni permission API n’est créé. Le mapping et les limites restent obligatoires.</p>
+              }
               <fieldset class="form-section">
                 <legend><app-icon name="profile" /> Identité de la source</legend>
                 <div class="grid">
@@ -431,6 +298,7 @@
                   conversion automatique.
                 </p>
               </fieldset>
+              @if (creationMode() === 'API_CSV') {
               <fieldset class="form-section">
                 <legend><app-icon name="lock" /> Permissions de l’identité technique</legend>
                 <nb-checkbox name="writePermission" [(ngModel)]="writePermission"
@@ -440,6 +308,7 @@
                   >Consulter ses reçus par API</nb-checkbox
                 >
               </fieldset>
+              }
               <fieldset class="form-section">
                 <legend><app-icon name="administration" /> Limites de la source</legend>
                 <div class="grid">
@@ -474,7 +343,7 @@
                   type="submit"
                   [disabled]="busy() || !mapping().length"
                 >
-                  <app-icon name="lock" /> Créer la source et générer le jeton</button
+                  <app-icon name="plus" /> {{ creationMode() === 'CSV_ONLY' ? 'Créer la source CSV' : 'Créer la source et générer le jeton' }}</button
                 ><button
                   nbButton
                   status="basic"
@@ -490,6 +359,155 @@
           </nb-card-body></nb-card
         >
       }
+  </ng-template>
+  @if (tab() === 'sources') {
+    <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources">
+      @if (sourcePage(); as page) {
+        <div class="kpis">
+          <app-dashboard-kpi-card
+            label="Sources d’ingestion"
+            icon="data-acquisition"
+            tone="primary"
+            [showScope]="false"
+            [value]="page.counts.total"
+            temporalScope="État actuel"
+          /><app-dashboard-kpi-card
+            label="Sources actives"
+            icon="check"
+            tone="success"
+            [showScope]="false"
+            [value]="page.counts.active"
+            temporalScope="État actuel"
+          /><app-dashboard-kpi-card
+            label="Sources révoquées"
+            icon="lock"
+            tone="warning"
+            [showScope]="false"
+            [value]="page.counts.revoked"
+            temporalScope="État actuel"
+          />
+        </div>
+        <section class="surface">
+          <div class="section-header">
+            <h2>Sources d’ingestion de {{ companyLabel() }}</h2>
+            @if (canManage()) {
+              <button
+                nbButton
+                status="primary"
+                class="action primary"
+                type="button"
+                [disabled]="busy()"
+                (click)="newSource()"
+              >
+                <app-icon name="plus" /> Créer une source
+              </button>
+            } @else {
+              <span class="badge muted">Consultation uniquement</span>
+            }
+          </div>
+          <form class="filters" (ngSubmit)="loadSources()">
+            <div>
+              <label for="ing-search">Rechercher une source</label
+              ><input
+                id="ing-search"
+                name="sourceSearch"
+                maxlength="100"
+                [(ngModel)]="search"
+                type="search"
+              />
+            </div>
+            <button nbButton class="action" status="basic" type="submit" [disabled]="busy()">
+              <app-icon name="eye" /> Rechercher
+            </button>
+          </form>
+          @if (page.items.length) {
+            <div class="table-scroll">
+              <table>
+                <caption class="sr-only">
+                  Sources d’ingestion autorisées de l’entreprise
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Capteurs autorisés</th>
+                    <th scope="col">Origine déclarée</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (source of page.items; track source.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ source.name }}</strong
+                        ><small>Créée le {{ formatTime(source.created_at) }}</small>
+                      </td>
+                      <td>
+                        {{ sensorLabels(source)
+                        }}<small>{{ source.mapping.length }} référence(s)</small>
+                      </td>
+                      <td>
+                        {{
+                          source.data_origin === 'synthetic_test'
+                            ? 'Synthétique (test)'
+                            : 'Externe déclarée'
+                        }}<small>Non qualifiée industriellement</small>
+                      </td>
+                      <td>
+                        <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
+                          source.state === 'ACTIVE' ? 'Active' : 'Révoquée'
+                        }}</span>
+                      </td>
+                      <td>
+                        <button
+                          nbButton
+                          status="basic"
+                          class="action compact"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="open(source)"
+                          [attr.aria-label]="'Consulter la source ' + source.name"
+                        >
+                          <app-icon name="eye" /> Consulter
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <app-empty-state
+              title="Aucune source d’ingestion"
+              message="Aucune source ne correspond aux filtres de cette entreprise."
+              icon="data-acquisition"
+            />
+          }
+          <div class="pagination" aria-label="Pagination des sources">
+            <span>{{ page.total }} source(s) · Page {{ page.page }} sur {{ page.pages || 1 }}</span
+            ><button
+              nbButton
+              class="action"
+              status="basic"
+              type="button"
+              [disabled]="busy() || page.page <= 1"
+              (click)="loadSources(page.page - 1)"
+            >
+              Précédente</button
+            ><button
+              nbButton
+              class="action"
+              status="basic"
+              type="button"
+              [disabled]="busy() || page.page >= page.pages"
+              (click)="loadSources(page.page + 1)"
+            >
+              Suivante
+            </button>
+          </div>
+        </section>
+      }
+      <ng-container [ngTemplateOutlet]="sourceCreation" />
       @if (detail(); as source) {
         <nb-card
           ><nb-card-body
@@ -513,11 +531,11 @@
                 <dd>{{ formatTime(source.created_at) }}</dd>
               </div>
               <div>
-                <dt>Version de l’identité</dt>
+                <dt>Version de la source</dt>
                 <dd>{{ source.version }}</dd>
               </div>
               <div>
-                <dt>Identifiant de connexion</dt>
+                <dt>Identifiant de la source</dt>
                 <dd>
                   <code>{{ source.id }}</code>
                 </dd>
@@ -605,9 +623,11 @@
                     <dt>Accès de l’identité technique</dt>
                     <dd>
                       <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
-                        source.state === 'REVOKED'
-                          ? 'Bloqués — source révoquée'
-                          : 'Actifs selon les permissions configurées'
+                        source.access_mode === 'CSV_ONLY'
+                          ? 'Non applicable — source CSV sans identité API'
+                          : source.state === 'REVOKED'
+                            ? 'Bloqués — source révoquée'
+                            : 'Actifs selon les permissions configurées'
                       }}</span>
                     </dd>
                   </div>
@@ -635,6 +655,7 @@
             </div>
             @if (canManage() && source.state === 'ACTIVE') {
               <div class="actions">
+                @if (source.access_mode !== 'CSV_ONLY') {
                 <button
                   nbButton
                   status="primary"
@@ -643,8 +664,9 @@
                   [disabled]="busy()"
                   (click)="ask('rotate')"
                 >
-                  <app-icon name="refresh" /> Renouveler le jeton</button
-                ><button
+                  <app-icon name="refresh" /> Renouveler le jeton</button>
+                }
+                <button
                   nbButton
                   status="danger"
                   class="action danger"
@@ -656,6 +678,10 @@
                 </button>
               </div>
             }
+            @if (source.access_mode === 'CSV_ONLY') {
+              <p class="notice"><app-icon name="data-acquisition" /> Source CSV uniquement :
+                aucun jeton API. L’import utilise les permissions de votre session professionnelle.</p>
+            } @else {
             <section class="api-connection" aria-labelledby="connection-heading">
               <h3 id="connection-heading">
                 <app-icon name="data-acquisition" /> Connexion à l’API
@@ -719,6 +745,7 @@
                 lors d’un rejeu. Aucun secret réel n’est inclus dans ces exemples.
               </p>
             </section>
+            }
           </nb-card-body></nb-card
         >
       }
@@ -727,17 +754,17 @@
   @if (tab() === 'history') {
     <section id="panel-history" role="tabpanel" aria-labelledby="tab-history">
       <section class="surface">
-        <h2>Historique des ingestions API</h2>
+        <h2>Historique des ingestions API et CSV</h2>
         <p class="notice history-notice">
           <app-icon name="reports" /><span
-            ><strong>Historique des lots API enregistrés.</strong> Seuls les lots réussis sont
+            ><strong>Historique des lots API et CSV enregistrés.</strong> Seuls les lots réussis sont
             persistés. Les refus et échecs ne constituent pas un journal durable et ne sont pas
             affichés ici.</span
           >
         </p>
         <form class="filters history-filters" (ngSubmit)="loadHistory()">
           <div>
-            <label for="ing-source-filter">Source API</label
+            <label for="ing-source-filter">Source d’ingestion</label
             ><select id="ing-source-filter" name="sourceFilter" [(ngModel)]="sourceFilter">
               <option value="">Toutes les sources accessibles</option>
               @for (source of sourceChoices(); track source.id) {
@@ -832,7 +859,11 @@
                   @for (batch of page.items; track batch.id) {
                     <tr>
                       <td>
-                        <strong>{{ batch.source_name }}</strong
+                        <strong
+                          >{{ batch.source_name
+                          }}<small>{{
+                            batch.channel === 'CSV' ? 'Import CSV' : 'API REST JSON'
+                          }}</small></strong
                         ><small>{{ batch.batch_key }}</small>
                       </td>
                       <td>{{ formatTime(batch.received_at) }}</td>
@@ -898,6 +929,9 @@
             ><h2 id="receipt-heading" tabindex="-1">Reçu de {{ result.source.name }}</h2>
             <div class="receipt-summary">
               <div class="summary-heading">
+                <span class="badge muted">{{
+                  result.receipt.provenance.channel === 'CSV' ? 'Import CSV' : 'API REST JSON'
+                }}</span>
                 <span class="badge"><app-icon name="check" /> Terminé</span
                 ><span class="badge muted">{{
                   result.receipt.provenance.declared_origin === 'synthetic_test'
@@ -1021,6 +1055,20 @@
           </nb-card-body></nb-card
         >
       }
+    </section>
+  }
+  @if (tab() === 'csv') {
+    <section id="panel-csv" role="tabpanel" aria-labelledby="tab-csv">
+      <ng-container [ngTemplateOutlet]="sourceCreation" />
+      <app-csv-import
+        [preferredSourceId]="createdCsvSourceId()"
+        (createSource)="newSource()"
+        [sources]="sourceChoices()"
+        [canImport]="canManage()"
+        [moreSources]="sourcesMore()"
+        (loadMore)="loadChoices(true)"
+        (openReceipt)="switchTab('history'); openReceipt($event)"
+      />
     </section>
   }
 </div>

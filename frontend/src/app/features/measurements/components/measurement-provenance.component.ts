@@ -52,7 +52,7 @@ type ProvenanceState =
           <dl>
             <div>
               <dt>Canal d’acquisition</dt>
-              <dd>API REST JSON</dd>
+              <dd>{{ p.channel === 'CSV' ? 'Import CSV' : 'API REST JSON' }}</dd>
             </div>
             <div>
               <dt>Source</dt>

@@ -1,0 +1,208 @@
+@use '../../../styles/tokens' as t;
+@use '../../../styles/actions' as actions;
+:host {
+  display: block;
+  min-width: 0;
+  color: t.$text-primary;
+}
+.csv-surface {
+  padding: t.$space-lg;
+  background: t.$surface-background;
+  border: 1px solid t.$border-color;
+  border-radius: t.$border-radius;
+}
+h2 {
+  display: flex;
+  gap: t.$space-sm;
+  align-items: center;
+  margin-top: 0;
+}
+.csv-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-md;
+}
+.csv-form > div {
+  min-width: 0;
+}
+#csv-source {
+  margin-block-end: t.$space-sm;
+}
+.csv-file {
+  grid-column: 1/-1;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: t.$space-sm;
+}
+select,
+input[type='file'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: t.$space-sm;
+  font: inherit;
+  background: t.$surface-background;
+  color: t.$text-primary;
+  border: 1px solid t.$text-secondary;
+  border-radius: t.$border-radius;
+}
+small,
+.help {
+  display: block;
+  color: t.$text-secondary;
+  line-height: 1.5;
+  margin-block: t.$space-sm;
+}
+button {
+  min-height: 2.75rem;
+  white-space: normal;
+  gap: t.$space-sm;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+.actions {
+  display: flex;
+  gap: t.$space-md;
+  flex-wrap: wrap;
+  margin-block: t.$space-md;
+}
+.mapping,
+.notice,
+.preview,
+.error,
+.success {
+  padding: t.$space-md;
+  border: 1px solid t.$border-color;
+  border-radius: t.$border-radius;
+  margin-block: t.$space-md;
+  overflow-wrap: anywhere;
+}
+.mapping {
+  background: t.$content-background;
+}
+.notice {
+  background: #edf3ff;
+  line-height: 1.5;
+}
+.error {
+  color: #8e2924;
+  background: #fce9e8;
+}
+.success {
+  color: #175b35;
+  background: #e7f4ed;
+}
+.table-scroll {
+  max-width: 100%;
+  overflow: auto;
+  margin-block: t.$space-md;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: t.$font-size-small;
+}
+th,
+td {
+  text-align: left;
+  padding: t.$space-sm;
+  border-bottom: 1px solid t.$border-color;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+th {
+  background: t.$content-background;
+}
+caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: t.$space-sm;
+}
+.confirm-choice {
+  display: flex;
+  align-items: center;
+  gap: t.$space-sm;
+  min-height: 2.75rem;
+}
+.confirm-choice label {
+  margin: 0;
+}
+.confirm-choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  accent-color: t.$navigation-active;
+}
+:is(input, select, button):focus-visible {
+  outline: 3px solid t.$navigation-active;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .csv-surface {
+    padding: t.$space-sm;
+  }
+  .csv-form {
+    grid-template-columns: 1fr;
+  }
+  .actions > * {
+    width: 100%;
+  }
+}
+
+// Reuse the validated action geometry: Nebular button themes are not emitted globally.
+button[nbButton] { @include actions.navigation-action; }
+button[nbButton].primary { @include actions.navigation-action(true); }
+button[nbButton]:disabled, button[nbButton].primary:disabled {
+  background: t.$content-background; border-color: t.$border-color;
+  color: t.$text-secondary; cursor: not-allowed;
+}
+
+// Reuse the existing ingestion badge tones and dashboard KPI component.
+.csv-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: t.$space-md;
+  margin-block: t.$space-md;
+}
+.file-picker, .feedback, .diagnostic-label {
+  display: flex;
+  align-items: center;
+  gap: t.$space-sm;
+}
+.file-picker { flex-wrap: wrap; overflow-wrap: anywhere; }
+.feedback { align-items: flex-start; }
+.warning {
+  color: #704c00;
+  background: #fff2d5;
+  padding: t.$space-md;
+  border: 1px solid #d8b65b;
+  border-radius: t.$border-radius;
+}
+.conflict { color: #704c00; }
+.badge {
+  display: inline-block;
+  background: #e7f4ed;
+  color: #175b35;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.badge.warning { background: #fff2d5; color: #704c00; border: 0; }
+.badge.revoked { background: #fce9e8; color: #8e2924; }
+.badge.muted { background: t.$content-background; color: t.$text-secondary; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

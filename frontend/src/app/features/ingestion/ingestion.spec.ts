@@ -125,8 +125,8 @@ describe('ING-01.2-B component and source confidentiality', () => {
     expect(text()).toContain('Température pompe');
     const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
     expect(tabs.length).toBe(3);
-    expect(tabs[2].disabled).toBe(true);
-    expect(text()).toContain('ING-01.1');
+    expect(tabs[2].disabled).toBe(false);
+    expect(tabs[2].textContent).toContain('Import CSV');
     expect(api.call.mock.calls.every((c: any[]) => c[2] === undefined)).toBe(true);
   });
   it('keeps the two Nebular permission controls checked, toggleable, focusable and disableable', async () => {
@@ -184,6 +184,49 @@ describe('ING-01.2-B component and source confidentiality', () => {
     expect(component.token()).toBe('');
     expect(text()).not.toContain(fakeToken);
     storage.mockRestore();
+  });
+
+  it('creates a CSV-only source from the CSV tab with the shared form and selects it after refresh', async () => {
+    const csvSource = { ...source, access_mode: 'CSV_ONLY', permissions: [] };
+    api.call.mockImplementation((path: string, _q: any, body: any) => {
+      if (path === 'sources' && body) return of({ source: csvSource, can_manage: true });
+      if (path === 'sources') return of({ ...page(), items: [csvSource] });
+      return of({ items: [], page: 1, pages: 0, total: 0 });
+    });
+    component.switchTab('csv');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.newSource();
+    fixture.detectChanges();
+    expect(component.tab()).toBe('csv');
+    expect(fixture.nativeElement.querySelector('#panel-csv #create-heading')).not.toBeNull();
+    expect(fixture.debugElement.queryAll(By.directive(NbCheckboxComponent))).toHaveLength(0);
+    expect(text()).not.toContain('Créer la source et générer le jeton');
+    component.name = 'CSV only';
+    component.mapping.set(source.mapping);
+    component.create();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const call = api.call.mock.calls.find((args: any[]) => args[0] === 'sources' && args[2]);
+    expect(call[2].access_mode).toBe('CSV_ONLY');
+    expect(call[2].permissions).toEqual([]);
+    expect(component.token()).toBe('');
+    expect(component.tab()).toBe('csv');
+    expect(fixture.nativeElement.querySelector('#csv-source').value).toBe(source.id);
+    expect(text()).toContain('sans identité technique ni jeton API');
+  });
+  it('never renders API connection or rotation for a CSV-only source', () => {
+    component.detail.set({ ...source, access_mode: 'CSV_ONLY', permissions: [] });
+    fixture.detectChanges();
+    expect(text()).not.toContain('Renouveler le jeton');
+    expect(fixture.nativeElement.querySelector('.api-connection')).toBeNull();
+    expect(text()).toContain('Source CSV uniquement');
+    expect(text()).toContain('Non applicable — source CSV sans identité API');
+    expect(text()).not.toContain('Actifs selon les permissions configurées');
+    component.ask('rotate');
+    component.act();
+    expect(api.call.mock.calls.some((args: any[]) => args[0].endsWith('/rotate'))).toBe(false);
   });
   it('requires confirmation for rotation and revocation, cancellation has no side effect', () => {
     component.open(source);

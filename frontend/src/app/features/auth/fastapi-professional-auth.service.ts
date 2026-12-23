@@ -2,6 +2,7 @@ import { authStartupTiming } from './auth-startup-timing';
 import { InterventionOperation, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { FetchBackend, HttpClient, HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { safeIngestionDetail } from '../ingestion/ingestion-diagnostics';
 import { catchError, defer, map, Observable, Subscription, take, throwError, throwIfEmpty, timeout } from 'rxjs';
 import {
   authExactKeys, authJsonRecord, B2B_BROWSER_BRIDGE, isApplicationSessionToken, parseProfessionalProfile,
@@ -302,12 +303,12 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
 
   ingestionManagement(sessionToken:string,companyId:number,method:'GET'|'POST',path:string,body?:unknown):Observable<unknown> {
     const read=/^\/api\/v1\/ingestion-management\/(?:catalogue|sources(?:\/[0-9a-f-]{36})?|batches(?:\/[0-9a-f-]{36})?|measurements\/[1-9]\d*\/provenance)(?:\?[^#]*)?$/.test(path);
-    const write=/^\/api\/v1\/ingestion-management\/sources(?:\/[0-9a-f-]{36}\/(?:rotate|revoke))?$/.test(path);
+    const write=/^\/api\/v1\/ingestion-management\/(?:sources(?:\/[0-9a-f-]{36}\/(?:rotate|revoke))?|csv\/(?:preview|confirm))$/.test(path);
     if (!Number.isSafeInteger(companyId)||companyId<=0||!(method==='GET'?read:method==='POST'&&write)) return throwError(()=>this.failure(403));
     return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(method,url,{
       body,headers:headers.set('X-Company-ID',String(companyId)),observe:'response',credentials:'omit',mode:'same-origin',
       redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
-    }).pipe(map(response=>{this.response(response,url,200);return response.body;})),true,true,true);
+    }).pipe(map(response=>{this.response(response,url,200);return response.body;})),true,true,true,true);
   }
 
   loadAccess(sessionToken: string, companyId: number): Observable<unknown> {
@@ -437,7 +438,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
 
   private request<T>(sessionToken: string, path: string,
       operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false, optionalFeature = false,
-      permissionAdministration = false): Observable<T> {
+      permissionAdministration = false, ingestion = false): Observable<T> {
     return defer(() => {
       const config = this.configuration();
       if (!this.ready() || !config) return throwError(() => this.failure(503));
@@ -450,6 +451,11 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
         if (!optionalFeature && status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.
+        if (ingestion) return throwError(() => new HttpErrorResponse({
+          status: [0,401,403,404,408,409,413,415,422,429,503].includes(status) ? status : 503,
+          statusText: 'INGESTION_REQUEST_FAILED',
+          error: safeIngestionDetail(status, error instanceof HttpErrorResponse ? error.error : undefined),
+        }));
         if (permissionAdministration) return throwError(() => new HttpErrorResponse({
           status: [0,401,403,404,409,412,422,428,503].includes(status) ? status : 503,
           statusText: 'PERMISSION_REQUEST_FAILED',
