@@ -30,7 +30,12 @@ from app.local_auth import LocalPasswordLogin
 
 
 def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None,
-                               provenance_verifier=None, permissions_management=False, platform_admin=False):
+                               provenance_verifier=None, permissions_management=False, platform_admin=False,
+                               ingestion=False, ingestion_management=False):
+    if type(ingestion_management) is not bool or ingestion_management and not ingestion:
+        raise ValueError('EXPLICIT_INGESTION_MANAGEMENT_REQUIRED')
+    if type(ingestion) is not bool:
+        raise ValueError('EXPLICIT_INGESTION_REQUIRED')
     if type(platform_admin) is not bool or platform_admin and not permissions_management:
         raise ValueError('EXPLICIT_PLATFORM_STORAGE_REQUIRED')
     if type(permissions_management) is not bool:
@@ -107,6 +112,34 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     from app.api.routes.analytics import create_analytics_router
     app.include_router(create_analytics_router(runtime=runtime, profile=profile))
 
+    if ingestion:
+        from app.ingestion_activation import qualify as qualify_ingestion
+        from app.services.ingestion import IngestionService
+        from app.api.routes.ingestion import create_ingestion_router
+        with sql.engine.connect() as connection:
+            qualify_ingestion(connection)
+        def ingestion_guard(candidate):
+            profile.check(candidate)
+            with candidate.engine.connect() as connection:
+                qualify_ingestion(connection)
+        service = IngestionService(sql=sql, guard=ingestion_guard)
+        app.state.ingestion_service = service
+        app.include_router(create_ingestion_router(service=service, profile=profile))
+
+    if ingestion_management:
+        from app.ingestion_activation import qualify_management
+        from app.services.ingestion_management import IngestionManagementService
+        from app.api.routes.ingestion_management import create_ingestion_management_router
+        with sql.engine.connect() as connection:
+            qualify_management(connection)
+        def management_guard(candidate):
+            profile.check(candidate)
+            with candidate.engine.connect() as connection:
+                qualify_management(connection)
+        management = IngestionManagementService(runtime, management_guard)
+        app.state.ingestion_management_service = management
+        app.include_router(create_ingestion_management_router(runtime=runtime,profile=profile,service=management))
+
     # Specific AUTH/ADMIN routes must precede the generic resource/id matcher.
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
 
@@ -139,7 +172,11 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         if business and request.method != 'GET' and not company_update:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
         analytics_path = request.method == 'GET' and path == '/api/v1/analytics'
-        if not analytics_path and not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        ingestion_path = ingestion and (request.method == 'POST' and path == '/api/v1/ingestion/batches'
+            or request.method == 'GET' and re.fullmatch(r'/api/v1/ingestion/batches/[0-9a-f-]{36}', path) is not None)
+        ingestion_path = ingestion_path or ingestion_management and (request.method=='GET' and re.fullmatch(r'/api/v1/ingestion-management/(?:catalogue|sources(?:/[0-9a-f-]{36})?|batches(?:/[0-9a-f-]{36})?|measurements/[1-9][0-9]*/provenance)',path) is not None
+            or request.method=='POST' and re.fullmatch(r'/api/v1/ingestion-management/sources(?:/[0-9a-f-]{36}/(?:rotate|revoke))?',path) is not None)
+        if not ingestion_path and not analytics_path and not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
@@ -161,7 +198,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
     def angular_page():
         return FileResponse(build / 'index.html')
 
-    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'maintenance', 'predictions', 'equipment-monitoring', 'alerts', 'analytics', 'predictive-insights', 'administration'):
+    for prefix in ('dashboard', 'companies', 'sites', 'equipments', 'sensors', 'measurements', 'data-acquisition', 'maintenance', 'predictions', 'equipment-monitoring', 'alerts', 'analytics', 'predictive-insights', 'administration'):
         app.add_api_route('/' + prefix, angular_page, methods=['GET'], include_in_schema=False)
         app.add_api_route('/' + prefix + '/{rest:path}', angular_page, methods=['GET'], include_in_schema=False)
 
