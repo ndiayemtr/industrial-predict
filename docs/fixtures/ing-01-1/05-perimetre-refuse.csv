@@ -1,0 +1,2 @@
+sensor_ref,observed_at,value,unit,quality
+capteur_non_autorise,2026-12-23T10:00:01.123456Z,42.125,°C,suspect

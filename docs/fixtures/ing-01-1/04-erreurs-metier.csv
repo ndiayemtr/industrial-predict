@@ -1,0 +1,4 @@
+sensor_ref,observed_at,value,unit,quality
+temperature,2026-12-23T10:00:01.123456Z,NaN,°C,suspect
+temperature,2026-12-23T10:00:02.123456,42.25,°C,estimated
+temperature,2026-12-23T10:00:01.123456Z,42.125,°C,inconnue

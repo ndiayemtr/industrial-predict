@@ -1,5 +1,50 @@
 # Q-MVP — bilan consolidé de qualification transversale
 
+## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
+
+**ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le
+23 décembre 2026 dans DEV, sur leur périmètre testé.**
+[Bilan officiel et consolidation](ing-01-1-consolidation.md).
+
+Les sept scénarios couvrent deux mesures, reçus/provenance, rejeu identique,
+conflits, erreurs métier, capteurs non autorisés, doublons et deux profils CSV.
+Les onze corrections FIX-01 sont validées dans cette portée. FIX-02 valide
+visuellement l’espacement local de 8 px entre le sélecteur et Créer une source,
+avec le token du design system, sans changement backend ou fonctionnel.
+La source initialement absente n’était pas encore créée par l’utilisateur ;
+aucun bug de création de source n’est confirmé.
+
+Preuves techniques antérieures conservées : 67 backend, 25 PostgreSQL de socle
+et 3 nouveaux tests PostgreSQL, 118 Angular ; 23 tests Acquisition revérifiés
+sans cumul. Ces résultats ne sont pas de nouveaux tests de consolidation.
+Bundle DEV conservé : main-4NV7QXJT.js, module chunk-GOYXKJ5L.js.
+Aucun test, build, redémarrage, accès SQL ou Computer Use supplémentaire pour
+consolider. ADMIN et les données DEV ne sont pas modifiés.
+
+Trois commits cohérents : backend/migration/tests, frontend/correctifs/tests,
+documentation/clôture ; intégration main exclusivement --ff-only, publication
+GitHub sans force-push, branche codex/ing-01-1-csv conservée.
+ING-01.2-A/B et ses correctifs restent clos dans leur périmètre antérieur ;
+Q-MVP-04 reste clos documentairement uniquement. Aucune nouvelle fonctionnalité.
+
+Q-MVP-03, Phase 14 et les états X01–X09 restent inchangés et ouverts dans
+leur qualification globale. Réserves ML, industrielles, performance, sécurité
+opérationnelle, accessibilité, responsive, concurrence et restauration/M12
+maintenues. Les sections de livraison ci-dessous constituent l’historique.
+
+## Historique — preuves techniques CSV avant clôture
+
+ING-01.1 est développé pour recette humaine sur le socle ING-01.2 :
+[rapport et procédure](ing-01-1-secure-csv-import.md). 64 tests backend, 25
+PostgreSQL isolés et 93 Angular réussis, campagnes non additionnées aux campagnes
+historiques ; aucune mesure DEV créée automatiquement. Aperçu sans DML, liaison
+de confirmation, isolation, concurrence/rollback et reçus/provenance CSV couverts.
+Le parcours visuel/fonctionnel authentifié CSV attend Matar NDIAYE et son mentor
+ChatGPT. Aucun Computer Use, aucune qualification physique ou globale X01–X09.
+Q-MVP-03, Phase 14, M12 et toutes les réserves ML, industrielles, opérationnelles,
+performance et restauration restent ouverts. ING-01.2 et ses correctifs clos,
+clôture documentaire Q-MVP-04 conservée ; ING-01.1 non clos et sans consolidation Git.
+
 ## Clôture ING-01.2 sur recette validée — 23 décembre 2026
 
 Matar NDIAYE avec son mentor ChatGPT valide ING-01.2-A/B et FIX-01/FIX-02 sur

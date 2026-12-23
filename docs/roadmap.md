@@ -1,5 +1,54 @@
 # Industrial Predict AI - Roadmap
 
+## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
+
+**ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le
+23 décembre 2026 dans DEV, sur leur périmètre testé.**
+[Bilan officiel et consolidation](ing-01-1-consolidation.md).
+
+Les sept scénarios couvrent deux mesures, reçus/provenance, rejeu identique,
+conflits, erreurs métier, capteurs non autorisés, doublons et deux profils CSV.
+Les onze corrections FIX-01 sont validées dans cette portée. FIX-02 valide
+visuellement l’espacement local de 8 px entre le sélecteur et Créer une source,
+avec le token du design system, sans changement backend ou fonctionnel.
+La source initialement absente n’était pas encore créée par l’utilisateur ;
+aucun bug de création de source n’est confirmé.
+
+Preuves techniques antérieures conservées : 67 backend, 25 PostgreSQL de socle
+et 3 nouveaux tests PostgreSQL, 118 Angular ; 23 tests Acquisition revérifiés
+sans cumul. Ces résultats ne sont pas de nouveaux tests de consolidation.
+Bundle DEV conservé : main-4NV7QXJT.js, module chunk-GOYXKJ5L.js.
+Aucun test, build, redémarrage, accès SQL ou Computer Use supplémentaire pour
+consolider. ADMIN et les données DEV ne sont pas modifiés.
+
+Trois commits cohérents : backend/migration/tests, frontend/correctifs/tests,
+documentation/clôture ; intégration main exclusivement --ff-only, publication
+GitHub sans force-push, branche codex/ing-01-1-csv conservée.
+ING-01.2-A/B et ses correctifs restent clos dans leur périmètre antérieur ;
+Q-MVP-04 reste clos documentairement uniquement. Aucune nouvelle fonctionnalité.
+
+Q-MVP-03, Phase 14 et les états X01–X09 restent inchangés et ouverts dans
+leur qualification globale. Réserves ML, industrielles, performance, sécurité
+opérationnelle, accessibilité, responsive, concurrence et restauration/M12
+maintenues. Les sections de livraison ci-dessous constituent l’historique.
+
+## Historique — développement initial ING-01.1 CSV avant validation
+
+Priorité ING-01.1 engagée depuis main `008055e2`, sur `codex/ing-01-1-csv`.
+Backend/adaptateur commun, aperçu et confirmation contrôlée, onglet Angular et
+styles livrés ensemble. 64 tests backend, 25 PostgreSQL isolés et 93 Angular
+réussis. [Fonctionnalités, limites, DEV et recette](ing-01-1-secure-csv-import.md).
+Build final publié en DEV : main-W4DVMYZY.js, empreintes HTTPS conformes et
+contrôles d'accès CSV vérifiés ; rendu et parcours positifs à recetter humainement.
+Pas de nouvelle table/migration ou infrastructure ; pas d'admission automatique
+de données DEV. Attendre la recette humaine avant clôture/consolidation Git.
+
+ING-01.2-A/B, FIX-01/FIX-02 restent clos sur leur périmètre ; Q-MVP-04 clos
+documentairement. Après recette ING-01.1 : qualification globale d'acquisition
+X01–X09 toujours ouverte, puis ING-01.3 selon les besoins du pilote, non commencé.
+Q-MVP-03, Phase 14 et toutes les réserves ML, industrielles, sécurité opérationnelle,
+performance et restauration restent ouverts. Les bilans ci-dessous sont historiques.
+
 ## ING-01.2 — clos ; priorité suivante ING-01.1
 
 Les volets A/backend, B/Angular, FIX-01 et FIX-02 sont validés par Matar NDIAYE

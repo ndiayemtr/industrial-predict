@@ -1,5 +1,49 @@
 # Q-MVP — matrice d’acceptation consolidée
 
+## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
+
+**ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le
+23 décembre 2026 dans DEV, sur leur périmètre testé.**
+[Bilan officiel et consolidation](ing-01-1-consolidation.md).
+
+Les sept scénarios couvrent deux mesures, reçus/provenance, rejeu identique,
+conflits, erreurs métier, capteurs non autorisés, doublons et deux profils CSV.
+Les onze corrections FIX-01 sont validées dans cette portée. FIX-02 valide
+visuellement l’espacement local de 8 px entre le sélecteur et Créer une source,
+avec le token du design system, sans changement backend ou fonctionnel.
+La source initialement absente n’était pas encore créée par l’utilisateur ;
+aucun bug de création de source n’est confirmé.
+
+Preuves techniques antérieures conservées : 67 backend, 25 PostgreSQL de socle
+et 3 nouveaux tests PostgreSQL, 118 Angular ; 23 tests Acquisition revérifiés
+sans cumul. Ces résultats ne sont pas de nouveaux tests de consolidation.
+Bundle DEV conservé : main-4NV7QXJT.js, module chunk-GOYXKJ5L.js.
+Aucun test, build, redémarrage, accès SQL ou Computer Use supplémentaire pour
+consolider. ADMIN et les données DEV ne sont pas modifiés.
+
+Trois commits cohérents : backend/migration/tests, frontend/correctifs/tests,
+documentation/clôture ; intégration main exclusivement --ff-only, publication
+GitHub sans force-push, branche codex/ing-01-1-csv conservée.
+ING-01.2-A/B et ses correctifs restent clos dans leur périmètre antérieur ;
+Q-MVP-04 reste clos documentairement uniquement. Aucune nouvelle fonctionnalité.
+
+Q-MVP-03, Phase 14 et les états X01–X09 restent inchangés et ouverts dans
+leur qualification globale. Réserves ML, industrielles, performance, sécurité
+opérationnelle, accessibilité, responsive, concurrence et restauration/M12
+maintenues. Les sections de livraison ci-dessous constituent l’historique.
+
+## Historique — complément technique ING-01.1 avant validation
+
+Le [CSV intégré](ing-01-1-secure-csv-import.md) apporte des preuves ciblées :
+64 tests backend, 25 PostgreSQL isolés et 93 Angular réussis, sans cumul des
+campagnes répétées. Parsing strict, mapping/limites (X03–X05), contexte/session/
+source et confirmations (X01–X02/X09), doublons/conflits/concurrence/rollback
+(X06–X07), reçu et lecture/provenance communes (X08) couverts dans les scénarios
+testés. Aucune recette CSV humaine acquise à ce stade, aucun fichier admis
+automatiquement dans DEV. **Tous les critères X01–X09 restent ouverts** pour
+leur qualification globale ; la clôture ING-01.2 et ses preuves sont préservées.
+Q-MVP-03, Phase 14 et les réserves ML/industrie/sécurité/restauration sont maintenus.
+
 ## Clôture fonctionnelle ING-01.2 — 23 décembre 2026
 
 ING-01.2-A/B, FIX-01 et FIX-02 : **CLOS sur les scénarios humains validés** par
