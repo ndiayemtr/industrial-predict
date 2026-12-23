@@ -1,5 +1,64 @@
 # Q-MVP — bilan consolidé de qualification transversale
 
+## Clôture ING-01.2 sur recette validée — 23 décembre 2026
+
+Matar NDIAYE avec son mentor ChatGPT valide ING-01.2-A/B et FIX-01/FIX-02 sur
+leurs scénarios réalisés les 22 et 23 décembre 2026. [Preuves humaines détaillées](ing-01-2-consolidation.md) :
+admissions/rejeux/reçus/conflits 201/200/200/409, mesures 42/43 entreprise 2 et
+capteur 5, révocation puis 401, conservation ; gestion Angular, provenance et
+navigation bidirectionnelle, masquage/copie du jeton, confirmations et coches.
+Source ING012 FIX FINAL créée/révoquée sans nouvelle mesure ; état humain final
+3 sources, 0 active, 3 révoquées. Ces volets sont clos dans cette portée.
+
+Preuves techniques historiques distinctes et non cumulées : A (74 backend,
+11 PostgreSQL isolés), B (74/17/93 Angular), FIX-01 (74/19/174 Angular), FIX-02
+(21 Angular), builds/publications alors obtenus. Aucun nouveau test, build,
+SQL, migration ou redémarrage pendant la consolidation. Aucun contrôle navigateur
+par Codex. Le détail X01–X09 est actualisé dans la [matrice](q-mvp-acceptance-matrix.md)
+avec preuves ciblées et compléments restant à qualifier, sans clôture globale.
+
+Q-MVP-03, Phase 14, M12/restauration et toutes les réserves ML, industrielles,
+sécurité opérationnelle et performance restent ouverts. Aucun GO client/pilote,
+certificat d'accessibilité/responsive ou validation des profils non vérifiés.
+Q-MVP-04 conserve sa clôture documentaire ; ING-01.1 est la priorité suivante,
+sans démarrage. Les états d'attente ci-dessous décrivent les campagnes antérieures.
+
+## Actualisation ING-01.2-A/B et FIX-01 — 22 décembre 2026
+
+Validation humaine ING-01.2-A/B déclarée par Matar NDIAYE pour les parcours
+effectués, dont la source ING012 TEST ANGULAR, mesure 43 et reçu d'origine,
+rotation, ingestion 201/200/200/409 et révocation Angular puis refus 401 avec
+admitted=0 et conservation des preuves. [Rapport FIX-01](ing-01-2-fix-01-ui-traceability.md).
+Les 27 améliorations UI/traçabilité sont implémentées avec 74 tests backend,
+19 PostgreSQL isolés et 174 Angular réussis et build local-auth réussi.
+Ces campagnes ne s'ajoutent pas aux précédentes et ne remplacent pas la
+recette humaine du correctif. Aucun nouveau jeu de données DEV créé.
+Consolidation Git différée ; Q-MVP-03, Phase 14, qualification globale X01–X09,
+M12/restauration et toutes les réserves ML, industrielles et performance restent
+ouverts. Les bilans suivants conservent leur portée historique.
+
+## Complément antérieur ING-01.2-B — interface en attente de recette
+
+Matar NDIAYE déclare le backend ING-01.2 validé humainement ; cet acquis est
+préservé. [ING-01.2-B](ing-01-2-b-source-management.md) ajoute les sources API
+et l’historique Angular, avec preuves ciblées 74 backend, 17 PostgreSQL isolés,
+93 Angular et build réussi, sans recette visuelle/fonctionnelle acquise pour
+cette interface. Campagnes non cumulées aux résultats historiques ci-dessous.
+Consolidation différée, aucun commit/merge/push ; Q-MVP-03, Phase 14, X01–X09
+et M12/restauration restent ouverts avec toutes les réserves ML et industrielles.
+
+## Complément ING-01.2 — développement autorisé après Q-MVP-04
+
+Le [rapport ING-01.2](ing-01-2-automated-ingestion.md) décrit la verticale
+d’admission JSON, les 74 tests ciblés et 11 tests PostgreSQL isolés réussis,
+la migration additive, l’état DEV et la recette humaine attendue. Ces campagnes
+ne s’additionnent pas aux résultats transversaux historiques ci-dessous.
+Le cadrage Q-MVP-04 demeure clôturé uniquement sur son périmètre documentaire.
+ING-01.2 reste ouvert avant validation humaine ; X01–X09 restent ouverts pour
+la qualification d’acquisition. Aucun GO industriel, clôture Q-MVP-03/Phase 14,
+levée de réserve ML/restauration ou consolidation Git n’est déduit des tests.
+Le bilan daté et ses réserves sont conservés intégralement ci-dessous.
+
 ## Décision humaine reçue le 22 décembre 2026
 
 Les recettes humaines Q-MVP-03, FIX-01 T01 à T07 et FIX-02 P01 à P04 sont
@@ -97,6 +156,11 @@ effective obligatoire avant pilote persistant, limites historiques PostgreSQL
 et concurrence, couverture humaine multi-comptes et accessibilité non exhaustive,
 et restauration Google non qualifiée restent conservées.
 
-Prochaine mission à autoriser séparément — Q-MVP-04, admission externe sécurisée.
-Elle n’est pas commencée. La restauration effective relève d’une autorisation
-spécifique. Aucune qualification industrielle ou clôture globale de Phase 14.
+Suite actualisée le 22 décembre 2026 : [Q-MVP-04](q-mvp-04-ingestion-framing.md)
+validé humainement par Matar NDIAYE, avec son mentor ChatGPT, et clôturé sur son
+seul périmètre documentaire. Aucun développement ou canal d’acquisition livré ;
+X01–X09 restent NON EXÉCUTÉ. Prochaine priorité : ING-01.2, socle commun et API
+d’ingestion automatisée, mission à valider ; puis ING-01.1 CSV, qualification
+X01–X09 et ING-01.3 selon les besoins du pilote. La restauration effective relève
+d’une autorisation spécifique. Q-MVP-03 et Phase 14 restent ouverts ; toutes les
+réserves ML, industrielles et de restauration sont conservées.

@@ -1,5 +1,192 @@
 # Industrial Predict AI - Project Status
 
+## ING-01.2 — clôture officielle sur le périmètre validé, 23 décembre 2026
+
+**ING-01.2-A, ING-01.2-B, FIX-01 et FIX-02 sont clos sur leur périmètre de
+recette**, validé par Matar NDIAYE avec son mentor ChatGPT les 22 et 23 décembre
+2026. [Bilan officiel, preuves humaines et consolidation](ing-01-2-consolidation.md).
+Mesures synthétiques 42 et 43 (capteur 5, entreprise 2), reçus, rejeux/conflit,
+rotation/révocation et persistance validés ; gestion Angular, harmonisation,
+jeton masqué/copie/révélation temporaire, confirmations et cases corrigées validés.
+Source ING012 FIX FINAL créée puis révoquée sans nouvelle mesure ; état final
+déclaré humainement : **3 sources, 0 active, 3 révoquées**, sans nouvelle lecture SQL.
+
+Consolidation Git autorisée en cinq commits, intégration main exclusivement
+`--ff-only`, publication sans force-push, branche `codex/ing-01-2` conservée.
+Aucun nouveau développement, test, build, SQL, migration ou redémarrage DEV.
+Bundle conservé : **main-YYGNFJ3Z.js** ; ADMIN et PostgreSQL préservés.
+
+**Priorité suivante : ING-01.1 — Importation CSV sécurisée**, non commencée.
+Q-MVP-04 reste clos uniquement documentairement. **Q-MVP-03, Phase 14 et X01–X09
+restent ouverts** ; preuves ciblées disponibles, aucune qualification globale
+d'acquisition ou industrielle acquise. Toutes les réserves ML, sécurité
+opérationnelle, performance, profils non vérifiés et restauration/M12 restent
+maintenues ; aucune qualification exhaustive d'accessibilité ou de responsive.
+Les bilans d'attente de recette ci-dessous sont historiques et remplacés par
+cette décision uniquement pour les périmètres effectivement validés.
+
+## ING-01.2-FIX-02 — cases à cocher corrigées, recette finale attendue
+
+Le retour humain du 23 décembre 2026 valide page principale/KPI, sources
+révoquées, historique, reçu, provenance et navigation bidirectionnelle vers la
+mesure 43. Ces parcours sont préservés. Le défaut des coches géantes provient
+des styles Nebular Checkbox/Icon et de masquage natif absents du thème émis.
+[Correction ciblée, preuves et recette FIX-02](ing-01-2-fix-02-checkbox-css.md).
+
+Styles officiels émis uniquement sous `app-ingestion .form-section`, carré
+1,25 rem, icône 50 %, SVG contenu. 21 tests Angular ciblés réussis et build réussi ;
+CSS hors périmètre inchangé après comparaison. Publication DEV statique :
+`main-YYGNFJ3Z.js`, `styles-VW5DPP54.css`, empreintes servies vérifiées par HTTPS,
+health/local/plateforme 200. Aucun backend modifié/redémarré, SQL, migration,
+action Docker ou donnée de recette. ADMIN préservé ; aucune consolidation Git.
+Recette finale humaine attendue ; toutes les réserves et Q-MVP-03/Phase 14 restent
+ouverts. Les bilans suivants sont historiques.
+
+## ING-01.2-FIX-01 — harmonisation et provenance, recette humaine attendue
+
+Le 22 décembre 2026, Matar NDIAYE déclare **ING-01.2-A et ING-01.2-B validés
+humainement sur les parcours réalisés** : source ING012 TEST ANGULAR,
+201/200/200/409, lot `9c88cbe5-5cf5-4501-bf68-9d077254acbf`, mesure 43
+(entreprise 2, capteur 5, 42.125 °C suspect, synthetic_test/NOT_QUALIFIED),
+navigation, révocation Angular puis 401/admitted=0, preuves conservées.
+Ces acquis sont distincts de la recette du correctif suivant.
+
+Les **27 améliorations FIX-01** sont implémentées : UI/SCSS locaux, KPI et
+formulaires, limites exactes, permissions historiques des sources révoquées,
+connexion API copiable sans secret, jeton masqué/révélation temporaire,
+historique/reçus/confirmations harmonisés et provenance en lecture seule dans
+le détail d'une mesure avec lien vers le reçu original. Nouvelle lecture serveur
+contrôlée par entreprise, sans migration, grant ou écriture métier ajoutés.
+
+Contrôles ciblés : **74 backend**, **19 PostgreSQL isolés**, **174 Angular**
+réussis ; deux cas d'assemblage revérifiés sans cumul, build local-auth réussi.
+[Bilan des 27 points, empreintes DEV et recette](ing-01-2-fix-01-ui-traceability.md).
+DEV publié et vérifié : PID 26776, `main-LZPIZCZU.js`, health/local/plateforme
+200, nouvelles routes protégées 401 sans session, écritures génériques 403.
+Empreintes de l'entrée et des modules Acquisition/Provenance conformes par HTTPS,
+96 ressources du candidat contrôlées ; aucune migration FIX-01.
+Aucune nouvelle source ou mesure de recette créée automatiquement. ADMIN préservé.
+Consolidation finale différée : recette FIX-01 exclusivement humaine, aucun
+Computer Use, commit, merge ou push. Q-MVP-03, Phase 14, X01–X09 et toutes les
+réserves ML, industrielles, performance et M12/restauration restent ouverts.
+ING-01.1 et ING-01.3 non commencés ; Q-MVP-04 clos uniquement documentairement.
+Les bilans ci-dessous conservent leur état historique avant cette validation.
+
+## Bilan antérieur ING-01.2-B — gestion des sources API et historique Angular
+
+Le backend ING-01.2 a été déclaré validé humainement par Matar NDIAYE ; ses
+développements, preuves et validations sont préservés. La consolidation est
+différée jusqu’à livraison/validation de cette extension sur `codex/ing-01-2`.
+
+Livré : menu **Acquisition de données**, onglets **Sources API** et
+**Historique des ingestions** fonctionnels ; **Import CSV — À venir** désactivé.
+Noms d’entreprises/actifs, mapping immuable, secrets à affichage unique sans
+stockage navigateur, confirmations, reçus/provenance/qualités et liens vers
+les mesures. États et SCSS locaux fondés sur le design system existant.
+
+Nouveaux endpoints professionnels sous `/api/v1/ingestion-management`, session,
+permissions cumulées et entreprise vérifiées côté serveur. Writer SQL limité,
+aucune connexion ou commande opérateur exposée ; aucun grant utilisateur ajouté.
+Source/secret gérés par les règles ING-01.2 réutilisées, recontrôle avant commit,
+précondition de version après verrouillage, indépendance du canal technique
+et blocage générique préservés. Migration ing_0002_management additive.
+
+Preuves : 74 tests backend ciblés, 17 PostgreSQL isolés (dont 11 acquis
+revérifiés), 93 Angular réussis ; deux tests d’assemblage finaux revérifiés
+sans cumul. Build local-auth réussi, initial 775,34 kB et module Acquisition
+différé 50,50 kB ; aucun objectif de performance humaine déduit de ces tailles.
+Répétition de migration avec rollback réussie avant application.
+
+Publication finale DEV vérifiée : FastAPI PID 21608, health/local/plateforme 200,
+entrée main-CPEG5JAQ.js et module Acquisition chunk-XIYGDHXO.js conformes par HTTPS.
+Routes de gestion sans session 401, écriture générique 403, Google 503 attendu.
+Migration appliquée, PostgreSQL et ADMIN préservés ; aucune nouvelle donnée de
+recette créée automatiquement. Un premier retour applicatif après détection du
+refus 503 au lieu de 401 est documenté ; défaut corrigé et reprise finale réussie.
+
+[Fichiers, contrats, état DEV et procédure de recette](ing-01-2-b-source-management.md).
+Pas de journal durable des refus, de purge, d’édition de mapping, de CSV ou
+de connecteur ajouté. Aucun test visuel ou résultat humain de cette UI acquis.
+ING-01.2-B, Q-MVP-03 et Phase 14 restent ouverts ; X01–X09 ne sont pas déclarés
+globalement qualifiés. Réserves ML/industrielles, PostgreSQL historiques,
+performance, multi-comptes/accessibilité et M12/restauration conservées.
+ADMIN préservé ; aucun commit, merge ou push avant validation humaine.
+
+## ING-01.2 — livraison technique, validation humaine attendue
+
+Développement autorisé après Q-MVP-04. Branche `codex/ing-01-2`, base
+`a28566a6c5a6e5918d9fab724737b288ce6cb54a`, sans commit/merge/push. Le diff
+documentaire Q-MVP-04 est préservé, son état daté est conservé ci-dessous.
+
+Verticale implémentée : source et identité technique → lot JSON → contrôles
+stricts/entreprise/capteurs → transaction atomique → Measurement/provenance →
+reçu → lecture métier existante. Provisionnement/rotation/révocation opérateur
+sans SQL manuel, secret aléatoire conservé uniquement sous forme de condensat,
+permissions techniques explicites, aucun grant automatique aux comptes humains.
+Écritures génériques toujours fermées, aucune création implicite ou mutation
+d’historique, aucun calcul ML déclenché. Aucune interface Angular ou CSV/connecteur.
+
+**74 tests ciblés réussis** (contrats, HTTP, assemblage et régressions de routes),
+**11 tests PostgreSQL réussis** en schéma jetable avec séquences locales :
+isolation, révocation/rotation, idempotence/collisions, attente de verrou observée,
+atomicité/rollback, provenance et lecture métier. Campagnes intermédiaires non
+cumulées ; avertissements et erreurs initiales de harnais documentés sans effacement.
+Migration DEV additive `ing_0001_admission`, registre indépendant, répétée avec
+rollback et qualification avant application. Pas de migration AUTH/RBAC ou build Angular.
+
+Le [rapport ING-01.2](ing-01-2-automated-ingestion.md) détaille contrats, fichiers,
+résultats, état DEV, procédure opérateur et scénario humain. Limites explicites :
+pas de journal durable des refus, mapping immuable par source, quota des lots
+réussis uniquement, retain_until minimal sans purge automatique des preuves.
+Les contrôles techniques ne valent pas recette humaine ou qualification industrielle.
+
+DEV : canal dédié activé sur le lanceur existant, migration appliquée et qualifiée,
+FastAPI PID 28176, health/local/plateforme 200 ; Google 503 attendu. Bundle
+main-VU45WG75.js, PostgreSQL et ADMIN conservés. Une source synthetic_test limitée
+au capteur 5/entreprise 2 est préparée, secret initial ni affiché ni conservé :
+rotation privée avant recette. Aucune mesure DEV admise par les contrôles techniques.
+Premier contrôle d’inventaire non normalisé : retour applicatif, puis reprise
+avec comparaison normalisée réussie ; incident détaillé dans le rapport.
+
+ING-01.2 attend la recette et validation de Matar NDIAYE avant consolidation.
+X01–X09 restent ouverts malgré les preuves techniques ciblées ; leur campagne
+globale d’acquisition reste distincte. Q-MVP-03 et Phase 14 restent ouverts.
+Toutes les réserves ML/industrielles, PostgreSQL/concurrence historiques,
+performance, accessibilité, multi-comptes et restauration sont préservées,
+dont M12 obligatoire avant pilote persistant. ADMIN préservé.
+
+## Q-MVP-04 — clôture documentaire validée le 22 décembre 2026
+
+**Matar NDIAYE, avec son mentor ChatGPT**, a validé humainement le cadrage et
+les arbitrages. Le [rapport Q-MVP-04](q-mvp-04-ingestion-framing.md) consigne
+l’existant consulté, les décisions, contrats, risques, critères et la proposition
+verticale ING-01.2. Référence : main, a28566a6c5a6e5918d9fab724737b288ce6cb54a.
+
+Décisions : socle FastAPI/PostgreSQL ; sources, lots et lignes additifs ; référentiel
+et Measurement réutilisés ; lots bornés atomiques ; validation stricte, isolation,
+provenance, traçabilité, idempotence ; identités techniques révocables et permissions
+explicites ; aucun écrasement ni création implicite ; fuseau obligatoire et UTC ;
+qualités dégradées conservées ; pas de conservation permanente des fichiers bruts
+par défaut ; volume, fréquence et conservation configurables.
+
+Sans event_id CSV, référence déterministe source/capteur/instant UTC, indépendante
+du fichier et de son ordre. Toute collision avec une mesure historique sans
+provenance d’ingestion est refusée, même apparemment identique ; aucune attribution
+ou modification rétroactive. Les garanties concurrentes restent à implémenter
+et démontrer sur PostgreSQL isolé.
+
+Ordre validé, identifiants conservés : **ING-01.2 — socle et API automatisée**,
+puis **ING-01.1 — CSV**, qualification **X01–X09**, puis **ING-01.3 — SCADA,
+OPC UA, MQTT, Modbus et IoT** selon le pilote. ING-01.2 est la prochaine priorité ;
+sa mission de développement reste à valider. Tous les développements sont non commencés.
+
+Clôture de Q-MVP-04 sur son **seul périmètre documentaire**, sans qualification
+d’acquisition : X01–X09 restent NON EXÉCUTÉ. Aucun test, build, accès SQL,
+migration, Computer Use, changement DEV/ADMIN, commit ou push dans cette mission.
+Q-MVP-03 et Phase 14 restent ouverts ; aucun GO global MVP/client/industriel.
+Réserves ML, industrielles, performance, PostgreSQL et restauration conservées,
+dont M12 obligatoire avant pilote persistant. L’historique ci-dessous reste daté.
+
 ## Phase 14 — qualification transversale acceptée avec réserves
 
 Les recettes humaines Q-MVP-03, FIX-01 T01 à T07 et FIX-02 P01 à P04 sont
@@ -32,8 +219,9 @@ effective obligatoire avant pilote persistant, limites historiques PostgreSQL
 et concurrence, couverture humaine multi-comptes et accessibilité non exhaustive,
 et restauration Google non qualifiée restent conservées.
 
-Suite à autoriser séparément — Q-MVP-04, acquisition externe sécurisée. Aucun
-développement Q-MVP-04 engagé. Les priorités et attentes des sections suivantes
+Suite actualisée le 22 décembre 2026 — cadrage Q-MVP-04 clôturé sur son seul
+périmètre documentaire ; ING-01.2 est la prochaine priorité, mission à valider.
+Aucun développement engagé. Les priorités et attentes des sections suivantes
 restent leur historique daté. Aucun redémarrage DEV, test ou build pour cette
 consolidation Git, prévue par commits distincts, ff-only et publication sans force.
 
