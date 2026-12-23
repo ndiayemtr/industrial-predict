@@ -300,6 +300,16 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     })), true, true); // A failed business read does not invalidate authentication readiness.
   }
 
+  ingestionManagement(sessionToken:string,companyId:number,method:'GET'|'POST',path:string,body?:unknown):Observable<unknown> {
+    const read=/^\/api\/v1\/ingestion-management\/(?:catalogue|sources(?:\/[0-9a-f-]{36})?|batches(?:\/[0-9a-f-]{36})?|measurements\/[1-9]\d*\/provenance)(?:\?[^#]*)?$/.test(path);
+    const write=/^\/api\/v1\/ingestion-management\/sources(?:\/[0-9a-f-]{36}\/(?:rotate|revoke))?$/.test(path);
+    if (!Number.isSafeInteger(companyId)||companyId<=0||!(method==='GET'?read:method==='POST'&&write)) return throwError(()=>this.failure(403));
+    return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(method,url,{
+      body,headers:headers.set('X-Company-ID',String(companyId)),observe:'response',credentials:'omit',mode:'same-origin',
+      redirect:'error',cache:'no-store',referrer:new URL(url).origin+'/',referrerPolicy:'same-origin',transferCache:false,
+    }).pipe(map(response=>{this.response(response,url,200);return response.body;})),true,true,true);
+  }
+
   loadAccess(sessionToken: string, companyId: number): Observable<unknown> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0) return throwError(() => this.failure(403));
     return this.request(sessionToken, '/api/v1/auth/access', (url, headers) => this.http.get<unknown>(url, {

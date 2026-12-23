@@ -10,6 +10,7 @@ export const WORKSPACE_PERMISSIONS: Record<string, string> = {
   alerts: 'assets:read',
   analytics: 'assets:read',
   'predictive-insights': 'assets:read',
+  'data-acquisition': 'measurements:read',
 };
 
 export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => {
@@ -32,15 +33,16 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
   }
   const requested = tree.queryParamMap.getAll('company_id');
   if (requested.length > 1 || (requested.length === 1 && (!/^[1-9]\d*$/.test(requested[0])
-    || !Number.isSafeInteger(Number(requested[0])) || !(segments[0] === 'predictions'
+    || !Number.isSafeInteger(Number(requested[0])) || !(['predictions','data-acquisition'].includes(segments[0])
       ? auth.selectAccessCompany(Number(requested[0])) : auth.selectCompany(Number(requested[0])))))) {
     return router.createUrlTree(['/acces-refuse']);
   }
-  const company = segments[0] === 'predictions' ? auth.accessCompany() : auth.activeCompany();
+  const company = ['predictions','data-acquisition'].includes(segments[0]) ? auth.accessCompany() : auth.activeCompany();
   if (segments[0] === 'companies' && segments.length === 3 && segments[2] === 'edit'
     && /^[1-9]\d*$/.test(segments[1]) && company?.permissions.includes('companies:read')
     && auth.canUpdateCompany(Number(segments[1]))) return true;
   const permission = WORKSPACE_PERMISSIONS[segments[0]];
+  if(segments[0]==='data-acquisition'&&!(['companies:read','assets:read','measurements:read'] as const).every(p=>company?.permissions.includes(p)))return router.createUrlTree(['/acces-refuse']);
   if (segments[0] === 'analytics' && !(['companies:read','assets:read','measurements:read','predictions:read'] as const).every(p=>company?.permissions.includes(p))) return router.createUrlTree(['/acces-refuse']);
   if (['equipment-monitoring', 'alerts', 'predictive-insights'].includes(segments[0]) && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
     .every(p => company?.permissions.includes(p))) return router.createUrlTree(['/acces-refuse']);

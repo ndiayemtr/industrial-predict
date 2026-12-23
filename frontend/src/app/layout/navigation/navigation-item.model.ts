@@ -9,6 +9,7 @@ export type NavigationItemId =
   | 'predictive-insights'
   | 'sensors'
   | 'measurements'
+  | 'data-acquisition'
   | 'maintenance'
   | 'predictions'
   | 'recommendations'

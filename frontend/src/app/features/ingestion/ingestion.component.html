@@ -1,0 +1,1078 @@
+<div [attr.inert]="confirmation() ? '' : null">
+  <app-page-header
+    title="Acquisition de données"
+    description="Sources API, admissions enregistrées et provenance des mesures."
+  >
+    <button
+      nbButton
+      size="medium"
+      status="basic"
+      class="action"
+      type="button"
+      (click)="refresh()"
+      [disabled]="busy()"
+    >
+      <app-icon name="refresh" /> Actualiser
+    </button>
+  </app-page-header>
+  <section class="surface company" aria-label="Entreprise active">
+    <label for="ing-company">Entreprise</label>
+    <select
+      id="ing-company"
+      [ngModel]="auth.accessCompany()?.companyId"
+      (ngModelChange)="companyChanged($event)"
+    >
+      @for (company of companies(); track company.companyId) {
+        <option [value]="company.companyId">
+          {{ company.displayName || 'Entreprise nº' + company.companyId }}
+        </option>
+      }
+    </select>
+  </section>
+  <nav class="tabs" role="tablist" aria-label="Acquisition de données" (keydown)="tabKey($event)">
+    <button
+      id="tab-sources"
+      type="button"
+      role="tab"
+      aria-controls="panel-sources"
+      [attr.aria-selected]="tab() === 'sources'"
+      [attr.tabindex]="tab() === 'sources' ? 0 : -1"
+      [disabled]="busy()"
+      (click)="switchTab('sources')"
+    >
+      Sources API
+    </button>
+    <button
+      id="tab-history"
+      type="button"
+      role="tab"
+      aria-controls="panel-history"
+      [attr.aria-selected]="tab() === 'history'"
+      [attr.tabindex]="tab() === 'history' ? 0 : -1"
+      [disabled]="busy()"
+      (click)="switchTab('history')"
+    >
+      Historique des ingestions
+    </button>
+    <button
+      type="button"
+      role="tab"
+      disabled
+      aria-disabled="true"
+      aria-selected="false"
+      aria-describedby="csv-note"
+    >
+      Import CSV <span class="badge muted">À venir</span>
+    </button>
+  </nav>
+  <p id="csv-note" class="muted">Import CSV indisponible — prévu dans ING-01.1.</p>
+  @if (error()) {
+    <app-error-state
+      [title]="error().startsWith('Accès refusé') ? 'Accès refusé' : 'Opération non aboutie'"
+      [message]="error()"
+      [retryable]="!busy()"
+      (retry)="refresh()"
+    />
+  }
+  @if (success()) {
+    <p class="feedback success" role="status">{{ success() }}</p>
+  }
+  @if (busy()) {
+    <app-loading-state message="Chargement de l’acquisition de données…" />
+  }
+  @if (token()) {
+    <section class="surface token-panel" aria-labelledby="token-heading">
+      <h2 id="token-heading" tabindex="-1">
+        <app-icon name="lock" /> Jeton disponible une seule fois
+      </h2>
+      <p>
+        Conservez-le dans votre gestionnaire de secrets. Cette zone sera fermée et le jeton effacé
+        après une minute ou à la sortie du contexte. Aucun jeton historique ne pourra être relu.
+      </p>
+      @if (tokenRevealed()) {
+        <label for="ing-token">Jeton révélé temporairement</label>
+        <textarea
+          id="ing-token"
+          readonly
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          [value]="token()"
+        ></textarea>
+      } @else {
+        <p class="token-hidden" role="status">
+          <app-icon name="lock" /> Jeton masqué. La copie reste disponible sans le révéler.
+        </p>
+      }
+      <div class="actions">
+        @if (!tokenRevealed()) {
+          <button nbButton status="basic" class="action" type="button" (click)="revealToken()">
+            <app-icon name="eye" /> Révéler pendant 10 secondes
+          </button>
+        } @else {
+          <button nbButton status="basic" class="action" type="button" (click)="concealToken()">
+            <app-icon name="hide" /> Masquer temporairement
+          </button>
+        }
+        <button
+          nbButton
+          status="primary"
+          class="action primary"
+          type="button"
+          (click)="copyToken()"
+        >
+          <app-icon name="copy" /> Copier le jeton
+        </button>
+        <button nbButton status="basic" class="action" type="button" (click)="clearToken()">
+          <app-icon name="close" /> Fermer et effacer le jeton
+        </button>
+        <span role="status">{{ copied() ? 'Jeton copié.' : '' }}</span>
+      </div>
+      <p class="muted">
+        Masquer temporairement conserve le jeton en mémoire jusqu’à expiration. Fermer l’efface
+        définitivement de cette interface.
+      </p>
+    </section>
+  }
+  @if (tab() === 'sources') {
+    <section id="panel-sources" role="tabpanel" aria-labelledby="tab-sources">
+      @if (sourcePage(); as page) {
+        <div class="kpis">
+          <app-dashboard-kpi-card
+            label="Sources API"
+            icon="data-acquisition"
+            tone="primary"
+            [showScope]="false"
+            [value]="page.counts.total"
+            temporalScope="État actuel"
+          /><app-dashboard-kpi-card
+            label="Sources actives"
+            icon="check"
+            tone="success"
+            [showScope]="false"
+            [value]="page.counts.active"
+            temporalScope="État actuel"
+          /><app-dashboard-kpi-card
+            label="Sources révoquées"
+            icon="lock"
+            tone="warning"
+            [showScope]="false"
+            [value]="page.counts.revoked"
+            temporalScope="État actuel"
+          />
+        </div>
+        <section class="surface">
+          <div class="section-header">
+            <h2>Sources API de {{ companyLabel() }}</h2>
+            @if (canManage()) {
+              <button
+                nbButton
+                status="primary"
+                class="action primary"
+                type="button"
+                [disabled]="busy()"
+                (click)="newSource()"
+              >
+                <app-icon name="plus" /> Créer une source
+              </button>
+            } @else {
+              <span class="badge muted">Consultation uniquement</span>
+            }
+          </div>
+          <form class="filters" (ngSubmit)="loadSources()">
+            <div>
+              <label for="ing-search">Rechercher une source</label
+              ><input
+                id="ing-search"
+                name="sourceSearch"
+                maxlength="100"
+                [(ngModel)]="search"
+                type="search"
+              />
+            </div>
+            <button nbButton class="action" status="basic" type="submit" [disabled]="busy()">
+              <app-icon name="eye" /> Rechercher
+            </button>
+          </form>
+          @if (page.items.length) {
+            <div class="table-scroll">
+              <table>
+                <caption class="sr-only">
+                  Sources API autorisées de l’entreprise
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Capteurs autorisés</th>
+                    <th scope="col">Origine déclarée</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (source of page.items; track source.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ source.name }}</strong
+                        ><small>Créée le {{ formatTime(source.created_at) }}</small>
+                      </td>
+                      <td>
+                        {{ sensorLabels(source)
+                        }}<small>{{ source.mapping.length }} référence(s)</small>
+                      </td>
+                      <td>
+                        {{
+                          source.data_origin === 'synthetic_test'
+                            ? 'Synthétique (test)'
+                            : 'Externe déclarée'
+                        }}<small>Non qualifiée industriellement</small>
+                      </td>
+                      <td>
+                        <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
+                          source.state === 'ACTIVE' ? 'Active' : 'Révoquée'
+                        }}</span>
+                      </td>
+                      <td>
+                        <button
+                          nbButton
+                          status="basic"
+                          class="action compact"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="open(source)"
+                          [attr.aria-label]="'Consulter la source ' + source.name"
+                        >
+                          <app-icon name="eye" /> Consulter
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <app-empty-state
+              title="Aucune source API"
+              message="Aucune source ne correspond aux filtres de cette entreprise."
+              icon="data-acquisition"
+            />
+          }
+          <div class="pagination" aria-label="Pagination des sources">
+            <span>{{ page.total }} source(s) · Page {{ page.page }} sur {{ page.pages || 1 }}</span
+            ><button
+              nbButton
+              class="action"
+              status="basic"
+              type="button"
+              [disabled]="busy() || page.page <= 1"
+              (click)="loadSources(page.page - 1)"
+            >
+              Précédente</button
+            ><button
+              nbButton
+              class="action"
+              status="basic"
+              type="button"
+              [disabled]="busy() || page.page >= page.pages"
+              (click)="loadSources(page.page + 1)"
+            >
+              Suivante
+            </button>
+          </div>
+        </section>
+      }
+      @if (creating()) {
+        <nb-card
+          ><nb-card-body
+            ><h2 id="create-heading" tabindex="-1">Créer une source API</h2>
+            <p>
+              Le mapping et les permissions techniques sont immuables après création. Une autre
+              configuration exige une nouvelle source.
+            </p>
+            <form (ngSubmit)="create()" class="creation">
+              <fieldset class="form-section">
+                <legend><app-icon name="profile" /> Identité de la source</legend>
+                <div class="grid">
+                  <div>
+                    <label for="ing-name">Nom de la source</label
+                    ><input id="ing-name" name="name" required maxlength="150" [(ngModel)]="name" />
+                  </div>
+                  <div>
+                    <label for="ing-origin">Origine déclarée des données</label
+                    ><select id="ing-origin" name="origin" [(ngModel)]="origin">
+                      <option value="synthetic_test">Synthétique (test)</option>
+                      <option value="declared_external">Externe déclarée — non qualifiée</option>
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset class="form-section">
+                <legend><app-icon name="sensors" /> Capteurs autorisés et mapping</legend>
+                <div class="grid">
+                  <div>
+                    <label for="ing-site">Site</label
+                    ><select
+                      id="ing-site"
+                      name="site"
+                      [(ngModel)]="siteId"
+                      (ngModelChange)="siteChanged()"
+                      [disabled]="busy()"
+                    >
+                      <option value="">Choisir un site</option>
+                      @for (site of sites(); track site.id) {
+                        <option [value]="site.id">{{ site.name }}</option>
+                      }
+                    </select>
+                    @if (more()['sites']) {
+                      <button
+                        class="text-action"
+                        type="button"
+                        (click)="loadCatalogue('sites', true)"
+                        [disabled]="busy()"
+                      >
+                        Charger d’autres sites
+                      </button>
+                    }
+                  </div>
+                  <div>
+                    <label for="ing-equipment">Équipement</label
+                    ><select
+                      id="ing-equipment"
+                      name="equipment"
+                      [(ngModel)]="equipmentId"
+                      (ngModelChange)="equipmentChanged()"
+                      [disabled]="!siteId || busy()"
+                    >
+                      <option value="">Choisir un équipement</option>
+                      @for (equipment of equipments(); track equipment.id) {
+                        <option [value]="equipment.id">{{ equipment.name }}</option>
+                      }
+                    </select>
+                    @if (more()['equipments']) {
+                      <button
+                        class="text-action"
+                        type="button"
+                        (click)="loadCatalogue('equipments', true)"
+                        [disabled]="busy()"
+                      >
+                        Charger d’autres équipements
+                      </button>
+                    }
+                  </div>
+                  <div>
+                    <label for="ing-sensor">Capteur</label
+                    ><select
+                      id="ing-sensor"
+                      name="sensor"
+                      [(ngModel)]="sensorId"
+                      [disabled]="!equipmentId || busy()"
+                    >
+                      <option value="">Choisir un capteur</option>
+                      @for (sensor of sensors(); track sensor.id) {
+                        <option [value]="sensor.id" [disabled]="sensor.status !== 'active'">
+                          {{ sensor.name }} — {{ sensor.unit }}
+                          {{ sensor.status !== 'active' ? '(inactif)' : '' }}
+                        </option>
+                      }
+                    </select>
+                    @if (more()['sensors']) {
+                      <button
+                        class="text-action"
+                        type="button"
+                        (click)="loadCatalogue('sensors', true)"
+                        [disabled]="busy()"
+                      >
+                        Charger d’autres capteurs
+                      </button>
+                    }
+                  </div>
+                  <div>
+                    <label for="ing-reference">Référence externe (sensor_ref)</label
+                    ><input
+                      id="ing-reference"
+                      name="reference"
+                      maxlength="100"
+                      [(ngModel)]="reference"
+                      placeholder="Ex. temperature"
+                    />
+                  </div>
+                </div>
+                <button
+                  nbButton
+                  status="basic"
+                  class="action"
+                  type="button"
+                  [disabled]="busy() || !sensorId || !reference"
+                  (click)="addMapping()"
+                >
+                  <app-icon name="plus" /> Ajouter le capteur au mapping
+                </button>
+                @if (mapping().length) {
+                  <ul class="mapping-list">
+                    @for (m of mapping(); track m.sensor_ref) {
+                      <li>
+                        <span
+                          ><strong>{{ m.sensor_ref }}</strong> → {{ m.site_name }} /
+                          {{ m.equipment_name }} / {{ m.sensor_name }} ({{ m.unit }})</span
+                        ><button
+                          class="text-action"
+                          type="button"
+                          (click)="removeMapping(m.sensor_ref)"
+                          [attr.aria-label]="'Retirer ' + m.sensor_ref"
+                        >
+                          Retirer
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+                <p class="muted">
+                  Au moins un capteur, au plus 100 références. L’unité est celle du capteur ; aucune
+                  conversion automatique.
+                </p>
+              </fieldset>
+              <fieldset class="form-section">
+                <legend><app-icon name="lock" /> Permissions de l’identité technique</legend>
+                <nb-checkbox name="writePermission" [(ngModel)]="writePermission"
+                  >Admettre des mesures par API</nb-checkbox
+                >
+                <nb-checkbox name="readPermission" [(ngModel)]="readPermission"
+                  >Consulter ses reçus par API</nb-checkbox
+                >
+              </fieldset>
+              <fieldset class="form-section">
+                <legend><app-icon name="administration" /> Limites de la source</legend>
+                <div class="grid">
+                  @for (field of limitFields; track field[0]) {
+                    <div>
+                      <label [for]="'ing-' + field[0]">{{ field[1] }}</label
+                      ><input
+                        [id]="'ing-' + field[0]"
+                        [name]="field[0]"
+                        type="number"
+                        required
+                        step="1"
+                        [min]="field[2]"
+                        [max]="field[3]"
+                        [attr.aria-describedby]="'limit-help-' + field[0]"
+                        [(ngModel)]="limits[field[0]]"
+                      /><small [id]="'limit-help-' + field[0]"
+                        >Équivalent exact : {{ friendlyLimit(field[0], limits[field[0]]) }}</small
+                      >
+                    </div>
+                  }
+                </div>
+                <p class="muted">
+                  La conservation minimale ne déclenche aucune purge automatique des preuves.
+                </p>
+              </fieldset>
+              <div class="actions">
+                <button
+                  nbButton
+                  status="primary"
+                  class="action primary"
+                  type="submit"
+                  [disabled]="busy() || !mapping().length"
+                >
+                  <app-icon name="lock" /> Créer la source et générer le jeton</button
+                ><button
+                  nbButton
+                  status="basic"
+                  class="action"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="cancelCreate()"
+                >
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </nb-card-body></nb-card
+        >
+      }
+      @if (detail(); as source) {
+        <nb-card
+          ><nb-card-body
+            ><div class="section-header">
+              <h2 id="source-heading" tabindex="-1">{{ source.name }}</h2>
+              <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
+                source.state === 'ACTIVE' ? 'Active' : 'Révoquée'
+              }}</span>
+            </div>
+            <p>
+              {{
+                source.data_origin === 'synthetic_test'
+                  ? 'Données synthétiques de test'
+                  : 'Origine externe déclarée'
+              }}
+              · Qualification industrielle non acquise.
+            </p>
+            <dl class="facts">
+              <div>
+                <dt>Création</dt>
+                <dd>{{ formatTime(source.created_at) }}</dd>
+              </div>
+              <div>
+                <dt>Version de l’identité</dt>
+                <dd>{{ source.version }}</dd>
+              </div>
+              <div>
+                <dt>Identifiant de connexion</dt>
+                <dd>
+                  <code>{{ source.id }}</code>
+                </dd>
+              </div>
+              @if (source.revoked_at) {
+                <div>
+                  <dt>Révocation</dt>
+                  <dd>{{ formatTime(source.revoked_at) }}</dd>
+                </div>
+              }
+            </dl>
+            <h3 class="block-heading">
+              <app-icon name="sensors" /> Mapping immuable
+              <span class="badge muted"><app-icon name="lock" /> Lecture seule</span>
+            </h3>
+            <p class="muted">
+              Chaque référence externe est liée à un capteur et à son unité. Toute modification
+              exige une nouvelle source.
+            </p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Référence externe</th>
+                    <th scope="col">Site</th>
+                    <th scope="col">Équipement</th>
+                    <th scope="col">Capteur</th>
+                    <th scope="col">Unité</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of source.mapping; track m.sensor_ref) {
+                    <tr>
+                      <td>
+                        <code>{{ m.sensor_ref }}</code>
+                      </td>
+                      <td><app-icon name="sites" /> {{ m.site_name }}</td>
+                      <td><app-icon name="equipments" /> {{ m.equipment_name }}</td>
+                      <td>{{ m.sensor_name }}</td>
+                      <td>{{ m.unit }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="detail-blocks">
+              <section class="detail-block">
+                <h3>
+                  <app-icon name="lock" />
+                  {{
+                    source.state === 'REVOKED'
+                      ? 'Permissions historiquement configurées'
+                      : 'Permissions configurées'
+                  }}
+                </h3>
+                @if (source.state === 'REVOKED') {
+                  <p class="notice revoked-notice">
+                    <strong>Accès effectivement bloqués.</strong> La source est révoquée ; les
+                    permissions ci-dessous décrivent sa configuration historique et ne permettent
+                    plus aucune connexion.
+                  </p>
+                }
+                <dl class="permission-list">
+                  <div>
+                    <dt>Admission API</dt>
+                    <dd>
+                      {{
+                        source.permissions.includes('measurements:ingest')
+                          ? 'Configurée'
+                          : 'Non configurée'
+                      }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Lecture des reçus API</dt>
+                    <dd>
+                      {{
+                        source.permissions.includes('ingestion:read')
+                          ? 'Configurée'
+                          : 'Non configurée'
+                      }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Accès de l’identité technique</dt>
+                    <dd>
+                      <span class="badge" [class.revoked]="source.state === 'REVOKED'">{{
+                        source.state === 'REVOKED'
+                          ? 'Bloqués — source révoquée'
+                          : 'Actifs selon les permissions configurées'
+                      }}</span>
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+              <section class="detail-block">
+                <h3><app-icon name="administration" /> Limites configurées</h3>
+                <dl class="limit-list">
+                  @for (field of limitFields; track field[0]) {
+                    <div>
+                      <dt>{{ field[1] }}</dt>
+                      <dd>
+                        <strong>{{ friendlyLimit(field[0], source.limits[field[0]]) }}</strong
+                        ><small
+                          >Valeur du contrat : {{ formatNumber(source.limits[field[0]]) }}</small
+                        >
+                      </dd>
+                    </div>
+                  }
+                </dl>
+                <p class="muted">
+                  La durée de conservation est minimale ; aucune purge automatique n’est exécutée.
+                </p>
+              </section>
+            </div>
+            @if (canManage() && source.state === 'ACTIVE') {
+              <div class="actions">
+                <button
+                  nbButton
+                  status="primary"
+                  class="action primary"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="ask('rotate')"
+                >
+                  <app-icon name="refresh" /> Renouveler le jeton</button
+                ><button
+                  nbButton
+                  status="danger"
+                  class="action danger"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="ask('revoke')"
+                >
+                  <app-icon name="lock" /> Révoquer la source
+                </button>
+              </div>
+            }
+            <section class="api-connection" aria-labelledby="connection-heading">
+              <h3 id="connection-heading">
+                <app-icon name="data-acquisition" /> Connexion à l’API
+              </h3>
+              @if (source.state === 'REVOKED') {
+                <p class="notice revoked-notice">
+                  <app-icon name="lock" /><strong>Connexion indisponible : source révoquée.</strong>
+                  Les endpoints et l’exemple ci-dessous sont documentaires. L’identité technique est
+                  bloquée ; la consultation professionnelle des reçus reste autorisée selon vos
+                  permissions.
+                </p>
+              }
+              <div class="endpoint">
+                <span class="http-method">POST</span><code>{{ endpoint() }}</code
+                ><button
+                  nbButton
+                  status="basic"
+                  class="action compact"
+                  type="button"
+                  [disabled]="source.state === 'REVOKED'"
+                  (click)="copyConnection('post', source)"
+                >
+                  <app-icon name="copy" /> Copier l’endpoint d’admission
+                </button>
+              </div>
+              <div class="endpoint">
+                <span class="http-method read">GET</span><code>{{ endpoint(true) }}</code
+                ><button
+                  nbButton
+                  status="basic"
+                  class="action compact"
+                  type="button"
+                  [disabled]="source.state === 'REVOKED'"
+                  (click)="copyConnection('get', source)"
+                >
+                  <app-icon name="copy" /> Copier l’endpoint du reçu
+                </button>
+              </div>
+              <p>
+                En-têtes : <code>Content-Type: application/json</code> et
+                <code>Authorization: Bearer VOTRE_JETON</code>. Utilisez un client API sans cookie
+                de session navigateur.
+              </p>
+              <div class="section-header">
+                <h4>Exemple JSON sans secret</h4>
+                <button
+                  nbButton
+                  status="basic"
+                  class="action compact"
+                  type="button"
+                  [disabled]="source.state === 'REVOKED'"
+                  (click)="copyConnection('json', source)"
+                >
+                  <app-icon name="copy" /> Copier l’exemple JSON
+                </button>
+              </div>
+              <pre aria-label="Exemple JSON sans secret">{{ example(source) }}</pre>
+              <span role="status">{{ codeCopied() ? 'Exemple de connexion copié.' : '' }}</span>
+              <p class="muted">
+                Remplacez la date par un instant autorisé. Conservez les clés d’événement et de lot
+                lors d’un rejeu. Aucun secret réel n’est inclus dans ces exemples.
+              </p>
+            </section>
+          </nb-card-body></nb-card
+        >
+      }
+    </section>
+  }
+  @if (tab() === 'history') {
+    <section id="panel-history" role="tabpanel" aria-labelledby="tab-history">
+      <section class="surface">
+        <h2>Historique des ingestions API</h2>
+        <p class="notice history-notice">
+          <app-icon name="reports" /><span
+            ><strong>Historique des lots API enregistrés.</strong> Seuls les lots réussis sont
+            persistés. Les refus et échecs ne constituent pas un journal durable et ne sont pas
+            affichés ici.</span
+          >
+        </p>
+        <form class="filters history-filters" (ngSubmit)="loadHistory()">
+          <div>
+            <label for="ing-source-filter">Source API</label
+            ><select id="ing-source-filter" name="sourceFilter" [(ngModel)]="sourceFilter">
+              <option value="">Toutes les sources accessibles</option>
+              @for (source of sourceChoices(); track source.id) {
+                <option [value]="source.id">
+                  {{ source.name }}{{ source.state === 'REVOKED' ? ' (révoquée)' : '' }}
+                </option>
+              }
+            </select>
+            @if (sourcesMore()) {
+              <button
+                class="text-action"
+                type="button"
+                [disabled]="busy()"
+                (click)="loadChoices(true)"
+              >
+                Charger d’autres sources
+              </button>
+            }
+          </div>
+          <div>
+            <label for="ing-start">Début inclus (UTC)</label
+            ><input
+              id="ing-start"
+              name="start"
+              type="datetime-local"
+              step="1"
+              [(ngModel)]="start"
+            />
+          </div>
+          <div>
+            <label for="ing-end">Fin exclue (UTC)</label
+            ><input id="ing-end" name="end" type="datetime-local" step="1" [(ngModel)]="end" />
+          </div>
+          <div>
+            <label for="ing-status">Statut</label
+            ><select id="ing-status" name="status" [(ngModel)]="status">
+              <option value="">Tous les statuts enregistrés</option>
+              <option value="COMPLETED">Terminé</option>
+            </select>
+          </div>
+          <button
+            nbButton
+            status="primary"
+            class="action primary"
+            type="submit"
+            [disabled]="busy()"
+          >
+            <app-icon name="check" /> Appliquer les filtres
+          </button>
+        </form>
+        @if (history(); as page) {
+          <div class="kpis">
+            <app-dashboard-kpi-card
+              label="Lots enregistrés"
+              icon="reports"
+              tone="primary"
+              [showScope]="false"
+              [value]="page.counts.batches"
+              temporalScope="Sur la période"
+            /><app-dashboard-kpi-card
+              label="Mesures admises"
+              icon="measurements"
+              tone="success"
+              [showScope]="false"
+              [value]="page.counts.inserted"
+              temporalScope="Sur la période"
+            /><app-dashboard-kpi-card
+              label="Événements répétés"
+              icon="refresh"
+              tone="neutral"
+              [showScope]="false"
+              [value]="page.counts.repeated"
+              temporalScope="Sur la période"
+            />
+          </div>
+          @if (page.items.length) {
+            <div class="table-scroll">
+              <table>
+                <caption class="sr-only">
+                  Lots correspondant aux filtres appliqués
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Source et lot</th>
+                    <th scope="col">Réception UTC</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Mesures</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (batch of page.items; track batch.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ batch.source_name }}</strong
+                        ><small>{{ batch.batch_key }}</small>
+                      </td>
+                      <td>{{ formatTime(batch.received_at) }}</td>
+                      <td><span class="badge">Terminé</span></td>
+                      <td>
+                        {{ batch.inserted_count }} admise(s)<small
+                          >{{ batch.repeated_count }} répétée(s) ·
+                          {{ batch.row_count }} ligne(s)</small
+                        >
+                      </td>
+                      <td>
+                        <button
+                          nbButton
+                          status="basic"
+                          class="action compact"
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="openReceipt(batch.id)"
+                          [attr.aria-label]="'Consulter le reçu ' + batch.batch_key"
+                        >
+                          Consulter le reçu
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <app-empty-state
+              title="Aucune ingestion enregistrée"
+              message="Aucun lot réussi ne correspond à cette source et à cette période."
+              icon="data-acquisition"
+            />
+          }
+          <div class="pagination">
+            <span>{{ page.total }} lot(s) · Page {{ page.page }} sur {{ page.pages || 1 }}</span
+            ><button
+              nbButton
+              status="basic"
+              class="action"
+              type="button"
+              [disabled]="busy() || page.page <= 1"
+              (click)="loadHistory(page.page - 1)"
+            >
+              Précédente</button
+            ><button
+              nbButton
+              status="basic"
+              class="action"
+              type="button"
+              [disabled]="busy() || page.page >= page.pages"
+              (click)="loadHistory(page.page + 1)"
+            >
+              Suivante
+            </button>
+          </div>
+        }
+      </section>
+      @if (receipt(); as result) {
+        <nb-card
+          ><nb-card-body
+            ><h2 id="receipt-heading" tabindex="-1">Reçu de {{ result.source.name }}</h2>
+            <div class="receipt-summary">
+              <div class="summary-heading">
+                <span class="badge"><app-icon name="check" /> Terminé</span
+                ><span class="badge muted">{{
+                  result.receipt.provenance.declared_origin === 'synthetic_test'
+                    ? 'Synthétique (test)'
+                    : 'Externe déclarée'
+                }}</span
+                ><span class="badge warning">Qualification industrielle non acquise</span>
+              </div>
+              <dl class="facts">
+                <div>
+                  <dt>Référence du lot</dt>
+                  <dd>
+                    <code>{{ result.receipt.batch_key }}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Identifiant du reçu</dt>
+                  <dd>
+                    <code>{{ result.receipt.batch_id }}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Réception (UTC)</dt>
+                  <dd>{{ formatTime(result.receipt.received_at) }}</dd>
+                </div>
+                <div>
+                  <dt>Conservation minimale jusqu’au (UTC)</dt>
+                  <dd>{{ formatTime(result.receipt.retain_until) }}</dd>
+                </div>
+              </dl>
+              <div class="receipt-counts">
+                <span
+                  ><strong>{{ result.receipt.counts.total }}</strong> ligne(s)</span
+                ><span
+                  ><strong>{{ result.receipt.counts.inserted }}</strong> mesure(s) admise(s)</span
+                ><span
+                  ><strong>{{ result.receipt.counts.repeated }}</strong> répétition(s)</span
+                >
+              </div>
+              <p class="muted">
+                Les preuves restent conservées ; aucune purge automatique n’est exécutée.
+              </p>
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Capteur et contexte</th>
+                    <th scope="col">Observation UTC</th>
+                    <th scope="col">Valeur</th>
+                    <th scope="col">Qualité</th>
+                    <th scope="col">Admission</th>
+                    <th scope="col">Mesure</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (line of receiptLines; track line.position) {
+                    <tr>
+                      <td>
+                        {{ line.context?.sensor_name || 'Capteur indisponible'
+                        }}<small
+                          >{{ line.context?.site_name }} / {{ line.context?.equipment_name }}</small
+                        ><small>Événement : {{ line.event_id }}</small>
+                      </td>
+                      <td>{{ formatTime(line.measure.observed_at) }}</td>
+                      <td class="numeric-value">
+                        {{ formatNumber(line.measure.value) }} {{ line.measure.unit }}
+                      </td>
+                      <td>
+                        <span class="badge" [class.warning]="line.measure.quality !== 'good'">{{
+                          quality(line.measure.quality)
+                        }}</span>
+                      </td>
+                      <td>
+                        <span class="badge" [class.repeated]="line.disposition === 'REPEATED'"
+                          ><app-icon
+                            [name]="line.disposition === 'INSERTED' ? 'check' : 'refresh'"
+                          />{{ line.disposition === 'INSERTED' ? 'Admise' : 'Répétée' }}</span
+                        >
+                      </td>
+                      <td>
+                        <strong class="measurement-reference"
+                          >Mesure nº{{ line.measurement_id }}</strong
+                        >
+                        <a
+                          class="action compact"
+                          [routerLink]="['/measurements', line.measurement_id]"
+                          [queryParams]="measurementQuery(line)"
+                          ><app-icon name="measurements" /> Consulter la mesure</a
+                        >
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination">
+              <span
+                >Lignes {{ (linePage - 1) * 20 + 1 }} à {{ lineEnd() }} sur
+                {{ visibleLines().length }}</span
+              ><button
+                nbButton
+                status="basic"
+                class="action"
+                type="button"
+                [disabled]="linePage <= 1"
+                (click)="linePage = linePage - 1"
+              >
+                Lignes précédentes</button
+              ><button
+                nbButton
+                status="basic"
+                class="action"
+                type="button"
+                [disabled]="linePage * 20 >= visibleLines().length"
+                (click)="linePage = linePage + 1"
+              >
+                Lignes suivantes
+              </button>
+            </div>
+          </nb-card-body></nb-card
+        >
+      }
+    </section>
+  }
+</div>
+@if (confirmation(); as action) {
+  <div class="modal-backdrop" (keydown.escape)="cancelConfirmation()">
+    <section
+      class="confirmation"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-description"
+      cdkTrapFocus
+      [cdkTrapFocusAutoCapture]="true"
+    >
+      <h2 id="confirm-title" class="confirmation-title" [class.danger-title]="action === 'revoke'">
+        <span class="confirmation-icon"
+          ><app-icon [name]="action === 'revoke' ? 'alerts' : 'refresh'"
+        /></span>
+        {{ action === 'revoke' ? 'Révoquer cette source ?' : 'Renouveler le jeton ?' }}
+      </h2>
+      <p id="confirm-description">
+        Source : <strong>{{ detail()?.name }}</strong
+        >.
+        {{
+          action === 'revoke'
+            ? 'La révocation est définitive. Les jetons seront refusés ; les mesures et reçus resteront conservés.'
+            : 'L’ancien jeton sera immédiatement inutilisable. Le nouveau sera affiché une seule fois.'
+        }}
+      </p>
+      <div class="actions confirmation-actions">
+        <button
+          id="confirm-cancel"
+          nbButton
+          status="basic"
+          class="action"
+          type="button"
+          (click)="cancelConfirmation()"
+        >
+          Annuler</button
+        ><button
+          nbButton
+          [status]="action === 'revoke' ? 'danger' : 'primary'"
+          class="action confirm-action"
+          [class.primary]="action === 'rotate'"
+          [class.danger]="action === 'revoke'"
+          type="button"
+          [disabled]="busy()"
+          (click)="act()"
+        >
+          {{ action === 'revoke' ? 'Confirmer la révocation' : 'Confirmer le renouvellement' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

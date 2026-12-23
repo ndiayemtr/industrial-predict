@@ -2,6 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 // Local, decorative SVGs: one coordinate system and stroke weight, no icon font.
 const ICON_PATHS = {
+  plus:'M12 5v14 M5 12h14',
+  copy:'M8 8h12v13H8z M16 8V3H3v13h5',
+  eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  hide:'M3 3l18 18 M9 5a12 12 0 0 1 13 7 14 14 0 0 1-5 5 M6 6a16 16 0 0 0-4 6s4 7 10 7a12 12 0 0 0 4-1',
+  close:'M5 5l14 14 M19 5 5 19',
+  check:'M4 12l5 5L20 6',
+  lock:'M5 10h14v11H5z M8 10V6a4 4 0 0 1 8 0v4',
+  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',
   'equipment-monitoring': 'M3 3v18h18 M5 13h4l3-7 4 12 3-5h3',
   'predictive-insights': 'M3 3v18h18 M6 15l4-4 3 3 6-7 M15 7h4v4',
   analytics: 'M3 3v18h18 M7 17v-5 M12 17V7 M17 17v-8',
@@ -12,6 +20,7 @@ const ICON_PATHS = {
   equipments: 'M4 21V10l6 3V8l6 3V3h4v18H4Z M8 17h1 M13 17h1 M18 17h1',
   sensors: 'M10 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0 M8 13a6 6 0 0 1 8 0 M5 9a10 10 0 0 1 14 0 M2 5a15 15 0 0 1 20 0',
   measurements: 'M3 3v18h18 M6 15l4-5 4 3 6-8',
+  'data-acquisition': 'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',
   maintenance: 'M14 6a5 5 0 0 0-6 6L3 17a3 3 0 0 0 4 4l5-5a5 5 0 0 0 6-6l-3 3-4-4 3-3Z',
   predictions: 'M3 20V4 M3 20h18 M6 16l5-6 4 2 6-8 M16 4h5v5',
   recommendations: 'M9 18h6 M9 21h6 M8 14a7 7 0 1 1 8 0l-1 4H9l-1-4Z',

@@ -27,6 +27,7 @@
   }
 </section>
 @if (current.status === 'success') {
+  <app-measurement-provenance [measurementId]="current.data.id" [companyId]="current.references.company.status==='success'?current.references.company.data.id:null"/>
   <section class="measurement-detail" aria-labelledby="measurement-references-title">
     <h2 id="measurement-references-title">Rattachement industriel réel</h2>
     <dl class="reference-fields">

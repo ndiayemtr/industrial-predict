@@ -15,6 +15,7 @@ import { MeasurementsApiService } from '../../data-access/measurements-api.servi
 import { MeasurementRead } from '../../models/measurement.model';
 import { formatMeasurementUtc } from '../../utils/measurement-time';
 import { formatMeasurementValue, measurementQualityLabels } from '../../utils/measurement-display';
+import {MeasurementProvenanceComponent} from '../../components/measurement-provenance.component';
 
 type ReadError = { status: 'error'; title: string; message: string; retryable: boolean };
 type ParentState<T> = { status: 'waiting' | 'loading' } | { status: 'success'; data: T } | ReadError;
@@ -33,7 +34,7 @@ const waiting = (): References => ({ sensor: { status: 'waiting' }, equipment: {
 
 @Component({
   selector: 'app-measurement-detail', standalone: true,
-  imports: [RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent,MeasurementProvenanceComponent],
   templateUrl: './measurement-detail.component.html', styleUrl: './measurement-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })

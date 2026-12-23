@@ -1,0 +1,76 @@
+@use '../../../../styles/tokens' as t;
+@use '../../../../styles/actions' as actions;
+:host {
+  display: block;
+  min-width: 0;
+  color: t.$text-primary;
+}
+.provenance {
+  margin-top: t.$space-lg;
+  padding: t.$space-md;
+  border: 1px solid t.$border-color;
+  border-radius: t.$border-radius;
+  background: t.$surface-background;
+  overflow-wrap: anywhere;
+}
+h2 {
+  display: flex;
+  align-items: center;
+  gap: t.$space-sm;
+  margin: 0 0 t.$space-md;
+  font-size: 1.25rem;
+  border-left: 3px solid t.$navigation-active;
+  padding-left: 0.8rem;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-lg;
+  margin: 0;
+}
+dl > div {
+  min-width: 0;
+}
+dt {
+  font-weight: 600;
+}
+dd {
+  margin: t.$space-xs 0 0;
+  line-height: 1.5;
+}
+.note {
+  font-size: t.$font-size-small;
+  color: t.$text-secondary;
+  line-height: 1.5;
+}
+.badge {
+  display: inline-block;
+  margin-top: t.$space-xs;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background: #fff2d5;
+  color: #704c00;
+  font-size: 0.8125rem;
+}
+.provenance-link {
+  @include actions.navigation-action;
+  gap: t.$space-sm;
+  margin-top: t.$space-lg;
+  white-space: normal;
+}
+.provenance-link:focus-visible {
+  outline: 3px solid t.$navigation-active;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  dl {
+    grid-template-columns: 1fr;
+  }
+  .provenance {
+    padding: t.$space-sm;
+  }
+  .provenance-link {
+    width: 100%;
+    box-sizing: border-box;
+  }
+}

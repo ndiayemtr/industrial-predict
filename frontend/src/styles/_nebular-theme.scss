@@ -1,5 +1,6 @@
 // A single light theme can resolve its values at build time instead of emitting
 // the complete Nebular CSS custom-property dictionary.
+@use 'sass:meta';
 @use '@nebular/theme/styles/theming' as nb with (
   $nb-enable-css-custom-properties: false
 );
@@ -57,6 +58,27 @@ nb.$nb-enabled-themes: (industrial-predict);
   @include components.nb-card-theme();
   @include components.nb-tabset-theme();
   @include components.nb-toast-theme();
+  // ING-01.2-FIX-02: these components need their theme as well as their modules.
+  // Keep the emitted selectors inside the acquisition form, not all nb-icons.
+  app-ingestion .form-section {
+    @include components.nb-icon-theme();
+    @include components.nb-checkbox-theme();
+
+    nb-checkbox {
+      // The native input must remain keyboard-accessible behind the themed square.
+      @include meta.load-css('../../node_modules/@nebular/theme/styles/global/styles');
+    }
+
+    nb-checkbox .custom-checkbox-icon {
+      height: 50%; // Match Nebular's 50% checkmark width in its 1.25rem square.
+
+      svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    }
+  }
   nb-toast {
     max-width: calc(100vw - 2rem);
     overflow-wrap: anywhere;

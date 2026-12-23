@@ -51,10 +51,10 @@ describe('Sidebar navigation', () => {
       (item) => item.querySelector('a, .is-unavailable > span')!.textContent!.trim()
     )).toEqual([
       'Dashboard', 'Entreprises', 'Sites', 'Équipements', 'Surveillance des équipements',
-      'Predictive Insights', 'Analyses métier', 'Alertes', 'Capteurs', 'Mesures',
+      'Predictive Insights', 'Analyses métier', 'Alertes', 'Capteurs', 'Mesures', 'Acquisition de données',
       'Maintenance', 'Prédictions', 'Recommandations', 'Rapports', 'Administration'
     ]);
-    expect(root.querySelectorAll('nav a[href]')).toHaveLength(13);
+    expect(root.querySelectorAll('nav a[href]')).toHaveLength(14);
   });
 
   it('should follow Router navigation and ignore query parameters for the active link', async () => {
@@ -83,7 +83,7 @@ describe('Sidebar navigation', () => {
       if (entry.tagName === 'A') expect((entry as HTMLAnchorElement).tabIndex).toBe(0);
       return svg.querySelector('path')!.getAttribute('d');
     });
-    expect(entries).toHaveLength(15);
+    expect(entries).toHaveLength(16);
     expect(new Set(paths).size).toBe(entries.length);
     expect(paths.every(Boolean)).toBe(true);
   });

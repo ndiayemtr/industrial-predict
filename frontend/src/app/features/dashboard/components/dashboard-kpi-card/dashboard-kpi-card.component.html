@@ -1,7 +1,20 @@
-<article class="kpi-card" [class.needs-attention]="needsAttention()">
-  <p class="temporal-scope">{{ temporalScope() }}</p>
-  <h3>{{ label() }}</h3>
+<article class="kpi-card" [attr.data-tone]="tone()" [class.needs-attention]="needsAttention()">
+  @if (showScope()) {
+    <p class="temporal-scope">{{ temporalScope() }}</p>
+  }
+  @if (icon(); as name) {
+    <div class="kpi-heading">
+      <span class="kpi-icon"><app-icon [name]="name" /></span>
+      <h3>{{ label() }}</h3>
+    </div>
+  } @else {
+    <h3>{{ label() }}</h3>
+  }
   <p class="kpi-value">{{ formattedValue() }}@if (showUnit()) { <span class="unit"> {{ unit() }}</span> }</p>
-  @if (needsAttention()) { <span class="attention-label">À examiner</span> }
-  @if (information()) { <p class="information">{{ information() }}</p> }
+  @if (needsAttention()) {
+    <span class="attention-label">À examiner</span>
+  }
+  @if (information()) {
+    <p class="information">{{ information() }}</p>
+  }
 </article>

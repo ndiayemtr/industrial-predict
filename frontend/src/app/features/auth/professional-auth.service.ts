@@ -240,6 +240,20 @@ export class ProfessionalAuthService {
     return this.authenticated() && this.backendReady() && Date.now() < this.expiresAt
       && company?.companyId === companyId && company.permissions.includes('companies:update');
   }
+  ingestionManagement(method:'GET'|'POST',path:string,body?:unknown):Observable<unknown> {
+    return defer(()=>{
+      const company=this.accessCompany(),token=this.token,generation=this.generation,context=this.companyGeneration;
+      if(!this.authenticated()||!this.backendReady()||!token||Date.now()>=this.expiresAt) return throwError(()=>new HttpErrorResponse({status:401}));
+      if(!company||!['companies:read','assets:read','measurements:read'].every(p=>company.permissions.some(v=>v===p))
+        ||method==='POST'&&!['memberships:manage','permissions:manage'].every(p=>company.permissions.some(v=>v===p))) return throwError(()=>new HttpErrorResponse({status:403}));
+      if(!this.backend?.ingestionManagement)return throwError(()=>new HttpErrorResponse({status:503}));
+      return this.backend.ingestionManagement(token,company.companyId,method,path,body).pipe(map(value=>{
+        if(generation!==this.generation||context!==this.companyGeneration||this.accessCompany()?.companyId!==company.companyId||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
+        return value;
+      }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});
+        return throwError(()=>new HttpErrorResponse({status:error instanceof HttpErrorResponse?error.status:503}));}));
+    });
+  }
   updateCompany(companyId: number, body: unknown): Observable<HttpResponse<unknown>> {
     return defer(() => {
       const token = this.token, generation = this.generation;

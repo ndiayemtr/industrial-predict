@@ -1,17 +1,97 @@
 @use '../../../../../styles/tokens' as tokens;
-:host { display: block; min-width: 0; }
+:host {
+  display: block;
+  min-width: 0;
+}
 .kpi-card {
-  height: 100%; padding: tokens.$space-md; box-sizing: border-box;
+  height: 100%;
+  padding: tokens.$space-md;
+  box-sizing: border-box;
   background: tokens.$surface-background;
   border: tokens.$border-width solid tokens.$border-color;
   border-top: 3px solid tokens.$navigation-active;
-  border-radius: tokens.$border-radius; overflow-wrap: anywhere;
+  border-radius: tokens.$border-radius;
+  overflow-wrap: anywhere;
 }
-p, h3 { margin: 0; }
-h3 { margin-top: tokens.$space-xs; font-size: tokens.$font-size-body; font-weight: 600; color: tokens.$text-primary; }
-.temporal-scope { text-transform: uppercase; letter-spacing: .055em; font-size: .7rem; color: tokens.$text-secondary; line-height: 1.5; }
-.kpi-value { margin-top: tokens.$space-sm; font-size: clamp(1.75rem, 2.6vw, 2.5rem); line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; color: tokens.$text-primary; }
-.unit { font-size: 1rem; font-weight: 500; color: tokens.$text-secondary; }
-.information { margin-top: tokens.$space-sm; color: tokens.$text-secondary; font-size: tokens.$font-size-small; line-height: tokens.$line-height-body; }
-.needs-attention { border-top-color: var(--color-warning-700, #{tokens.$navigation-active}); }
-.attention-label { display: inline-block; margin-top: tokens.$space-sm; font-size: .75rem; font-weight: 700; color: var(--color-warning-800, #{tokens.$text-primary}); }
+p,
+h3 {
+  margin: 0;
+}
+h3 {
+  margin-top: tokens.$space-xs;
+  font-size: tokens.$font-size-body;
+  font-weight: 600;
+  color: tokens.$text-primary;
+}
+.temporal-scope {
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  font-size: 0.7rem;
+  color: tokens.$text-secondary;
+  line-height: 1.5;
+}
+.kpi-value {
+  margin-top: tokens.$space-sm;
+  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
+  line-height: 1.2;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: tokens.$text-primary;
+}
+.unit {
+  font-size: 1rem;
+  font-weight: 500;
+  color: tokens.$text-secondary;
+}
+.information {
+  margin-top: tokens.$space-sm;
+  color: tokens.$text-secondary;
+  font-size: tokens.$font-size-small;
+  line-height: tokens.$line-height-body;
+}
+.needs-attention {
+  border-top-color: var(--color-warning-700, #{tokens.$navigation-active});
+}
+.attention-label {
+  display: inline-block;
+  margin-top: tokens.$space-sm;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-warning-800, #{tokens.$text-primary});
+}
+.kpi-heading {
+  display: flex;
+  align-items: center;
+  gap: tokens.$space-sm;
+}
+.kpi-heading h3 {
+  margin: 0;
+}
+.kpi-icon {
+  display: inline-flex;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: #e8effe;
+  color: #1e4eaf;
+}
+.kpi-card[data-tone='success'] {
+  border-top-color: var(--color-success-700, #175b35);
+}
+.kpi-card[data-tone='success'] .kpi-icon {
+  background: #e7f4ed;
+  color: #175b35;
+}
+.kpi-card[data-tone='warning'] {
+  border-top-color: var(--color-warning-700, #805500);
+}
+.kpi-card[data-tone='warning'] .kpi-icon {
+  background: #fff2d5;
+  color: #704c00;
+}
+.kpi-card[data-tone='neutral'] {
+  border-top-color: tokens.$text-secondary;
+}
+.kpi-card[data-tone='neutral'] .kpi-icon {
+  background: tokens.$content-background;
+  color: tokens.$text-secondary;
+}
