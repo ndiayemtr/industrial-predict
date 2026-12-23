@@ -66,4 +66,6 @@ def create_ingestion_management_router(*,runtime,profile,service):
     def catalogue(request:Request):return call(request,'catalogue')
     @router.get('/measurements/{measurement_id}/provenance')
     def provenance(request:Request,measurement_id:int):return call(request,'measurement-provenance',measurement_id)
+    from app.api.routes.ingestion_csv import create_csv_router
+    router.include_router(create_csv_router(runtime=runtime,profile=profile,management=service))
     return router

@@ -11,7 +11,7 @@ def qualify(connection):
         if not value:
             raise ValueError('INGESTION_STORAGE_UNQUALIFIED')
     require(connection.dialect.name == 'postgresql')
-    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() in (REVISION,'ing_0002_management'))
+    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() in (REVISION,'ing_0002_management','ing_0003_csv_sources'))
     inspector = inspect(connection)
     for table in TABLES:
         columns = inspector.get_columns(table.name, schema='public')
@@ -66,11 +66,11 @@ def qualify_management(connection):
     def require(value):
         if not value:raise ValueError('INGESTION_MANAGEMENT_UNQUALIFIED')
     qualify(connection)
-    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one()=='ing_0002_management')
+    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one()=='ing_0003_csv_sources')
     signature='public.ing012_manage_source_v1(text,integer,text,text,integer,jsonb,text)'
     row=connection.execute(text('''SELECT prosrc,prosecdef,proconfig,proowner::regrole::text
         FROM pg_catalog.pg_proc WHERE oid=to_regprocedure(:name)'''),dict(name=signature)).one()
-    sql=(Path(__file__).resolve().parents[1]/'ingestion_migrations/management_writer.sql').read_text(encoding='utf-8')
+    sql=(Path(__file__).resolve().parents[1]/'ingestion_migrations/management_writer_csv.sql').read_text(encoding='utf-8')
     require(row[0]==sql.split('$ingmanage$')[1] and row[1] is True and row[2]==['search_path=pg_catalog, pg_temp'] and row[3]=='ui47_migrator')
     require(connection.execute(text("SELECT has_function_privilege('ui47_app',:name,'EXECUTE')"),dict(name=signature)).scalar_one() is True)
     require(connection.execute(text('''SELECT NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc p,

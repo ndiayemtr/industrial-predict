@@ -30,7 +30,7 @@ def management(isolated):
         c.exec_driver_sql(f'SET LOCAL search_path TO "{x.name}",pg_catalog')
         for table in tables:
             c.exec_driver_sql(f'CREATE TABLE "{x.name}".{table} (LIKE public.{table} INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)')
-        sql=(Path(__file__).resolve().parents[2]/'backend/ingestion_migrations/management_writer.sql').read_text(encoding='utf-8').replace('public.',f'"{x.name}".')
+        sql=(Path(__file__).resolve().parents[2]/'backend/ingestion_migrations/management_writer_csv.sql').read_text(encoding='utf-8').replace('public.',f'"{x.name}".')
         c.execute(text(sql))
         c.exec_driver_sql(f'GRANT EXECUTE ON FUNCTION "{x.name}".ing012_manage_source_v1(text,integer,text,text,integer,jsonb,text) TO ui47_app')
         for table in tables:
@@ -54,7 +54,7 @@ def management(isolated):
             c.execute(text("INSERT INTO membership_permissions(membership_id,permission,role) VALUES(3,:permission,'company_admin')"),dict(permission=permission))
     def rewrite(conn,cursor,statement,parameters,context,executemany):
         # Every schema-qualified runtime query is redirected before execution; no public DML.
-        return statement.replace('public.',f'"{x.name}".').replace('search_path = public',f'search_path = "{x.name}",pg_catalog'),parameters
+        return statement.replace('public.',f'"{x.name}".').replace('search_path = public',f'search_path = "{x.name}",pg_catalog').replace('search_path TO "public"',f'search_path TO "{x.name}"'),parameters
     event.listen(x.app_engine,'before_cursor_execute',rewrite,retval=True)
     runtime=create_route_runtime(sql=x.runtime,locking='postgresql')
     service=IngestionManagementService(runtime,lambda sql:None)

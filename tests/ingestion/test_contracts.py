@@ -70,3 +70,37 @@ def test_offline_migration_is_additive():
     assert 'UPDATE public.measurements' not in sql and 'INSERT INTO public.measurements' not in sql
     assert 'GRANT ' not in sql
     assert 'ON public.measurements' in sql  # guard for future admitted measures, no historical DML
+
+def test_csv_source_mode_does_not_require_or_accept_api_permissions():
+    body = dict(company_id=1, name='CSV only', data_origin='synthetic_test',
+        mapping={'temp': dict(sensor_id=1, unit='°C')}, access_mode='CSV_ONLY', permissions=[])
+    assert SourceCommand.model_validate(body).permissions == []
+    for change in (dict(permissions=['measurements:ingest']), dict(access_mode='CSV'),
+                   dict(access_mode='API_CSV'), dict(mapping={})):
+        with pytest.raises(ValidationError):
+            SourceCommand.model_validate(body | change)
+
+
+def test_csv_provision_never_generates_a_technical_credential(monkeypatch):
+    from types import SimpleNamespace
+    from app.services import ingestion
+    body = SourceCommand(company_id=1, name='CSV only', data_origin='synthetic_test',
+        mapping={'temp': dict(sensor_id=1, unit='°C')}, access_mode='CSV_ONLY', permissions=[])
+    monkeypatch.setattr(ingestion, 'check_mapping', lambda *_: None)
+    def forbidden():
+        raise AssertionError('CSV must never generate a technical secret')
+    monkeypatch.setattr(ingestion, 'credential', forbidden)
+    stored = []
+    db = SimpleNamespace(add=stored.append, flush=lambda: None)
+    source, token = ingestion.provision(db, body, 'test', datetime.now(timezone.utc))
+    assert token is None and source.secret_digest == '0' * 64
+    assert stored == [source] and source.config['permissions'] == []
+    assert source.config['access_mode'] == 'CSV_ONLY'
+
+
+def test_csv_source_migration_only_replaces_bounded_writer():
+    from ingestion_migrate import render
+    sql = render('ing_0003_csv_sources')
+    assert 'CREATE OR REPLACE FUNCTION public.ing012_manage_source_v1' in sql
+    assert 'INGESTION_CSV_SOURCE_NO_CREDENTIAL' in sql
+    assert 'DROP TABLE' not in sql and 'UPDATE public.measurements' not in sql

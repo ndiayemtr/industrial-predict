@@ -69,7 +69,8 @@ class SourceCommand(StrictContract):
     name: Annotated[str, Field(min_length=1, max_length=150)]
     data_origin: Literal['synthetic_test', 'declared_external']
     mapping: Annotated[dict[Identifier, Mapping], Field(min_length=1, max_length=100)]
-    permissions: Annotated[list[Literal['measurements:ingest', 'ingestion:read']], Field(min_length=1, max_length=2)]
+    access_mode: Literal['API_CSV', 'CSV_ONLY'] = 'API_CSV'
+    permissions: Annotated[list[Literal['measurements:ingest', 'ingestion:read']], Field(max_length=2)]
     max_rows: Annotated[int, Field(ge=1, le=1000)] = 100
     max_bytes: Annotated[int, Field(ge=1024, le=1048576)] = 65536
     batches_per_minute: Annotated[int, Field(ge=1, le=600)] = 60
@@ -79,6 +80,8 @@ class SourceCommand(StrictContract):
 
     @model_validator(mode='after')
     def distinct(self):
+        if self.access_mode == 'CSV_ONLY' and self.permissions or self.access_mode == 'API_CSV' and not self.permissions:
+            raise ValueError('SOURCE_ACCESS_MODE_PERMISSIONS')
         if len(set(self.permissions)) != len(self.permissions):
             raise ValueError('DUPLICATE_PERMISSION')
         return self

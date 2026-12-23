@@ -40,5 +40,8 @@ def test_machine_channel_is_explicit_and_generic_writes_stay_closed(case,tmp_pat
         provenance='/api/v1/ingestion-management/measurements/43/provenance'
         assert (await client.get(provenance,headers={'Origin':origin,'X-Company-ID':'101'})).status_code==(401 if enabled else 404)
         assert (await client.get(provenance,headers={'Origin':origin,'X-Company-ID':'101','Authorization':'Bearer '+SECRET})).status_code==(403 if enabled else 404)
+        csv='/api/v1/ingestion-management/csv/preview'
+        assert (await client.post(csv,headers={'Origin':origin,'X-Company-ID':'101'},json={})).status_code==(401 if enabled else 404)
+        assert (await client.post(csv,headers={'Origin':origin,'X-Company-ID':'101','Authorization':'Bearer '+SECRET},json={})).status_code==(403 if enabled else 404)
     case.client.loop.run_until_complete(exercise())
     assert case.state.committed==0

@@ -71,8 +71,8 @@ class IngestionManagementService:
         return dict(id=source.id,company_id=source.company_id,name=source.name,
             state='REVOKED' if source.revoked_at else 'ACTIVE',version=source.version,
             created_at=source.created_at,revoked_at=source.revoked_at,data_origin=config['data_origin'],
-            qualification='NOT_QUALIFIED',permissions=config['permissions'],mapping=mapping,
-            limits={k:v for k,v in config.items() if k not in ('company_id','name','mapping','permissions','data_origin')})
+            qualification='NOT_QUALIFIED',access_mode=config.get('access_mode','API_CSV'),permissions=config['permissions'],mapping=mapping,
+            limits={k:v for k,v in config.items() if k not in ('company_id','name','mapping','permissions','data_origin','access_mode')})
 
     def page(self,query):
         try:
@@ -97,7 +97,7 @@ class IngestionManagementService:
                 line,batch,source=row
                 if any(x.company_id!=company for x in (line,batch,source)):raise CallerForbidden()
                 return dict(measurement_id=sid,company_id=company,documented=True,provenance=dict(
-                    channel='REST_JSON',source_id=source.id,source_name=batch.source_config['name'],
+                    channel=batch.payload.get('_transport',{}).get('channel','REST_JSON'),source_id=source.id,source_name=batch.source_config['name'],
                     source_state='REVOKED' if source.revoked_at else 'ACTIVE',batch_id=batch.id,
                     declared_origin=batch.source_config['data_origin'],qualification='NOT_QUALIFIED',received_at=batch.received_at))
             if kind=='catalogue':
@@ -151,7 +151,7 @@ class IngestionManagementService:
             sub=scope.subquery()
             totals=db.execute(select(func.count(),func.coalesce(func.sum(sub.c.inserted_count),0),func.coalesce(func.sum(sub.c.repeated_count),0)).select_from(sub)).one()
             rows=db.execute(scope.order_by(Batch.received_at.desc(),Batch.id).offset((page-1)*size).limit(size)).all()
-            return dict(items=[dict(id=b.id,source_id=b.source_id,source_name=name,batch_key=b.batch_key,state=b.state,received_at=b.received_at,
+            return dict(items=[dict(id=b.id,channel=b.payload.get('_transport',{}).get('channel','REST_JSON'),source_id=b.source_id,source_name=name,batch_key=b.batch_key,state=b.state,received_at=b.received_at,
                 row_count=b.row_count,inserted_count=b.inserted_count,repeated_count=b.repeated_count) for b,name in rows],
                 total=totals[0],page=page,page_size=size,pages=(totals[0]+size-1)//size,
                 counts=dict(batches=totals[0],inserted=totals[1],repeated=totals[2]),only_completed_persisted=True)
