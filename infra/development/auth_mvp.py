@@ -199,7 +199,10 @@ def bootstrap(config, args):
 
 
 def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None,
-                permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None, platform_admin=False):
+                permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None, platform_admin=False,
+                ingestion=False, ingestion_management=False):
+    policy.require(type(ingestion) is bool)
+    policy.require(type(ingestion_management) is bool and (not ingestion_management or ingestion))
     policy.require((p101_recipe is None) == (p101_recipe_sha256 is None))
     provenance = None
     if p101_recipe is not None:
@@ -241,6 +244,8 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
         from app.core.b2b_browser import BrowserAuthProfile
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
+            **({'ingestion': True} if ingestion else {}),
+            **({'ingestion_management': True} if ingestion_management else {}),
             **({'platform_admin': True} if platform_admin else {}),
             build=manage.REPO/'frontend/dist/industrial-predict-ui-local-auth/browser', locking='postgresql', invitations=invitation_factory,
             **({'permissions_management': True} if permissions_management else {}),
@@ -272,10 +277,16 @@ def main():
     parser.add_argument('--company-code')
     parser.add_argument('--email')
     parser.add_argument('--platform-admin', action='store_true', help='Explicit qualified platform extension; never provisions an account or grant')
+    parser.add_argument('--ingestion', action='store_true', help='Explicit qualified ING-01.2 channel; never migrates or provisions')
+    parser.add_argument('--ingestion-management', action='store_true', help='Explicit qualified professional ING-01.2-B source management')
     parser.add_argument('--role', choices=('reader', 'technician', 'company_admin'))
     parser.add_argument('--permission', action='append', choices=('companies:read', 'assets:read',
                         'measurements:read', 'predictions:read', 'memberships:manage'))
     args = parser.parse_args()
+    if args.ingestion and args.action != 'serve':
+        parser.error('--ingestion requires serve')
+    if args.ingestion_management and (args.action!='serve' or not args.ingestion):
+        parser.error('--ingestion-management requires serve --ingestion')
     if args.companies_update and args.action != 'serve':
         parser.error('--companies-update is available only for serve; it never applies a migration or grant')
     if args.invitations_storage and (args.action != 'serve' or not args.companies_update):
@@ -332,6 +343,8 @@ def main():
             confirm('SERVE-ADMIN01', {'operation':'platform-administration','revision':'admin_0001'})
         manage.free_port(4443)
         app, settings = prepare_app(config, companies_update=args.companies_update,
+            **({'ingestion': True} if args.ingestion else {}),
+            **({'ingestion_management': True} if args.ingestion_management else {}),
             **({'platform_admin': True} if args.platform_admin else {}),
             invitations_storage=args.invitations_storage, invitation_factory=invitation_factory,
             **({'permissions_storage': True, 'permissions_management': args.permissions_management} if args.permissions_storage else {}),
