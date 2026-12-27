@@ -1,5 +1,22 @@
 # Q-MVP — matrice d’acceptation consolidée
 
+## Qualification X01–X09 — campagne Phase 16 clôturée, qualification PARTIELLE
+
+Référence `3d7d9f98e24d4c96372f0572d51036045068dc53`, branche de qualification
+`codex/qualification-acquisition-x01-x09`. [Rapport initial/final et traçabilité](qualification-acquisition-x01-x09.md).
+Les preuves API/CSV sont réutilisées séparément ; **35 nouveaux cas ciblés réussis**
+(15 sans base, 20 PostgreSQL isolés), sans relance des suites historiques.
+Aucun code de production, donnée DEV existante, déploiement ou migration modifié.
+
+Degrés de démonstration validés par Matar NDIAYE : **SATISFAIT pour X03, X05, X08 ; PARTIEL pour
+X01, X02, X04, X06, X07, X09**. SATISFAIT concerne l'exigence actuelle des canaux
+livrés et ne constitue ni clôture favorable globale ni qualification physique/industrielle.
+Les exigences, préconditions et réserves ne sont pas abaissées. La qualification
+globale reste **PARTIELLE, sans GO global d'acquisition**. La campagne Phase 16
+est clôturée ; consolidation Git et publication autorisées, sans nouvelle exécution.
+Les statuts de la table d'acquisition ci-dessous sont des conclusions techniques
+validées dans leur périmètre ; Q-MVP-03, Phase 14 et tous les critères M restent inchangés.
+
 ## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
 
 **ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le
@@ -116,30 +133,33 @@ P = pilote industriel avec données persistantes.
 La lecture d’une intervention terminée ou d’une évaluation existante ne prouve
 pas que ses commandes ont été exécutées pendant Q-MVP-03.
 
-## Acquisition externe — critères ouverts
+## Acquisition externe — conclusions techniques validées, réserves maintenues
 
-Le canal REST JSON ING-01.2 est livré, activé en DEV et validé humainement sur
-son périmètre synthétique. Écritures génériques et READ_ONLY_WORKSPACE restent
-préservés. Les critères suivants restent ouverts pour leur qualification globale,
-sans déduire celle-ci des preuves ciblées ou des recettes synthétiques.
+Les canaux REST JSON ING-01.2 et CSV ING-01.1 sont livrés et validés humainement
+sur leurs périmètres synthétiques. Écritures génériques et READ_ONLY_WORKSPACE
+restent préservés. La mission de qualification réutilise ces preuves et complète
+les lacunes techniques identifiées ; le bilan technique et documentaire est validé
+par Matar NDIAYE. Campagne clôturée, qualification globale PARTIELLE maintenue,
+sans clôture favorable. Consolidation Git et publication autorisées. Voir le rapport pour les preuves initiales,
+commits, tests, justifications individuelles et compléments humains attendus.
 
 | ID | Critère à vérifier et précondition | Statut | Preuve disponible / complément nécessaire | Blocage GO |
 | --- | --- | --- | --- | --- |
-| X01 | Identité de source et révocation | OUVERT — preuves ciblées | Rotation/révocation, 401 et état humain 3 sources révoquées ; cycle opérationnel réel et matrice complète à qualifier | M/C/P pour acquisition |
-| X02 | Entreprise et capteurs explicitement autorisés | OUVERT — preuves ciblées | Tests isolés entreprise/capteurs et recette entreprise 2/capteur 5 ; couverture humaine multi-entreprises/profils non exhaustive | M/C/P |
-| X03 | Contrat JSON strict et reçu de mesure | OUVERT — preuves ciblées | Contrats testés, reçus API/Angular humains 42/43 ; campagne globale des producteurs et limites à qualifier | M/C/P |
-| X04 | Dates, retards, unités et incompatibilités | OUVERT — preuves ciblées | Tests de dates avec fuseau, UTC, retards et unités ; horloges/unités de sources industrielles non qualifiées | M/C/P |
-| X05 | Valeurs invalides et non finies | OUVERT — preuves ciblées | Validation stricte et tests de valeurs invalides/non finies ; aucune validation physique du signal | M/C/P |
-| X06 | Doublons, répétition et concurrence | OUVERT — preuves ciblées | Rejeux 200/conflit 409 humains, tests PostgreSQL de concurrence/collisions ; capacité et garanties globales à qualifier | M/C/P |
-| X07 | Rejets, traçabilité et absence de faux succès | OUVERT — preuves ciblées | Atomicité/rollback testés, provenance/reçus conservés et refus humains ; pas de journal durable des refus ni de qualification opérationnelle exhaustive | M/C/P |
-| X08 | Exploitation d’une mesure réellement admise | OUVERT — preuves ciblées | Mesures 42/43 admises puis lues dans Angular, F5 et lien bidirectionnel ; données synthétiques, aucun calcul ML qualifié ou acquisition physique prouvée | M/C/P, D si montrée |
-| X09 | Middleware et permissions métier préservés | OUVERT — preuves ciblées | Tests d'assemblage/isolation et refus génériques 403 ; parcours humains autorisés validés, autres profils/sécurité opérationnelle non exhaustifs | M/C/P |
+| X01 | Identité de source et révocation | PARTIEL | Rotation/révocation API et source CSV_ONLY réutilisées ; retrait réel de droit/session CSV après aperçu démontré ; cycle opérationnel réel à qualifier | M/C/P pour acquisition |
+| X02 | Entreprise et capteurs explicitement autorisés | PARTIEL | Admissions positives et refus étrangers démontrés séparément API/CSV dans deux tenants isolés ; 27/12/2026 : cinq sources d'INDUSTRIE DEMO B consultées humainement ; A/B non exécutable (une seule entreprise disponible), profils non exhaustifs | M/C/P |
+| X03 | Contrat JSON strict et reçu de mesure | SATISFAIT | Contrats/reçus API et CSV actuels, bornes et refus de transport ; compléments propres à l'enveloppe CSV et quotas ; producteurs industriels futurs non qualifiés | M/C/P |
+| X04 | Dates, retards, unités et incompatibilités | PARTIEL | UTC/précision/offset/calendrier et fenêtres CSV explicitement exercés, unités contrôlées ; horloges/unités industrielles non qualifiées | M/C/P |
+| X05 | Valeurs invalides et non finies | SATISFAIT | Refus API et CSV démontrés séparément, qualités dégradées conservées ; aucun seuil ou validité physique inventé | M/C/P |
+| X06 | Doublons, répétition et concurrence | PARTIEL | Rejeux, historique identique/dupliqué, réordonnancement CSV après admission et verrous mixtes API/CSV observés ; capacité et garanties opérationnelles globales à qualifier | M/C/P |
+| X07 | Rejets, traçabilité et absence de faux succès | PARTIEL | Rollback et pertes avant/après commit API/CSV distingués, 503/admitted=null puis récupération unique ; absence de journal durable des refus et traçabilité opérationnelle exhaustive non démontrée | M/C/P |
+| X08 | Exploitation d’une mesure réellement admise | SATISFAIT | Mesures API 42/43 et deux mesures CSV consultées humainement ; lectures et provenance isolées réelles, deuxième tenant positif par canal ; sans qualification physique ou ML implicite | M/C/P, D si montrée |
+| X09 | Middleware et permissions métier préservés | PARTIEL | Assemblage, refus génériques, séparation des canaux et recontrôles réutilisés ; nouveaux refus session/droit retiré et reçus étrangers ; recette complémentaire interrompue, preuves API/CSV réutilisées ; profils consultation sans gestion et sans lecture industrielle non attestés humainement, comptes appropriés non établis ; sécurité opérationnelle non exhaustive | M/C/P |
 
 ## Décisions GO et réserves
 
 GO technique limité au socle testé et GO fonctionnel des parcours humains
 vérifiés, avec réserve de performance. GO global du MVP cible non acquis,
-X01–X09 restant ouverts. Ouverture client et pilote persistant non autorisés
+qualification globale X01–X09 restant partielle. Ouverture client et pilote persistant non autorisés
 par cette consolidation. M12 reste un prérequis de pilote.
 
 Failure Risk — GO méthodologique / NO-GO opérationnel. Health Score — GO
@@ -154,8 +174,12 @@ et restauration Google non qualifiée restent conservées.
 [Rapport consolidé et campagnes](q-mvp-qualification-transversale.md).
 Q-MVP-04 : [cadrage validé humainement et clôturé sur son seul périmètre
 documentaire](q-mvp-04-ingestion-framing.md) le 22 décembre 2026 par Matar NDIAYE,
-avec son mentor ChatGPT. ING-01.2 est clos sur son périmètre humain validé les
-22 et 23 décembre. Priorité suivante : ING-01.1, non commencé, puis qualification
-X01–X09 et ING-01.3 selon le pilote. Les preuves ciblées d'ING-01.2 ne valent pas
-qualification globale d'acquisition. Q-MVP-03 et Phase 14 restent ouverts ; M12
-et toutes les réserves sont conservés.
+avec son mentor ChatGPT. ING-01.1/01.2 et leurs correctifs sont clos sur leurs
+périmètres humains validés. Prochaine étape proposée à autoriser : cadrage
+documentaire du pilote borné et plan de levée des réserves MVP, avec préconditions
+A/B/profils, preuves attendues et restauration M12 avant pilote persistant.
+Les scénarios interentreprises sont non exécutables actuellement ; aucun compte
+ou grant à créer dans cette mission. ING-01.3 dépend des besoins confirmés du
+pilote et n'est pas commencé. Q-MVP-03 et Phase 14 restent ouverts ; M12 et toutes
+les réserves sont conservés. Aucun GO global ni clôture favorable de qualification.
+Ni le cadrage du pilote ni ING-01.3 ne sont commencés.

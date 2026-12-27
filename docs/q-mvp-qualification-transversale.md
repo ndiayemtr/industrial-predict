@@ -1,5 +1,43 @@
 # Q-MVP — bilan consolidé de qualification transversale
 
+## Qualification acquisition X01–X09 — campagne Phase 16 clôturée, qualification PARTIELLE
+
+Référence `3d7d9f98e24d4c96372f0572d51036045068dc53` ; les preuves API et CSV,
+y compris leurs clôtures humaines, sont distinguées dans le
+[rapport de qualification globale](qualification-acquisition-x01-x09.md).
+35 compléments ciblés réussis, dont 20 PostgreSQL isolés ; aucune suite antérieure,
+build, déploiement ou donnée DEV métier modifié. Deux fichiers de tests et cinq
+documents changent ; backend/frontend, ADMIN et bundle DEV conservés.
+
+**SATISFAIT : X03, X05, X08. PARTIEL : X01, X02, X04, X06, X07, X09.**
+Le contrat actuel, les refus numériques et la lecture d'une mesure admise sont
+démontrés dans leur exigence logicielle ; six critères gardent des lacunes
+opérationnelles/humaines officielles. Aucune preuve physique ou capacité industrielle
+n'est déduite de ces tests. Bilan technique et documentaire validé par Matar
+NDIAYE : campagne Phase 16 clôturée, qualification globale PARTIELLE maintenue,
+sans clôture favorable ni GO global d'acquisition/MVP/client/prédictif.
+
+Retour humain du **27 décembre 2026** : consultation réussie des **cinq sources
+d'INDUSTRIE DEMO B**. Recette complémentaire interrompue, preuves humaines
+ING-01.1/01.2 réutilisées sans répétition. Une seule entreprise disponible :
+lectures A/B, bascule et refus interentreprises non exécutables actuellement.
+Les profils consultation sans gestion et sans lecture industrielle restent sans
+preuve humaine complémentaire ; disponibilité de comptes appropriés non établie.
+Aucun compte ni permission ajouté. X02 et X09 restent PARTIELS, comme la
+qualification globale ; cette lecture ne prouve pas l'isolation ou les refus.
+
+Q-MVP-03, Phase 14 et M01–M12 restent inchangés ; M12/restauration, sécurité,
+performance, profils/accessibilité/responsive, PostgreSQL/concurrence globale,
+Google et cycle Docker/Desktop/Windows restent réservés. Failure Risk NO-GO
+opérationnel, Health Score descriptif, RUL NO-GO prédictif/industriel et fraîcheur
+NOT_QUALIFIED maintenus. ING-01.3 non commencé. Prochaine étape proposée à
+autoriser : cadrage documentaire du pilote borné et plan de levée des réserves
+MVP, avec preuves/responsables/prérequis pour les six critères partiels, A/B,
+profils et restauration M12. Aucun nouveau test, build ou déploiement ; aucune
+recette visuelle par Codex ni Computer Use. Consolidation Git et publication
+autorisées en deux commits distincts, main exclusivement par `--ff-only`, sans
+force-push ; branche conservée. Cadrage du pilote et ING-01.3 non commencés.
+
 ## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
 
 **ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le

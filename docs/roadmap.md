@@ -1,5 +1,37 @@
 # Industrial Predict AI - Roadmap
 
+## Qualification X01–X09 — campagne Phase 16 clôturée, qualification PARTIELLE
+
+La mission globale réutilise les preuves ING-01.1/01.2 clôturées et complète
+seulement les lacunes identifiées : **35 nouveaux cas réussis**, sans relance de
+suite complète ni build, sans évolution de production ou modification de données
+DEV existantes. [Rapport et décision par critère](qualification-acquisition-x01-x09.md).
+**X03, X05, X08 : SATISFAIT techniquement ; X01, X02, X04, X06, X07, X09 : PARTIEL.**
+Campagne clôturée après validation du bilan technique et documentaire par Matar
+NDIAYE ; qualification globale PARTIELLE, sans clôture favorable ni GO global.
+
+Preuves et réserves du bilan validées par Matar NDIAYE. Le **27 décembre
+2026**, consultation humaine réussie des **cinq sources d'INDUSTRIE DEMO B**.
+Recette complémentaire interrompue : une seule entreprise disponible, donc
+parcours interentreprises non exécutables. Preuves API/CSV acquises réutilisées,
+sans répétition ; profils consultation sans gestion et sans lecture industrielle
+non attestés humainement, disponibilité des comptes non établie. Aucun nouveau
+compte ni grant. **X02, X09 et qualification globale restent PARTIELS**.
+
+Priorité proposée, à autoriser : **cadrage documentaire du premier pilote borné
+et plan de levée des réserves MVP**. Préciser site/source/interface, horloges/unités,
+volumes/reprise, responsabilités/habilitations, conservation des refus, préconditions
+A/B/profils et restauration M12 avant pilote persistant ; associer preuves attendues
+et responsables aux lacunes, sans qualification acquise ni nouvelle infrastructure.
+Les compléments réalisés ne sont pas à rejouer. ING-01.3 reste non commencé,
+conditionné par les interfaces/besoins réels du pilote ; aucune commande d'actionneur.
+Q-MVP-03, Phase 14, M12/restauration et toutes les réserves ML/industrielles/
+performance/sécurité sont maintenus. ING-01.1/01.2 et leurs correctifs restent clos,
+Q-MVP-04 reste clos uniquement documentairement. Consolidation Git et publication
+autorisées : deux commits distincts, main par `--ff-only`, aucun force-push,
+branche conservée. Aucun nouveau test, build ou déploiement. Ni le cadrage du
+pilote ni ING-01.3 ne sont commencés par cette consolidation.
+
 ## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
 
 **ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le

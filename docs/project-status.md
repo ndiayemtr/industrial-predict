@@ -1,5 +1,49 @@
 # Industrial Predict AI - Project Status
 
+## Qualification globale acquisition X01–X09 — campagne Phase 16 clôturée, qualification PARTIELLE
+
+Base main `3d7d9f98e24d4c96372f0572d51036045068dc53`, worktree initial propre,
+branche `codex/qualification-acquisition-x01-x09`. [Rapport et matrices initiale/finale](qualification-acquisition-x01-x09.md).
+Réutilisation distincte des preuves API/CSV et validations humaines ; 35 cas
+complémentaires réussis (15 sans base, 20 PostgreSQL isolés), aucune suite
+historique ou build relancé. Historiques identiques/dupliqués, concurrence mixte,
+commit incertain et récupération, deuxième tenant positif, session/droit retiré,
+bornes/valeurs/dates CSV explicitement complétés. Aucune anomalie de production
+constatée par ces compléments ; aucune correction de production nécessaire.
+
+Conclusions techniques et documentaires validées par Matar NDIAYE : **X03, X05, X08 SATISFAITS ; X01, X02, X04,
+X06, X07, X09 PARTIELS**. Cycle opérationnel, couverture humaine A/B/profils,
+horloges/unités industrielles, capacité globale, trace durable des refus et sécurité
+d'exploitation restent à qualifier. **Aucun GO global acquisition/MVP/client/
+industriel/prédictif** ; campagne clôturée, sans clôture favorable de la qualification globale.
+
+Modifications : deux tests et cinq documents uniquement. Aucune écriture dans
+les objets métier DEV existants ; fixtures et séquences locales isolées nettoyées.
+Bundle main-4NV7QXJT.js et autres ressources de référence conservés par empreintes,
+code de production inchangé, ADMIN propre au HEAD d87acb28. Aucun redémarrage,
+déploiement, migration ou action Docker ; aucun Computer Use ni recette humaine
+par Codex. Consolidation finale autorisée en deux commits, intégration main
+exclusivement `--ff-only`, publication sans force-push ; branche conservée.
+
+Retour humain du **27 décembre 2026** : consultation réussie des **cinq sources
+d'INDUSTRIE DEMO B**. Une seule entreprise disponible pour la recette DEV ;
+recette complémentaire interrompue pour éviter la répétition des parcours API/CSV
+validés, dont les preuves sont réutilisées. Lectures A/B, bascule de contexte et
+refus de reçu interentreprises **non exécutables dans les préconditions actuelles**.
+Preuves humaines des profils consultation sans gestion et sans lecture industrielle
+encore manquantes ; disponibilité des comptes appropriés non établie. Aucun compte
+ou grant créé. **X02, X09 et qualification globale restent PARTIELS** ; aucune
+extrapolation de cette consultation à une validation des profils ou de l'isolation.
+
+Prochaine étape proposée : cadrer un premier pilote borné et son plan de levée
+des réserves MVP (source/site, interface, horloges/unités, capacité/reprise,
+habilitations, trace des refus, restauration M12 et préconditions A/B/profils).
+Livrable documentaire à autoriser, sans développer ING-01.3, toujours non commencé.
+Aucun nouveau test, build ou déploiement pour ce retour ou la consolidation
+autorisée ensuite par Matar NDIAYE. Cadrage du pilote et ING-01.3 non commencés. Voir le rapport pour les lacunes par critère.
+Clôtures ING-01.1/01.2 et Q-MVP-04 documentaire préservées ; Q-MVP-03, Phase 14,
+M12 et toutes les réserves historiques maintenus.
+
 ## ING-01.1, FIX-01 et FIX-02 — clôture sur le périmètre testé, 23 décembre 2026
 
 **ING-01.1, FIX-01 et FIX-02 sont officiellement validés humainement le
