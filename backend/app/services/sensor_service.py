@@ -1,4 +1,8 @@
+from contextlib import contextmanager
+
+from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.pagination import build_page
 
@@ -6,6 +10,10 @@ from app.models.sensor import Sensor
 from app.repositories.equipment_repository import EquipmentRepository
 from app.repositories.sensor_repository import SensorRepository
 from app.schemas.sensor import SensorCreate, SensorUpdate
+from app.services.sensor_errors import (
+    SensorWriteError, code_conflict, equipment_unavailable, concurrent_write,
+    unconfirmed_write, integrity_failure,
+)
 
 
 class SensorService:
@@ -66,39 +74,14 @@ class SensorService:
         return self.repository.get_by_equipment_id(equipment_id)
 
     def create(self, data: SensorCreate) -> Sensor:
-        # Vérifier que l'Equipment existe
-        equipment = self.equipment_repository.get_by_id(
-            data.equipment_id
-        )
-
-        if equipment is None:
-            raise ValueError(
-                f"Equipment with id '{data.equipment_id}' does not exist."
-            )
-
-        # Vérifier l'unicité du code
-        existing_sensor = self.repository.get_by_code(data.code)
-
-        if existing_sensor:
-            raise ValueError(
-                f"Sensor with code '{data.code}' already exists."
-            )
-
-        sensor = Sensor(
-            name=data.name,
-            code=data.code,
-            sensor_type=data.sensor_type,
-            unit=data.unit,
-            description=data.description,
-            status=data.status,
-            equipment_id=data.equipment_id,
-        )
-
-        self.repository.create(sensor)
-
-        self.db.commit()
-        self.db.refresh(sensor)
-
+        with self._write_transaction("create"):
+            if self.equipment_repository.get_by_id(data.equipment_id) is None:
+                raise equipment_unavailable()
+            if self.repository.get_by_code(data.code) is not None:
+                raise code_conflict()
+            sensor = Sensor(**data.model_dump())
+            self.repository.create(sensor)
+            self.db.refresh(sensor)  # All required reads precede the single commit.
         return sensor
 
     def update(
@@ -107,48 +90,61 @@ class SensorService:
         data: SensorUpdate,
     ) -> Sensor:
 
-        update_data = data.model_dump(exclude_unset=True)
-
-        # Vérifier le nouvel Equipment
-        if "equipment_id" in update_data:
-            equipment = self.equipment_repository.get_by_id(
-                update_data["equipment_id"]
-            )
-
-            if equipment is None:
-                raise ValueError(
-                    f"Equipment with id "
-                    f"'{update_data['equipment_id']}' "
-                    f"does not exist."
-                )
-
-        # Vérifier l'unicité du code
-        if "code" in update_data:
-            existing_sensor = self.repository.get_by_code(
-                update_data["code"]
-            )
-
-            if (
-                existing_sensor
-                and existing_sensor.id != sensor.id
-            ):
-                raise ValueError(
-                    f"Sensor with code "
-                    f"'{update_data['code']}' already exists."
-                )
-
-        # Appliquer les modifications
-        for field, value in update_data.items():
-            setattr(sensor, field, value)
-
-        self.repository.update(sensor)
-
-        self.db.commit()
-        self.db.refresh(sensor)
-
+        with self._write_transaction("update"):
+            sensor = self._locked(sensor.id)
+            update_data = data.model_dump(exclude_unset=True)
+            if "equipment_id" in update_data and self.equipment_repository.get_by_id(update_data["equipment_id"]) is None:
+                raise equipment_unavailable()
+            if "code" in update_data:
+                existing_sensor = self.repository.get_by_code(update_data["code"])
+                if existing_sensor is not None and existing_sensor.id != sensor.id:
+                    raise code_conflict()
+            for field, value in update_data.items():
+                setattr(sensor, field, value)
+            self.repository.update(sensor)
+            self.db.refresh(sensor)
         return sensor
 
     def delete(self, sensor: Sensor) -> None:
-        self.repository.delete(sensor)
+        with self._write_transaction("delete"):
+            self.repository.delete(self._locked(sensor.id))
 
-        self.db.commit()
+    def _locked(self, sensor_id: int) -> Sensor:
+        sensor = self.repository.get_for_update(sensor_id)
+        if sensor is None:
+            raise SensorWriteError("SENSOR_NOT_FOUND", "Le capteur demandé est indisponible.", status=404)
+        return sensor
+
+    def _rollback(self):
+        try:
+            self.db.rollback()
+        except SQLAlchemyError:
+            self.db.invalidate()
+            raise unconfirmed_write() from None
+
+    @contextmanager
+    def _write_transaction(self, operation):
+        # This legacy service owns a request-scoped session, not a nested UoW.
+        try:
+            with self.db.no_autoflush:
+                yield
+            # Keep refreshed response fields loaded: no post-commit refresh/read.
+            previous = self.db.expire_on_commit
+            try:
+                self.db.expire_on_commit = False
+                self.db.commit()
+            finally:
+                self.db.expire_on_commit = previous
+        except IntegrityError as error:
+            self._rollback()
+            raise integrity_failure(error, operation) from None
+        except DBAPIError as error:
+            self._rollback()
+            state = getattr(error.orig, "sqlstate", None) or getattr(error.orig, "pgcode", None)
+            raise (concurrent_write() if state in ("40001", "40P01", "55P03") else unconfirmed_write()) from None
+        except StaleDataError:
+            self._rollback()
+            raise concurrent_write() from None
+        except Exception:
+            self._rollback()
+            raise

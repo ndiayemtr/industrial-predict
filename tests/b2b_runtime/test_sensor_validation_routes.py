@@ -4,7 +4,7 @@ from b2b_runtime.test_runtime import case, offline
 import pytest
 
 
-@pytest.mark.parametrize("method,path", [("POST", "/api/v1/sensors"), ("PATCH", "/api/v1/sensors/1")])
+@pytest.mark.parametrize("method,path", [("POST", "/api/v1/sensors"), ("PATCH", "/api/v1/sensors/1"), ("DELETE", "/api/v1/sensors/1")])
 @pytest.mark.parametrize("authenticated", [True, False])
 def test_sensor_writes_stay_closed(mounted, method, path, authenticated):
     response = mounted.request(method, path, authenticated=authenticated, json={"name": None})

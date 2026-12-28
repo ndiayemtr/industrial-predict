@@ -9,6 +9,7 @@ from app.schemas.sensor import (
     SensorUpdate,
 )
 from app.services.sensor_service import SensorService
+from app.services.sensor_errors import SensorWriteError
 from app.core.enums import SensorStatus
 
 
@@ -103,13 +104,11 @@ def create_sensor(
     try:
         return service.create(data)
 
-    except ValueError as exc:
-        db.rollback()
-
+    except SensorWriteError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        )
+            status_code=exc.status,
+            detail=exc.detail(),
+        ) from None
 
 
 @router.patch(
@@ -134,13 +133,11 @@ def update_sensor(
     try:
         return service.update(sensor, data)
 
-    except ValueError as exc:
-        db.rollback()
-
+    except SensorWriteError as exc:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        )
+            status_code=exc.status,
+            detail=exc.detail(),
+        ) from None
 
 
 @router.delete(
@@ -161,6 +158,9 @@ def delete_sensor(
             detail="Sensor not found",
         )
 
-    service.delete(sensor)
+    try:
+        service.delete(sensor)
+    except SensorWriteError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail()) from None
 
     return None

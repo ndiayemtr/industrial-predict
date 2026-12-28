@@ -87,7 +87,8 @@ class SensorCrudTests(unittest.TestCase):
     def assert_conflict(self, response, code):
         self.assertEqual(response.status_code, 409, response.text)
         self.assertEqual(response.json(), {
-            "detail": f"Sensor with code '{code}' already exists."
+            "detail": {"code": "SENSOR_CODE_CONFLICT", "field": "code",
+                       "message": "Ce code de capteur est déjà utilisé. Choisissez un autre code."}
         })
 
     def test_get_by_code_uses_exact_global_equality(self):
@@ -187,6 +188,7 @@ class SensorCrudTests(unittest.TestCase):
         response = self.client.post("/api/v1/sensors", json=self.payload("SEN-NEW", 999))
         self.assertEqual(response.status_code, 409, response.text)
         self.assertEqual(response.json(), {
-            "detail": "Equipment with id '999' does not exist."
+            "detail": {"code": "SENSOR_EQUIPMENT_UNAVAILABLE", "field": "equipment_id",
+                       "message": "L’équipement demandé est indisponible. Vérifiez le rattachement."}
         })
         self.assertEqual(self.snapshot(), before)

@@ -33,6 +33,11 @@ class SensorRepository:
 
         return self.db.scalar(statement)
 
+    def get_for_update(self, sensor_id: int) -> Sensor | None:
+        # Refresh a possibly stale identity-map instance after acquiring the lock.
+        return self.db.scalar(select(Sensor).where(Sensor.id == sensor_id)
+                              .with_for_update().execution_options(populate_existing=True))
+
     def get_by_equipment_id(
         self,
         equipment_id: int,
@@ -136,17 +141,15 @@ class SensorRepository:
 
     def create(self, sensor: Sensor) -> Sensor:
         self.db.add(sensor)
-        self.db.commit()
-        self.db.refresh(sensor)
+        self.db.flush()
 
         return sensor
 
     def update(self, sensor: Sensor) -> Sensor:
-        self.db.commit()
-        self.db.refresh(sensor)
+        self.db.flush()
 
         return sensor
 
     def delete(self, sensor: Sensor) -> None:
         self.db.delete(sensor)
-        self.db.commit()
+        self.db.flush()
