@@ -1,5 +1,68 @@
 # Industrial Predict AI - Roadmap
 
+## B-SEN-03 — clôture officielle sur le périmètre validé
+
+Le 28 décembre 2026, l'utilisateur valide la recette humaine sur le périmètre
+accessible en DEV. B-SEN-03 est officiellement clos dans cette portée. Les preuves
+automatisées isolées restent distinctes de cette recette ; les écritures réelles
+Sensors en DEV demeurent interdites et non qualifiées humainement, avec
+403 READ_ONLY_WORKSPACE inchangé.
+[Bilan de clôture, preuves et réserves](b-sen-03-sensor-transactions.md).
+
+Consolidation limitée aux 17 fichiers validés : commits distincts backend/tests,
+frontend et documentation ; intégration main exclusivement `--ff-only`, publication
+GitHub sans force-push et conservation de codex/b-sen-03. La concordance des hashes
+main local/origin/main/GitHub est contrôlée après publication. Aucun test, build,
+audit ou redémarrage relancé ; bundle DEV main-HJV4K75I.js préservé avec ADMIN,
+PostgreSQL et les données existantes.
+
+Réserves maintenues : concurrence HTTP authentifiée avec rôles effectifs non
+qualifiée ; absence de version optimiste et de garantie exactly-once ; après
+perte d'acquittement du commit, un 503 peut correspondre à une écriture durable,
+sans reprise automatique. Les écritures réelles DEV et DELETE/cascades avec
+dépendances réelles restent non qualifiés. L'échec des budgets CSS du build
+combiné et toutes les réserves historiques restent ouverts.
+
+### Prochaine priorité proposée — non commencée
+
+Activation sécurisée des écritures réelles Sensors dans l'environnement DEV
+existant, selon les conditions détaillées au bilan B-SEN-03 : commandes
+professionnelles autorisées et cloisonnées par entreprise, transactions et
+contrôles d'accès qualifiés, gestion du résultat incertain puis recette humaine
+avec sauvegardes réelles. Aucune activation pendant cette consolidation.
+L'utilisateur autorise désormais la création et la modification volontaires de
+données de test dans PostgreSQL DEV lors des prochaines recettes explicitement
+autorisées ; cela ne lève pas la protection actuelle et n'autorise aucune écriture
+pendant la présente consolidation.
+
+Les sections de livraison ci-dessous décrivent les états antérieurs ; les mentions
+de validation attendue ou de B-SEN-03 ouvert sont remplacées par cette clôture,
+uniquement sur son périmètre validé. Les réserves demeurent applicables.
+
+## B-SEN-03 — transactions/conflits développés, validation attendue
+
+Mission du 28 décembre 2026 sur codex/b-sen-03, base b9d33c4. Propriétaire de
+transaction unique dans SensorService, flush sans commit dans le repository,
+refresh avant commit, rollback des échecs et erreurs métier sans SQL interne.
+PATCH verrouille/recharge la ligne ; unicité/FK arbitrées par PostgreSQL.
+Résultat incertain après acquittement perdu : 503 sans retry automatique.
+Frontend complète les messages B-SEN-02 pour les codes de conflit reconnus.
+[Bilan, preuves et conditions avant écriture réelle](b-sen-03-sensor-transactions.md).
+
+86 tests backend, neuf PostgreSQL isolés et 142 Angular ciblés réussis ; build
+local-auth réussi, publication statique main-HJV4K75I.js, sept JS conformes HTTPS/
+SHA-256 et trois health/readiness 200. PostgreSQL, seed, données DEV et ADMIN
+préservés ; aucun redémarrage. READ_ONLY_WORKSPACE reste actif, aucune écriture
+réelle DEV activée ou qualifiée humainement. Aucun commit/merge/push avant validation.
+
+Pas de version optimiste/ETag ni qualification HTTP authentifiée des futures
+commandes d'écriture. DELETE/cascades restent hors qualification industrielle ;
+deux contrôles unitaires couvrent seulement leur ownership transactionnel commun.
+B-MES-01 à 04, réserves CSS du build combiné et toutes les autres réserves
+historiques maintenues ; aucune qualification globale/performance nouvelle.
+B-SEN-02 reste clos dans sa portée. Les mentions antérieures « B-SEN-03 non
+commencé » décrivent l'état précédant cette mission ; B-SEN-03 n'est pas clos.
+
 ## B-SEN-02 et correctifs — clôture officielle sur le périmètre validé
 
 Le 28 décembre 2026, validation humaine finale déclarée pour B-SEN-02, FIX-01,

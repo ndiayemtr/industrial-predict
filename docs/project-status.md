@@ -1,5 +1,75 @@
 # Industrial Predict AI - Project Status
 
+## B-SEN-03 — clôture officielle sur le périmètre validé
+
+Le 28 décembre 2026, l'utilisateur valide la recette humaine sur le périmètre
+accessible en DEV. B-SEN-03 est officiellement clos dans cette portée. Les preuves
+automatisées isolées restent distinctes de cette recette ; les écritures réelles
+Sensors en DEV demeurent interdites et non qualifiées humainement, avec
+403 READ_ONLY_WORKSPACE inchangé.
+[Bilan de clôture, preuves et réserves](b-sen-03-sensor-transactions.md).
+
+Consolidation limitée aux 17 fichiers validés : commits distincts backend/tests,
+frontend et documentation ; intégration main exclusivement `--ff-only`, publication
+GitHub sans force-push et conservation de codex/b-sen-03. La concordance des hashes
+main local/origin/main/GitHub est contrôlée après publication. Aucun test, build,
+audit ou redémarrage relancé ; bundle DEV main-HJV4K75I.js préservé avec ADMIN,
+PostgreSQL et les données existantes.
+
+Réserves maintenues : concurrence HTTP authentifiée avec rôles effectifs non
+qualifiée ; absence de version optimiste et de garantie exactly-once ; après
+perte d'acquittement du commit, un 503 peut correspondre à une écriture durable,
+sans reprise automatique. Les écritures réelles DEV et DELETE/cascades avec
+dépendances réelles restent non qualifiés. L'échec des budgets CSS du build
+combiné et toutes les réserves historiques restent ouverts.
+
+### Prochaine priorité proposée — non commencée
+
+Activation sécurisée des écritures réelles Sensors dans l'environnement DEV
+existant, selon les conditions détaillées au bilan B-SEN-03 : commandes
+professionnelles autorisées et cloisonnées par entreprise, transactions et
+contrôles d'accès qualifiés, gestion du résultat incertain puis recette humaine
+avec sauvegardes réelles. Aucune activation pendant cette consolidation.
+L'utilisateur autorise désormais la création et la modification volontaires de
+données de test dans PostgreSQL DEV lors des prochaines recettes explicitement
+autorisées ; cela ne lève pas la protection actuelle et n'autorise aucune écriture
+pendant la présente consolidation.
+
+Les sections de livraison ci-dessous décrivent les états antérieurs ; les mentions
+de validation attendue ou de B-SEN-03 ouvert sont remplacées par cette clôture,
+uniquement sur son périmètre validé. Les réserves demeurent applicables.
+
+## B-SEN-03 — développement livré techniquement, validation utilisateur attendue
+
+Le 28 décembre 2026, branche codex/b-sen-03 depuis main b9d33c4. Doubles commits
+repository/service supprimés ; transaction possédée par le service, réponse
+rafraîchie avant commit, rollback et session réutilisable après échec. PATCH
+verrouillé/rechargé ; conflits PostgreSQL d'unicité/FK, sérialisation/verrou et
+résultat incertain traduits en codes publics sans détails SQL. Aucun retry automatique.
+Messages Angular étendus uniquement aux codes de conflit connus, saisies conservées.
+[Livraison et limites](b-sen-03-sensor-transactions.md).
+
+86 tests backend ciblés, neuf cas PostgreSQL sur schémas temporaires nettoyés et
+142 Angular réussis ; build local-auth réussi. Commits PostgreSQL réellement
+effectués et verrou bloquant natif attesté, sans DML public. Perte d'acquittement
+après commit simulée : un seul enregistrement complet et 503, pas une garantie
+d'absence d'écriture après toute erreur. Tests restreints aux parcours Sensors.
+
+Frontend publié statiquement : main-HJV4K75I.js, sept JS conformes HTTPS/SHA-256,
+trois health/readiness 200. FastAPI PID 4740, PostgreSQL, huit lignes Sensors et
+empreinte inchangés ; ADMIN propre au même HEAD, seed/lanceur/anciens assets
+préservés. Aucun endpoint CRUD historique ajouté ni writer activé dans DEV.
+READ_ONLY_WORKSPACE conservé : écritures réelles DEV interdites et non qualifiées
+humainement. Aucun commit, merge ou push avant validation ; pas de Computer Use.
+
+Réserves : pas de version optimiste ni garantie contre une intention utilisateur
+périmée ; concurrence HTTP authentifiée avec rôles effectifs et DELETE/cascades
+réelles à qualifier séparément avant exposition. Permissions/scopes/grants/audit
+des futures commandes à définir et qualifier, restauration M12 toujours ouverte.
+B-MES-01 à 04, échec des budgets CSS combinés et toutes les autres réserves
+historiques maintenus ; aucune qualification globale MVP/industrielle/performance.
+B-SEN-02 reste clos ; B-SEN-03 reste ouvert jusqu'à validation de sa livraison.
+
 ## B-SEN-02, FIX-01/02/03 et boutons — validés humainement et clos dans leur portée
 
 Décision finale de l'utilisateur du 28 décembre 2026 : recette humaine de
