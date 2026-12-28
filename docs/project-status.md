@@ -1,5 +1,151 @@
 # Industrial Predict AI - Project Status
 
+## B-SEN-02, FIX-01/02/03 et boutons — validés humainement et clos dans leur portée
+
+Décision finale de l'utilisateur du 28 décembre 2026 : recette humaine de
+B-SEN-02, FIX-01, FIX-02, FIX-03 et harmonisation des boutons validée. Clôture
+officielle sur les scénarios vérifiés en Angular DEV, en validation locale
+sans enregistrement, et sur le périmètre backend techniquement testé en isolation.
+**Écritures réelles Sensors en DEV toujours interdites et non qualifiées
+humainement ; 403 READ_ONLY_WORKSPACE conservé.** Les succès isolés/simulés ne
+prouvent pas une sauvegarde réelle autorisée dans DEV.
+
+27 fichiers du périmètre revus : cinq backend/tests, dix-neuf frontend, trois
+documents. Commits backend f71c6c3 et frontend cc4272d ; commit documentaire de
+clôture séparé. Main exclusivement par --ff-only, GitHub sans force-push, branche
+codex/b-sen-02 conservée ; publication et hashes identiques à vérifier avant
+effectivité de la consolidation. Aucune nouvelle exécution de tests/build/audit,
+aucun redémarrage, déploiement, migration ou écriture métier pour consolider.
+DEV main-JZB5YLIA.js et ses empreintes de référence, ADMIN, PostgreSQL et données
+existantes préservés. [Bilan officiel et réserves](b-sen-02-sensor-validation.md).
+
+Preuves techniques antérieures réutilisées sans addition des campagnes ni
+qualification nouvelle. Échec du build combiné production,local-auth maintenu :
+monitoring.scss 9,56 kB et ingestion.scss 9,80 kB dépassent le seuil de 8 kB,
+budgets inchangés. B-SEN-03 reste ouvert, non commencé ; toutes les autres
+réserves historiques sont conservées, dont B-MES, seed strict, ML/industrielles,
+PostgreSQL/concurrence, sécurité opérationnelle, performance, accessibilité,
+profils humains, Q-MVP-03, Phase 14, qualification globale X01–X09 PARTIELLE
+et M12/restauration.
+L'historique ci-dessous conserve ses preuves ; ses attentes de recette sont
+remplacées par cette décision dans sa seule portée, sans GO global MVP/client/industriel.
+
+## B-SEN-02 — harmonisation finale des boutons publiée, recette finale attendue
+
+Validation humaine FIX-03 acquise, limitée au mode local sans enregistrement.
+Le 28 décembre 2026, libellés finaux Nouveau capteur (+ habituel), Modifier,
+Valider la saisie en DEV, Enregistrer dans le circuit de sauvegarde existant.
+Navigation/validation locale et handlers de sauvegarde préservés, aucune nouvelle
+autorisation ni ouverture d'écriture ; messages explicatifs et champs immuables
+conservés. Boutons du formulaire alignés sur le mixin partagé et ses états.
+
+230 cas Angular distincts dans six fichiers réussis, build local-auth réussi.
+Limite JSDOM sur font:inherit/font-weight consignée, styles finaux à recetter
+humainement. Publication statique main-JZB5YLIA.js, sept JS vérifiés HTTPS/SHA-256,
+health et deux readiness 200. GET Sensors sans session 401 ; POST/PATCH 403 et
+READ_ONLY_WORKSPACE exact maintenus. FastAPI PID 4740 et PostgreSQL inchangés,
+huit lignes Sensors/empreinte identiques ; aucun backend, seed ou ADMIN modifié.
+Branche codex/b-sen-02 sans commit/merge/push, validation humaine finale des
+boutons attendue. Toutes les réserves historiques restent maintenues.
+[Bilan, preuves et recette](b-sen-02-sensor-validation.md).
+
+## B-SEN-02-FIX-03 — attente du rattachement sans erreur prématurée, publié en DEV
+
+Recette humaine FIX-02 favorable dans sa portée, avec anomalie transitoire
+pendant la vérification asynchrone. Correctif du 28 décembre 2026 : état
+« vérification en cours » transmis aux formulaires création/modification,
+chargement seul, diagnostics rouges suspendus et soumission bloquée jusqu'à
+fin de vérification. Validateurs, droits, champs immuables et mode sans
+enregistrement inchangés ; aucune modification backend ni travail de performance.
+
+148 tests Angular dans quatre fichiers concernés réussis, build local-auth
+réussi ; republication statique main-HYW7344F.js, sept JS conformes en HTTPS/
+SHA-256, trois health/readiness 200. Refus 403 READ_ONLY_WORKSPACE exact maintenu.
+Aucun redémarrage : FastAPI PID 4740 et PostgreSQL restés actifs ; huit lignes
+Sensors/empreinte identiques, ADMIN et lanceur préservés. Aucun seed, donnée,
+permission, commit, merge ou push modifié/créé. Branche codex/b-sen-02 conservée.
+Recette visuelle/fonctionnelle de FIX-03 exclusivement utilisateur/mentor
+attendue ; toutes les réserves historiques maintenues.
+[Preuves et recette actualisées](b-sen-02-sensor-validation.md).
+
+## B-SEN-02-FIX-02 — ajustements UI/UX publiés, validation finale attendue
+
+Recette humaine favorable des formulaires de création/modification sur les
+scénarios vérifiés, en mode local sans enregistrement ; aucune validation
+d'écriture réelle ou qualification globale déduite de ce retour.
+Le 28 décembre 2026, corrections limitées à la couleur danger Nebular des
+bordures/messages d'erreur et au message de contexte, désormais calculé depuis
+le rattachement vérifié plutôt que figé sur l'URL initiale.
+
+144 tests Angular réussis dans quatre fichiers concernés, build local-auth
+réussi ; aucun test backend/PostgreSQL supplémentaire. Republication statique :
+main-SVAPG4AB.js, sept JS conformes en HTTPS/SHA-256, health et deux readiness
+200. FastAPI PID 4740 inchangé ; PostgreSQL resté actif, huit lignes Sensors et
+empreinte identiques. ADMIN/lanceur inchangés ; aucune modification backend,
+seed, données, permissions ou garde. Mode sans enregistrement maintenu,
+READ_ONLY_WORKSPACE exact vérifié en 403. Sources sur codex/b-sen-02, sans
+commit, merge ou push. Validation visuelle humaine finale de FIX-02 attendue ;
+toutes les réserves historiques conservées.
+[Corrections, preuves et recette finale](b-sen-02-sensor-validation.md).
+
+## B-SEN-02-FIX-01 — correctif de navigation publié, recette humaine attendue
+
+Retour humain : Nouveau capteur visible mais clic sans effet. Cause directe :
+projection data-write-action rendue inert par PageHeader en profil DEV ; second
+obstacle identifié : guard professionnel refusant new et id/edit. Même limite
+pour Modifier. PageHeader global inchangé ; parcours explicite de vérification
+des vrais formulaires, protégé par session/runtime, entreprise et permissions
+companies:read/assets:read, exactement un preview=1. Indication explicite si
+droits insuffisants ; aucune attribution ni ouverture d'écriture.
+
+Le mode DEV ne soumet aucun POST/PATCH et bloque aussi les handlers save.
+Intercepteur et backend inchangés : 403 READ_ONLY_WORKSPACE exact conservé.
+241 cas Angular distincts et quatre backend ciblés réussis, build local-auth
+réussi ; aucune suite globale ni nouvelle campagne PostgreSQL/X01–X09.
+
+Republication statique du 28 décembre 2026 : main-ZJFXRCVR.js, empreintes HTTPS
+conformes pour sept ressources JS, trois health/readiness 200. PID FastAPI 4740
+inchangé, aucun redémarrage de PostgreSQL ; huit lignes Sensors/empreinte
+identiques. ADMIN propre au même HEAD et lanceur préservés. Aucun commit,
+merge ou push ; branche codex/b-sen-02 conservée. Recette humaine exclusivement
+utilisateur/mentor attendue ; toutes les réserves antérieures restent maintenues.
+[Bilan, limites et parcours actualisé](b-sen-02-sensor-validation.md).
+
+## Phase 17 — B-SEN-02 : livraison technique en DEV, validation humaine attendue
+
+Développement réalisé le 27 décembre 2026 sur `codex/b-sen-02`, base main
+`013f9e6d25878c42e0aa4bb8f203ea9912b37c47`. Longueurs et textes non blancs
+contrôlés à l'écriture ; null PATCH interdit pour nom/code/type/unité/statut/
+équipement, omission conservée et description nullable. Lectures historiques
+préservées, messages français contextualisés et saisies conservées après refus.
+[Bilan B-SEN-02, limites et recette attendue](b-sen-02-sensor-validation.md).
+
+Preuves distinctes : 86 tests backend ciblés, 2 PostgreSQL isolés et 195 Angular
+réussis. Huit anciens cas CRUD initialement bloqués à la préparation SQLite
+passent après limitation de leur fixture à leurs tables ; les autres réserves
+SQLite ne sont pas déclarées résolues. Régression intermédiaire d'extraction
+d'une constante Angular corrigée, puis cinq fichiers ciblés réussis ensemble.
+Build habituel `local-auth` réussi ; essai `production,local-auth` échoué sur
+deux budgets CSS inchangés/hors périmètre, sans modification des seuils.
+
+DEV publié : FastAPI PID 4740, health/readiness locale/plateforme 200,
+`main-RCUN4I56.js` conforme par HTTPS et SHA-256, modules Sensors conformes.
+PostgreSQL resté actif, huit lignes Sensors/empreinte identiques ; aucun seed,
+schéma public, grant ou donnée métier existante modifié. ADMIN et lanceur préservés.
+Sources non commitées ; aucun merge main ni publication GitHub avant validation humaine.
+
+**POST/PATCH Sensors restent fermés en DEV par READ_ONLY_WORKSPACE (403).**
+Les succès d'écriture sont démontrés en isolation, pas dans Angular DEV réel.
+Aucun routeur CRUD historique non protégé ajouté. L'ouverture sécurisée des
+écritures serait une mission distincte ; recette visuelle/fonctionnelle
+exclusivement utilisateur/mentor. B-SEN-02 reste en attente de validation humaine.
+
+B-SEN-03, B-MES-01 à 04, ING-01.3 et toutes les réserves historiques sont
+conservés, dont ML/industrielles, performance, sécurité, PostgreSQL/concurrence,
+accessibilité/responsive, Q-MVP-03, Phase 14, M12/restauration et qualification
+X01–X09 PARTIELLE. Les mentions B-SEN-02 non corrigé plus bas restent l'historique
+antérieur à cette livraison. Aucun nouveau GO global MVP/client/industriel.
+
 ## Qualification globale acquisition X01–X09 — campagne Phase 16 clôturée, qualification PARTIELLE
 
 Base main `3d7d9f98e24d4c96372f0572d51036045068dc53`, worktree initial propre,
