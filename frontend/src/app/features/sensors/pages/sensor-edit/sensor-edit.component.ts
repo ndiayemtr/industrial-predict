@@ -15,6 +15,8 @@ import { formatAdministrativeDateTime } from '../../../../shared/utils/datetime-
 import { SensorFormComponent, SensorFieldErrors } from '../../components/sensor-form/sensor-form.component';
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorRead } from '../../models/sensor.model';
+import { sensorValidationMessage } from '../../models/sensor-validation';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 function positive(raw: string | null, fallback?: number, maximum = Number.MAX_SAFE_INTEGER): number | undefined {
   return raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0 && Number(raw) <= maximum ? Number(raw) : fallback;
@@ -28,6 +30,7 @@ type ReadError = { title: string; message: string; retryable: boolean };
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorEditComponent {
+  readonly previewMode = inject(ProfessionalAuthService).localEnabled;
   private readonly api = inject(SensorsApiService);
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);
@@ -115,6 +118,7 @@ export class SensorEditComponent {
   cancel(): void { void this.router.navigate(this.original() ? ['/sensors', this.original()!.id] : ['/sensors'], { queryParams: this.listQuery() }); }
 
   save(): void {
+    if (this.previewMode()) return;
     const original = this.original(), editor = this.editor();
     if (!original || !editor || !['idle', 'error'].includes(this.state()) || this.uncertain() || this.referenceState() !== 'ready') return;
     // Recalculate the raw diff here; never accept additional caller fields.
@@ -158,7 +162,7 @@ export class SensorEditComponent {
     if (status === 422 && error instanceof HttpErrorResponse && Array.isArray(error.error?.detail)) {
       for (const item of error.error.detail) {
         if (Array.isArray(item?.loc) && item.loc.length === 2 && item.loc[0] === 'body' && allowed.includes(item.loc[1])) {
-          fields[item.loc[1] as typeof allowed[number]] = 'Cette valeur n’est pas acceptée par le serveur.';
+          fields[item.loc[1] as typeof allowed[number]] = sensorValidationMessage(item.loc[1], item.type);
         }
       }
     }

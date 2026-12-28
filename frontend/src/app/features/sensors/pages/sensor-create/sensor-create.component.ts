@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NbToastrService } from '@nebular/theme';
@@ -11,7 +11,9 @@ import { ErrorStateComponent } from '../../../../shared/components/error-state/e
 import { SensorField, SensorFieldErrors, SensorFormComponent } from '../../components/sensor-form/sensor-form.component';
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorCreate } from '../../models/sensor-write.model';
+import { sensorValidationMessage } from '../../models/sensor-validation';
 import { SensorCreateReferencesFacade } from './sensor-create-references.facade';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 function positive(raw: string | null, fallback?: number, max = Number.MAX_SAFE_INTEGER): number | undefined {
   return raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw) > 0 && Number(raw) <= max ? Number(raw) : fallback;
@@ -24,6 +26,7 @@ function positive(raw: string | null, fallback?: number, max = Number.MAX_SAFE_I
   styleUrl: './sensor-create.component.scss', changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorCreateComponent {
+  readonly previewMode = inject(ProfessionalAuthService).localEnabled;
   readonly references = inject(SensorCreateReferencesFacade);
   private readonly api = inject(SensorsApiService);
   private readonly router = inject(Router);
@@ -45,8 +48,16 @@ export class SensorCreateComponent {
     search: this.search && this.search.length <= 100 ? this.search : undefined,
     status: (['active', 'inactive'] as const).find(value => value === this.returnValue('status'))
   };
-  readonly contextNotice = !this.completeContext && ['company_id', 'site_id', 'equipment_id'].some(key => this.params.has(key))
-    ? 'Le contexte est partiel ou invalide. Choisissez explicitement une entreprise, un site et un équipement.' : '';
+  readonly contextNotice = computed(() => {
+    const state = this.references.state();
+    if (state === 'loading') return ''; // The existing loading indicator owns this state.
+    // The existing reference error component provides the precise failure.
+    if (state === 'error') return '';
+    const company = this.references.company(), site = this.references.site(), equipment = this.references.equipment();
+    if (state === 'ready' && company && site && equipment && site.company_id === company.id && equipment.site_id === site.id) return '';
+    return company || site || equipment || ['company_id', 'site_id', 'equipment_id'].some(key => this.params.has(key))
+      ? 'Le rattachement est incomplet. Choisissez explicitement une entreprise, un site et un équipement.' : '';
+  });
   readonly listQuery = () => this.context;
   readonly editor = viewChild(SensorFormComponent);
   readonly state = signal<'idle' | 'saving' | 'success' | 'error'>('idle');
@@ -75,6 +86,7 @@ export class SensorCreateComponent {
   cancel(): void { void this.router.navigate(['/sensors'], { queryParams: this.listQuery() }); }
 
   save(body: SensorCreate): void {
+    if (this.previewMode()) return;
     const company = this.references.company(), site = this.references.site(), equipment = this.references.equipment();
     if (this.locked() || this.references.state() !== 'ready' || !company || !site || !equipment || site.company_id !== company.id || equipment.site_id !== site.id
       || body.equipment_id !== equipment.id || this.editor()?.form.controls.equipment_id.value !== equipment.id || this.editor()?.form.controls.company_id.value !== company.id
@@ -121,7 +133,7 @@ export class SensorCreateComponent {
     if (status === 422 && error instanceof HttpErrorResponse && Array.isArray(error.error?.detail)) {
       for (const item of error.error.detail) {
         if (Array.isArray(item?.loc) && item.loc.length === 2 && item.loc[0] === 'body' && allowed.includes(item.loc[1])) {
-          fields[item.loc[1] as SensorField] = 'Cette valeur n’est pas acceptée par le serveur.';
+          fields[item.loc[1] as SensorField] = sensorValidationMessage(item.loc[1], item.type);
         }
       }
     }

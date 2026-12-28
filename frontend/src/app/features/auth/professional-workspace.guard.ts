@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, PRIMARY_OUTLET, Router } from '@angular/router';
 import { ProfessionalAuthService } from './professional-auth.service';
+import { canPreviewSensorForm } from '../sensors/models/sensor-form-preview';
 
 export const WORKSPACE_PERMISSIONS: Record<string, string> = {
   companies: 'companies:read', sites: 'assets:read', equipments: 'assets:read',
@@ -38,6 +39,11 @@ export const professionalWorkspaceGuard: CanActivateChildFn = (route, state) => 
     return router.createUrlTree(['/acces-refuse']);
   }
   const company = ['predictions','data-acquisition'].includes(segments[0]) ? auth.accessCompany() : auth.activeCompany();
+  // Explicit read-only form verification; ordinary Sensors write URLs stay denied.
+  if (segments[0] === 'sensors' && ((segments.length === 2 && segments[1] === 'new')
+    || (segments.length === 3 && /^[1-9]\d*$/.test(segments[1]) && segments[2] === 'edit'))
+    && tree.queryParamMap.getAll('preview').length === 1 && tree.queryParamMap.get('preview') === '1'
+    && canPreviewSensorForm(auth)) return true;
   if (segments[0] === 'companies' && segments.length === 3 && segments[2] === 'edit'
     && /^[1-9]\d*$/.test(segments[1]) && company?.permissions.includes('companies:read')
     && auth.canUpdateCompany(Number(segments[1]))) return true;

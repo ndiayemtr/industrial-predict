@@ -1,6 +1,7 @@
 <app-page-header title="Nouveau capteur industriel" description="Créer un capteur et vérifier son rattachement à un équipement." />
+@if (previewMode()) { <p role="note">Les écritures capteurs sont interdites dans ce profil DEV. Vous pouvez vérifier le formulaire réel sans créer de capteur.</p> }
 <section class="creation" aria-label="Nouveau capteur industriel" [attr.aria-busy]="state() === 'saving'">
-  @if (contextNotice) { <p role="status">{{ contextNotice }}</p> }
+  @if (contextNotice()) { <p class="context-notice" role="status">{{ contextNotice() }}</p> }
   @if (state() === 'saving') { <app-loading-state message="Enregistrement du capteur en cours…" /> }
   @if (state() === 'error') {
     <app-error-state title="Création non confirmée" [message]="message()" />
@@ -15,9 +16,9 @@
     @if (message()) { <p>{{ message() }}</p> }
     <a class="created-link" [href]="recoveryUrl()" (click)="recover($event)">Ouvrir la fiche du capteur créé</a>
   }
-  <app-sensor-form [initialParents]="references.initialParents()" [companies]="references.companyOptions()" [sites]="references.siteOptions()" [equipments]="references.equipmentOptions()"
+  <app-sensor-form [previewMode]="previewMode()" [initialParents]="references.initialParents()" [companies]="references.companyOptions()" [sites]="references.siteOptions()" [equipments]="references.equipmentOptions()"
     [verifiedCompanyId]="references.company()?.id ?? null" [verifiedSiteId]="references.site()?.id ?? null" [verifiedEquipmentId]="references.equipment()?.id ?? null"
-    [saving]="state() === 'saving'" [blocked]="uncertain() || state() === 'success'" [fieldErrors]="fieldErrors()"
+    [saving]="state() === 'saving'" [checkingReferences]="references.state() === 'loading'" [blocked]="uncertain() || state() === 'success'" [fieldErrors]="fieldErrors()"
     (companyChanged)="selectCompany($event)" (siteChanged)="selectSite($event)" (equipmentChanged)="selectEquipment($event)"
     (submitted)="save($event)" (cancelled)="cancel()" (edited)="clearFieldErrors()">
     <div companyReferences>

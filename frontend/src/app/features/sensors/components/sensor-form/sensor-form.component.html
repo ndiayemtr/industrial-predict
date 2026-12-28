@@ -1,4 +1,4 @@
-<form #formElement [formGroup]="form" (ngSubmit)="submit()" [attr.aria-label]="editMode() ? 'Modification d’un capteur industriel' : 'Création d’un capteur industriel'" [attr.aria-busy]="saving()" novalidate>
+<form #formElement [formGroup]="form" (ngSubmit)="submit()" [attr.aria-label]="editMode() ? 'Modification d’un capteur industriel' : 'Création d’un capteur industriel'" [attr.aria-busy]="saving() || checkingReferences()" novalidate>
   <p>Les champs marqués « obligatoire » doivent être renseignés.</p>
   <fieldset [disabled]="saving() || blocked()">
     <legend><h2>Rattachement industriel</h2></legend>
@@ -64,8 +64,10 @@
     </div>
   </fieldset>
   <ng-content select="[sensorTracking]" />
+  @if (previewMode()) { <p role="note">Mode vérification sans enregistrement : seules les validations locales sont exécutées. Les contraintes serveur, dont l’unicité du code, ne sont pas vérifiées.</p> }
+  @if (previewMessage() && !checkingReferences()) { <p class="preview-result" role="status">{{ previewMessage() }}</p> }
   <div class="actions">
     <button type="button" [disabled]="saving()" (click)="cancelled.emit()">Annuler</button>
-    <button type="submit" class="primary" [disabled]="saving() || blocked()">{{ saving() ? 'Enregistrement en cours…' : editMode() ? 'Enregistrer les modifications' : 'Créer le capteur' }}</button>
+    <button type="submit" class="primary" [disabled]="saving() || blocked() || checkingReferences()" [attr.aria-busy]="saving() || checkingReferences()">{{ saving() ? 'Enregistrement en cours…' : previewMode() ? 'Valider la saisie' : 'Enregistrer' }}</button>
   </div>
 </form>

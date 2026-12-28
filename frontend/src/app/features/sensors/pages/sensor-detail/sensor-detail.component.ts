@@ -13,6 +13,8 @@ import { businessReferenceLabel } from '../../../../shared/utils/business-refere
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorRead } from '../../models/sensor.model';
 import { SensorsQuery } from '../../models/sensors-state.model';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
+import { canPreviewSensorForm } from '../../models/sensor-form-preview';
 
 type ReadError = { status: 'error'; title: string; message: string; retryable: boolean };
 type ReadState<T> = { status: 'loading' } | { status: 'success'; data: T } | ReadError;
@@ -32,6 +34,9 @@ const validId = (id: number): boolean => Number.isSafeInteger(id) && id > 0;
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorDetailComponent {
+  readonly auth = inject(ProfessionalAuthService);
+  readonly canPreviewForm = computed(() => canPreviewSensorForm(this.auth));
+  readonly previewQuery = computed(() => ({ ...this.listQuery(), company_id: this.auth.activeCompany()?.companyId, preview: '1' }));
   private readonly updatedSensorId = inject(Router).currentNavigation()?.extras.state?.['updatedSensorId'];
   readonly updateConfirmed = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => this.updatedSensorId != null
     && params.get('sensorId') === String(this.updatedSensorId))), { requireSync: true });

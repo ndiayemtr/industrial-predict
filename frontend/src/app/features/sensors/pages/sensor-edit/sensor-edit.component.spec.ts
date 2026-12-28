@@ -37,6 +37,20 @@ describe('Sensor edit with isolated HTTP and real parents', () => {
   async function ready(url = '/sensors/17/edit', initial = sensor) { await open(url); read('sensors/17').flush(initial); parents(); await settle(); }
   async function submit() { root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await settle(); }
   async function detail() { read('sensors/17').flush(sensor); parents(); await settle(); }
+  it('defers invalid styling until reference verification finishes and blocks PATCH while pending', async () => {
+    await open(); read('sensors/17').flush(sensor); await settle();
+    editor().form.controls.name.setValue(''); editor().form.controls.name.markAsTouched(); await settle();
+    expect(editor().checkingReferences()).toBe(true);
+    expect(root().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    expect(root().textContent).toContain('Vérification de l’équipement, du site et de l’entreprise');
+    expect(root().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    await submit(); component.save(); http.expectNone(req => req.method === 'PATCH');
+    parents(); await settle();
+    expect(editor().checkingReferences()).toBe(false);
+    expect(root().querySelector('#sensor-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(root().querySelector('#sensor-name-error')?.textContent).toContain('obligatoire');
+    await submit(); http.expectNone(req => req.method === 'PATCH');
+  });
 
   it('shows actual immutable references, type, unit and tracking before actions, independent of return context', async () => {
     await ready('/sensors/17/edit?' + context);
@@ -125,6 +139,14 @@ describe('Sensor edit with isolated HTTP and real parents', () => {
       component.acknowledgeVerification(); await settle(); http.expectNone(() => true); await submit(); expect(patch().request.body).toEqual({ code: 'CONFLICT' });
     }
     expect(toastr.success).not.toHaveBeenCalled(); http.expectNone(() => true);
+  });
+  it('explains a B-SEN-02 null refusal in French and preserves the changed fields', async () => {
+    await ready(); editor().form.controls.name.setValue(' Nom conservé '); await submit();
+    patch().flush({ detail: [{ loc: ['body', 'name'], type: 'sensor_null_not_allowed', msg: 'PRIVATE' }] },
+      { status: 422, statusText: 'Invalid' }); await settle();
+    expect(component.fieldErrors().name).toContain('ne peut pas être nul');
+    expect(editor().changes()).toEqual({ name: ' Nom conservé ' });
+    expect(root().textContent).not.toContain('PRIVATE'); expect(toastr.success).not.toHaveBeenCalled();
   });
   it('maps only recognized body 422 errors, ignores immutable fields and focuses the first invalid control', async () => {
     await ready(); editor().form.controls.code.setValue('Nouveau'); await submit();

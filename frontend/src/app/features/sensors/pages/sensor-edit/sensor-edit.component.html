@@ -1,4 +1,5 @@
 <app-page-header title="Modifier le capteur" description="Modifier le nom, le code, le statut ou la description du capteur." />
+@if (previewMode()) { <p role="note">Les écritures capteurs sont interdites dans ce profil DEV. Vous pouvez vérifier le formulaire réel sans modifier le capteur.</p> }
 <section class="edition" aria-label="Modification du capteur industriel" [attr.aria-busy]="state() === 'loading' || state() === 'saving'">
   @if (state() === 'loading') { <app-loading-state message="Chargement du capteur…" /> }
   @if (state() === 'load-error') {
@@ -24,8 +25,8 @@
     @if (referenceState() === 'error') {
       <app-error-state [title]="referenceError().title" [message]="referenceError().message" [retryable]="referenceError().retryable" (retry)="retryReferences()" />
     }
-    <app-sensor-form [editMode]="true" [initialSensor]="sensor" [companyLabel]="companyLabel()" [siteLabel]="siteLabel()" [equipmentLabel]="equipmentLabel()"
-      [saving]="state() === 'saving'" [blocked]="uncertain() || state() === 'success' || referenceState() !== 'ready'" [fieldErrors]="fieldErrors()"
+    <app-sensor-form [previewMode]="previewMode()" [editMode]="true" [initialSensor]="sensor" [companyLabel]="companyLabel()" [siteLabel]="siteLabel()" [equipmentLabel]="equipmentLabel()"
+      [saving]="state() === 'saving'" [checkingReferences]="referenceState() === 'loading'" [blocked]="uncertain() || state() === 'success' || referenceState() !== 'ready'" [fieldErrors]="fieldErrors()"
       (updated)="save()" (cancelled)="cancel()" (edited)="clearFieldErrors()">
       <section sensorTracking class="tracking-information" aria-labelledby="sensor-tracking-title">
         <h2 id="sensor-tracking-title">Informations de suivi</h2>

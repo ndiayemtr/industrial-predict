@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { SensorRead, SensorStatus } from '../../models/sensor.model';
@@ -18,6 +18,8 @@ const textLimit = (limit: number, preserveSpaces = false): ValidatorFn => contro
 })
 export class SensorFormComponent {
   readonly editMode = input(false);
+  readonly previewMode = input(false);
+  readonly previewMessage = signal('');
   readonly initialSensor = input<SensorRead | null>(null);
   readonly companyLabel = input('Entreprise indisponible');
   readonly siteLabel = input('Site indisponible');
@@ -30,6 +32,7 @@ export class SensorFormComponent {
   readonly verifiedSiteId = input<number | null>(null);
   readonly verifiedEquipmentId = input<number | null>(null);
   readonly saving = input(false);
+  readonly checkingReferences = input(false);
   readonly blocked = input(false);
   readonly fieldErrors = input<SensorFieldErrors>({});
   readonly companyChanged = output<number | null>();
@@ -95,7 +98,7 @@ export class SensorFormComponent {
       this.form.controls.equipment_id.setValue(null, { emitEvent: false }); this.siteChanged.emit(id);
     });
     this.form.controls.equipment_id.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(id => this.equipmentChanged.emit(id));
-    this.form.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => this.edited.emit());
+    this.form.valueChanges.pipe(takeUntilDestroyed(destroy)).subscribe(() => { this.previewMessage.set(''); this.edited.emit(); });
   }
   options(field: keyof SensorParents): readonly SensorParentOption[] { return field === 'company_id' ? this.companies() : field === 'site_id' ? this.sites() : this.equipments(); }
   verified(field: keyof SensorParents): number | null { return field === 'company_id' ? this.verifiedCompanyId() : field === 'site_id' ? this.verifiedSiteId() : this.verifiedEquipmentId(); }
@@ -116,6 +119,8 @@ export class SensorFormComponent {
   }
   focusField(field: SensorField): void { this.element().nativeElement.querySelector<HTMLElement>(`#sensor-${field}`)?.focus(); }
   error(field: SensorField): string {
+    // Pending reference reads are not a validation failure. Keep validators intact.
+    if (this.checkingReferences()) return '';
     const control = this.form.controls[field];
     if (control.touched) {
       if (this.parentFields.some(parent => parent.key === field) && (control.value === null || control.value !== this.verified(field as keyof SensorParents)))
@@ -128,12 +133,17 @@ export class SensorFormComponent {
   }
   removeDescription(): void { this.form.controls.description.setValue(null); this.form.controls.description.markAsDirty(); this.focusField('description'); }
   submit(): void {
-    if (this.saving() || this.blocked()) return;
+    if (this.saving() || this.blocked() || this.checkingReferences()) return;
+    this.previewMessage.set('');
     this.form.markAllAsTouched(); const value = this.form.getRawValue();
     const fields = this.editMode() ? (['name', 'code', 'status', 'description'] as const) : this.fieldOrder;
     const first = fields.find(field => this.form.controls[field].invalid ||
       (this.parentFields.some(parent => parent.key === field) && (value[field as keyof SensorParents] === null || value[field as keyof SensorParents] !== this.verified(field as keyof SensorParents))));
     if (first) { this.focusField(first); return; }
+    if (this.previewMode()) {
+      this.previewMessage.set('Saisie conforme aux validations locales. Aucun enregistrement ni envoi au serveur n’a été effectué.');
+      return;
+    }
     if (this.editMode()) { this.updated.emit(this.changes()); return; }
     this.submitted.emit({ equipment_id: value.equipment_id!, name: value.name.trim(), code: value.code.trim(),
       sensor_type: value.sensor_type.trim(), unit: value.unit.trim(), status: value.status,

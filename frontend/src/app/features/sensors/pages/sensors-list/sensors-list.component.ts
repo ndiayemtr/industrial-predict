@@ -15,6 +15,8 @@ import { businessReferenceLabel } from '../../../../shared/utils/business-refere
 import { SensorStatus } from '../../models/sensor.model';
 import { SensorsQuery } from '../../models/sensors-state.model';
 import { SensorsListFacade } from '../../sensors-list.facade';
+import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
+import { canPreviewSensorForm } from '../../models/sensor-form-preview';
 
 type Catalog<T> = Page<T> & { scope: number | null; status: 'idle' | 'loading' | 'ready' | 'error'; requestedPage: number; retryable: boolean };
 type CatalogRequest = { scope: number | null; page: number } | null;
@@ -32,6 +34,8 @@ const same = (a: Readonly<SensorsQuery> | null, b: SensorsQuery) => a !== null &
   styleUrl: './sensors-list.component.scss', changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorsListComponent {
+  readonly auth = inject(ProfessionalAuthService);
+  readonly canPreviewForm = computed(() => canPreviewSensorForm(this.auth));
   readonly facade = inject(SensorsListFacade);
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);
@@ -176,6 +180,10 @@ export class SensorsListComponent {
     if (this.canFilter()) {
       result['company_id'] = this.facade.company()!.id; result['site_id'] = this.facade.site()!.id;
       result['equipment_id'] = this.facade.equipment()!.id;
+    }
+    if (this.auth.localEnabled()) {
+      result['preview'] = '1';
+      result['company_id'] = this.auth.activeCompany()?.companyId;
     }
     return result;
   }

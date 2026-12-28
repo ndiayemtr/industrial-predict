@@ -52,6 +52,46 @@ describe('Sensor creation with isolated HTTP', () => {
     expect(component.references.companyOptions()).toEqual([{ id: 7, label: 'Entreprise test - ENT' }]);
   });
   it('does not count verified prefill as an unsaved change', async () => { await ready(); expect(editor().hasChanges()).toBe(false); expect(component.canLeave()).toBe(true); });
+  it('updates a partial URL notice as references are checked, completed and cleared', async () => {
+    await open('/sensors/new?company_id=7'); read('companies').flush(catalog); await settle();
+    expect(root().querySelector('.context-notice')?.textContent).toContain('rattachement est incomplet');
+    editor().form.controls.company_id.setValue(7); await settle();
+    expect(root().querySelector('.context-notice')).toBeNull();
+    expect(root().textContent).toContain('Vérification du rattachement entreprise/site/équipement');
+    read('companies/7').flush(company); read('sites').flush({ ...catalog, items: [site] }); await settle();
+    editor().form.controls.site_id.setValue(9); read('companies/7').flush(company); read('sites/9').flush(site);
+    read('equipments').flush({ ...catalog, items: [equipment] }); await settle();
+    editor().form.controls.equipment_id.setValue(12); parents(); await settle();
+    expect(component.contextNotice()).toBe(''); expect(root().querySelector('.context-notice')).toBeNull();
+    editor().form.controls.company_id.setValue(null); await settle();
+    expect(root().querySelector('.context-notice')?.textContent).toContain('rattachement est incomplet');
+    expect(editor().form.controls.equipment_id.value).toBeNull(); http.expectNone(() => true);
+  });
+  it.each(['success', 'failure'])('shows loading without premature red errors until verification %s', async outcome => {
+    await ready(); fill(); editor().form.markAllAsTouched();
+    editor().form.controls.equipment_id.setValue(13); await settle();
+    expect(editor().checkingReferences()).toBe(true);
+    expect(root().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+    expect([...root().querySelectorAll('.field-error')].every(error => !error.textContent?.trim())).toBe(true);
+    expect(root().querySelector('.context-notice')).toBeNull();
+    expect(root().textContent).toContain('Vérification du rattachement entreprise/site/équipement');
+    expect(root().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
+    await submit(); http.expectNone(req => req.method !== 'GET');
+    read('companies/7').flush(company); read('sites/9').flush(site);
+    const equipmentRequest = read('equipments/13');
+    if (outcome === 'success') equipmentRequest.flush({ ...equipment, id: 13 });
+    else equipmentRequest.flush({}, { status: 404, statusText: 'Unavailable' });
+    await settle(); expect(editor().checkingReferences()).toBe(false);
+    if (outcome === 'success') {
+      expect(root().querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
+      expect(root().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(false);
+    } else {
+      expect(root().textContent).toContain('Rattachement indisponible');
+      expect(root().querySelector('[aria-invalid="true"]')).not.toBeNull();
+      await submit(); http.expectNone(req => req.method !== 'GET');
+    }
+    expect(editor().form.controls.name.value).toBe(' Capteur 日本 ');
+  });
   it.each(['site', 'equipment', 'companyIdentity', 'siteIdentity', 'equipmentIdentity'])('blocks contradictory %s context without replacing parents', async stage => {
     await open('/sensors/new?' + context); read('companies').flush(catalog);
     read('companies/7').flush(stage === 'companyIdentity' ? { ...company, id: 8 } : company);
@@ -110,6 +150,16 @@ describe('Sensor creation with isolated HTTP', () => {
     if (status === 404) expect(component.references.state()).toBe('error');
     if (status === 0 || status >= 500) { await submit(); http.expectNone(() => true); component.acknowledgeVerification(); await settle(); await submit(); post().flush({}, { status: 409, statusText: 'Conflict' }); }
   });
+  it('explains B-SEN-02 server limits in French and preserves the raw draft for correction', async () => {
+    await ready(); fill(); await submit();
+    post().flush({ detail: [{ loc: ['body', 'name'], type: 'string_too_long', msg: 'PRIVATE', input: 'PRIVATE' }] },
+      { status: 422, statusText: 'Invalid' }); await settle();
+    expect(component.fieldErrors().name).toBe('150 caractères Unicode maximum.');
+    expect(editor().form.controls.name.value).toBe(' Capteur 日本 ');
+    expect(root().textContent).not.toContain('PRIVATE'); expect(toastr.success).not.toHaveBeenCalled();
+    editor().form.controls.name.setValue('Corrigé'); await submit();
+    expect(post().request.body.name).toBe('Corrigé');
+  });
   it('blocks double submission and abandonment during the write', async () => {
     await ready(); fill(); await submit(); await submit(); const req = post(); expect(component.canLeave()).toBe(false);
     const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); expect(event.defaultPrevented).toBe(true);
@@ -140,8 +190,9 @@ describe('Sensor creation with isolated HTTP', () => {
     const req = read('equipments/12'); if (status === 0) req.error(new ProgressEvent('error')); else req.flush({}, { status, statusText: 'Error' });
     read('sites').flush({ ...catalog, items: [site] }); await settle(); fill(); await submit();
     expect(component.references.state()).toBe('error'); expect(component.references.canRetry()).toBe(status === 0 || status >= 500);
+    expect(component.contextNotice()).toBe(''); expect(root().querySelector('.context-notice')).toBeNull();
     expect(editor().form.controls.equipment_id.value).toBeNull(); http.expectNone(() => true);
-    if (status === 0 || status >= 500) { component.verifyReferences(); parents(); read('equipments').flush({ ...catalog, items: [equipment] }); await settle(); expect(editor().form.controls.equipment_id.value).toBe(12); }
+    if (status === 0 || status >= 500) { component.verifyReferences(); parents(); read('equipments').flush({ ...catalog, items: [equipment] }); await settle(); expect(editor().form.controls.equipment_id.value).toBe(12); expect(component.contextNotice()).toBe(''); }
   });
   it('revalidates a stale parent after POST 404 before allowing another write', async () => {
     await ready(); fill(); await submit(); post().flush({}, { status: 404, statusText: 'Not found' }); await settle();
