@@ -32,7 +32,11 @@ class SensorCrudTests(unittest.TestCase):
         def enable_foreign_keys(connection, _):
             connection.execute("PRAGMA foreign_keys=ON")
 
-        Base.metadata.create_all(self.engine)
+        # Limit this Sensors harness to its own FK chain. Authentication tables
+        # registered by other tests contain PostgreSQL-only CHECK expressions.
+        Base.metadata.create_all(self.engine, tables=[
+            model.__table__ for model in (Company, Site, Equipment, Sensor)
+        ])
         with Session(self.engine) as db:
             db.add_all([
                 Company(id=1, name="Company A", code="COMP-A"),
