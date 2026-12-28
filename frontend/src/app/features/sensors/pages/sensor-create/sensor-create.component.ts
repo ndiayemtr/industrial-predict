@@ -11,7 +11,7 @@ import { ErrorStateComponent } from '../../../../shared/components/error-state/e
 import { SensorField, SensorFieldErrors, SensorFormComponent } from '../../components/sensor-form/sensor-form.component';
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorCreate } from '../../models/sensor-write.model';
-import { sensorValidationMessage } from '../../models/sensor-validation';
+import { sensorValidationMessage, sensorWriteConflict } from '../../models/sensor-validation';
 import { SensorCreateReferencesFacade } from './sensor-create-references.facade';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
@@ -130,6 +130,8 @@ export class SensorCreateComponent {
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     const fields: SensorFieldErrors = {};
     const allowed = ['equipment_id', 'name', 'code', 'sensor_type', 'unit', 'status', 'description'] as const;
+    const conflict = status === 409 && error instanceof HttpErrorResponse ? sensorWriteConflict(error.error?.detail?.code) : null;
+    if (conflict?.field) fields[conflict.field] = conflict.message;
     if (status === 422 && error instanceof HttpErrorResponse && Array.isArray(error.error?.detail)) {
       for (const item of error.error.detail) {
         if (Array.isArray(item?.loc) && item.loc.length === 2 && item.loc[0] === 'body' && allowed.includes(item.loc[1])) {
@@ -139,7 +141,7 @@ export class SensorCreateComponent {
     }
     if (status === 404) this.references.invalidate();
     this.fieldErrors.set(fields); this.uncertain.set(status === 0 || status >= 500);
-    this.message.set(status === 409 ? 'Le serveur signale un conflit. Vérifiez l’équipement et le code global du capteur. La cause exacte n’est pas précisée.'
+    this.message.set(status === 409 ? conflict?.message ?? 'Le serveur signale un conflit. Vérifiez l’équipement et le code global du capteur. La cause exacte n’est pas précisée.'
       : status === 422 ? 'Le serveur a refusé les données. Vérifiez les champs signalés ; une autre contrainte peut aussi être en cause.'
       : status === 404 ? 'Le rattachement peut être devenu indisponible. Vos saisies sont conservées.'
       : this.uncertain() ? 'La création n’a pas pu être confirmée. Le capteur peut avoir été créé. Vérifiez la liste avant toute nouvelle soumission.'

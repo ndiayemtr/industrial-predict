@@ -148,6 +148,14 @@ describe('Sensor edit with isolated HTTP and real parents', () => {
     expect(editor().changes()).toEqual({ name: ' Nom conservé ' });
     expect(root().textContent).not.toContain('PRIVATE'); expect(toastr.success).not.toHaveBeenCalled();
   });
+  it.each(['SENSOR_CODE_CONFLICT', 'SENSOR_EQUIPMENT_UNAVAILABLE', 'SENSOR_CONCURRENT_WRITE', 'SENSOR_CONSTRAINT_CONFLICT'])('handles %s with no immutable field error or SQL leak', async code => {
+    await ready(); editor().form.controls.code.setValue('Changed'); await submit();
+    patch().flush({ detail: { code, message: 'PRIVATE_SQL', field: 'PRIVATE' } }, { status: 409, statusText: 'Conflict' }); await settle();
+    expect(component.message()).not.toContain('PRIVATE'); expect(root().textContent).not.toContain('PRIVATE');
+    expect(editor().changes()).toEqual({ code: 'Changed' }); expect(component.uncertain()).toBe(false);
+    expect(Object.keys(component.fieldErrors())).toEqual(code === 'SENSOR_CODE_CONFLICT' ? ['code'] : []);
+    expect(toastr.success).not.toHaveBeenCalled(); http.expectNone(req => req.method === 'PATCH');
+  });
   it('maps only recognized body 422 errors, ignores immutable fields and focuses the first invalid control', async () => {
     await ready(); editor().form.controls.code.setValue('Nouveau'); await submit();
     patch().flush({ detail: ['name', 'code', 'equipment_id', 'sensor_type', 'unit', 'company_id', 'site_id', 'id', 'created_at'].map(key => ({ loc: ['body', key], msg: 'PRIVATE' }))

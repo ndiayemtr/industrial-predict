@@ -15,7 +15,7 @@ import { formatAdministrativeDateTime } from '../../../../shared/utils/datetime-
 import { SensorFormComponent, SensorFieldErrors } from '../../components/sensor-form/sensor-form.component';
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorRead } from '../../models/sensor.model';
-import { sensorValidationMessage } from '../../models/sensor-validation';
+import { sensorValidationMessage, sensorWriteConflict } from '../../models/sensor-validation';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 function positive(raw: string | null, fallback?: number, maximum = Number.MAX_SAFE_INTEGER): number | undefined {
@@ -159,6 +159,8 @@ export class SensorEditComponent {
     const status = error instanceof HttpErrorResponse ? error.status : -1;
     const fields: SensorFieldErrors = {};
     const allowed = ['name', 'code', 'status', 'description'] as const;
+    const conflict = status === 409 && error instanceof HttpErrorResponse ? sensorWriteConflict(error.error?.detail?.code) : null;
+    if (conflict?.field === 'code') fields.code = conflict.message;
     if (status === 422 && error instanceof HttpErrorResponse && Array.isArray(error.error?.detail)) {
       for (const item of error.error.detail) {
         if (Array.isArray(item?.loc) && item.loc.length === 2 && item.loc[0] === 'body' && allowed.includes(item.loc[1])) {
@@ -168,7 +170,7 @@ export class SensorEditComponent {
     }
     this.fieldErrors.set(fields); this.uncertain.set(status === 0 || status >= 500);
     this.message.set(status === 404 ? 'Ce capteur n’existe plus ou n’est plus disponible. Vos saisies sont conservées ; aucune recréation automatique.'
-      : status === 409 ? 'Le serveur signale un conflit. La cause exacte n’est pas précisée. Vos saisies sont conservées.'
+      : status === 409 ? conflict?.message ?? 'Le serveur signale un conflit. La cause exacte n’est pas précisée. Vos saisies sont conservées.'
       : status === 422 ? 'Le serveur a refusé les données. Vérifiez les champs signalés ; une autre contrainte peut aussi être en cause.'
       : this.uncertain() ? 'La modification n’a pas pu être confirmée. Le capteur peut avoir été modifié. Vérifiez la fiche avant toute nouvelle soumission.'
       : 'Le serveur a refusé la modification. Vos saisies sont conservées.');

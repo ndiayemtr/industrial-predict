@@ -160,6 +160,14 @@ describe('Sensor creation with isolated HTTP', () => {
     editor().form.controls.name.setValue('Corrigé'); await submit();
     expect(post().request.body.name).toBe('Corrigé');
   });
+  it.each(['SENSOR_CODE_CONFLICT', 'SENSOR_EQUIPMENT_UNAVAILABLE', 'SENSOR_CONCURRENT_WRITE', 'SENSOR_CONSTRAINT_CONFLICT'])('handles %s without displaying SQL or losing the draft', async code => {
+    await ready(); fill(); await submit();
+    post().flush({ detail: { code, message: 'PRIVATE_SQL', field: 'PRIVATE' } }, { status: 409, statusText: 'Conflict' }); await settle();
+    expect(component.message()).not.toContain('PRIVATE'); expect(root().textContent).not.toContain('PRIVATE');
+    expect(editor().form.controls.name.value).toBe(' Capteur 日本 '); expect(component.uncertain()).toBe(false);
+    expect(Object.keys(component.fieldErrors())).toEqual(code === 'SENSOR_CODE_CONFLICT' ? ['code'] : code === 'SENSOR_EQUIPMENT_UNAVAILABLE' ? ['equipment_id'] : []);
+    expect(toastr.success).not.toHaveBeenCalled(); http.expectNone(req => req.method === 'POST');
+  });
   it('blocks double submission and abandonment during the write', async () => {
     await ready(); fill(); await submit(); await submit(); const req = post(); expect(component.canLeave()).toBe(false);
     const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); expect(event.defaultPrevented).toBe(true);
