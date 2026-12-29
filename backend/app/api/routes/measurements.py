@@ -17,6 +17,7 @@ from app.services.measurement_service import MeasurementService
 from app.core.enums import MeasurementQuality
 from app.services.measurement_period import MeasurementTimeError
 from app.services.measurement_numeric import MeasurementNumericReadError, numeric_validation_error
+from app.services.measurement_errors import MeasurementWriteError
 
 
 class MeasurementRoute(APIRoute):
@@ -41,6 +42,8 @@ class MeasurementRoute(APIRoute):
                     raise
                 public = MeasurementNumericReadError()
                 return JSONResponse({'detail':public.detail()},status_code=public.status)
+            except MeasurementWriteError as error:
+                return JSONResponse({'detail':error.detail()},status_code=error.status)
         return safe_measurement_response
 
 
@@ -181,16 +184,7 @@ def create_measurement(
 ):
     service = MeasurementService(db)
 
-    try:
-        return service.create(data)
-
-    except ValueError as exc:
-        db.rollback()
-
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        )
+    return service.create(data)
 
 
 @router.patch(
@@ -212,16 +206,7 @@ def update_measurement(
             detail="Measurement not found",
         )
 
-    try:
-        return service.update(measurement, data)
-
-    except ValueError as exc:
-        db.rollback()
-
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        )
+    return service.update(measurement, data)
 
 
 @router.delete(

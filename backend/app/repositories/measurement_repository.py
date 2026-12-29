@@ -4,6 +4,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.measurement import Measurement
+from app.models.sensor import Sensor
+from app.models.equipment import Equipment
+from app.models.site import Site
 
 
 class MeasurementRepository:
@@ -152,6 +155,18 @@ class MeasurementRepository:
         self.db.refresh(measurement)
 
         return measurement
+
+    def get_for_update(self, measurement_id):
+        return self.db.execute(select(Measurement).where(Measurement.id == measurement_id)
+            .with_for_update().execution_options(populate_existing=True)).scalar_one_or_none()
+
+    def lock_sensor_chain(self, sensor_id):
+        # Same shared industrial-chain lock pattern as the acquisition engine.
+        # This is integrity locking, not authorization; legacy writes stay closed.
+        return self.db.execute(select(Sensor).join(Equipment, Sensor.equipment_id == Equipment.id)
+            .join(Site, Equipment.site_id == Site.id).where(Sensor.id == sensor_id)
+            .with_for_update(read=True, of=(Sensor, Equipment, Site))
+            .execution_options(populate_existing=True)).scalar_one_or_none()
 
     def update(
         self,
