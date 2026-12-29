@@ -1,13 +1,17 @@
 from datetime import datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, field_validator
 
 from app.core.enums import MeasurementQuality
+from app.services.measurement_numeric import finite_measurement_number
+
+MeasurementNumber = Annotated[float, BeforeValidator(finite_measurement_number)]
 
 
 class MeasurementBase(BaseModel):
     timestamp: datetime
-    value: float
+    value: MeasurementNumber
     quality: MeasurementQuality = MeasurementQuality.GOOD
 
     @field_validator("timestamp")
@@ -28,7 +32,7 @@ class MeasurementCreate(MeasurementBase):
 
 class MeasurementUpdate(BaseModel):
     timestamp: datetime | None = None
-    value: float | None = None
+    value: MeasurementNumber | None = None
     quality: MeasurementQuality | None = None
 
     @field_validator("timestamp")

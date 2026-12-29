@@ -32,6 +32,7 @@ from app.schemas.sensor import SensorRead
 from app.schemas.measurement import MeasurementRead
 from app.schemas.maintenance import MaintenanceRead
 from app.services.measurement_period import measurement_period, MeasurementTimeError
+from app.services.measurement_numeric import measurement_document, MeasurementNumericReadError
 
 RESOURCES = {
     'companies': (Company, CompanyRead, Permission.COMPANIES_READ),
@@ -72,6 +73,8 @@ def read_business(db, resource, company_id, query, resource_id=None):
         if resource == 'sensors':
             from app.services.sensor_write import sensor_document
             return sensor_document(row)
+        if resource == 'measurements':
+            return measurement_document(row)
         return schema.model_validate(row).model_dump(mode='json')
     allowed = {'page', 'page_size', 'search', 'company_id'}
     fields = {'equipments': ('site_id', 'status', 'criticality'), 'sites': (),
@@ -119,7 +122,8 @@ def read_business(db, resource, company_id, query, resource_id=None):
     order = ((model.created_at.desc(), model.id.desc()) if resource == 'maintenance'
         else (model.timestamp.desc(), model.id.desc()) if resource == 'measurements' else (model.id,))
     rows = db.execute(statement.order_by(*order).offset((page-1)*size).limit(size)).scalars().all()
-    return {'items': [schema.model_validate(row).model_dump(mode='json') for row in rows],
+    return {'items': [measurement_document(row) if resource == 'measurements'
+                     else schema.model_validate(row).model_dump(mode='json') for row in rows],
             'total': total, 'page': page, 'page_size': size, 'pages': (total+size-1)//size}
 
 
@@ -204,6 +208,8 @@ def create_professional_business_router(*, runtime, profile):
                             result['r102_origin'] = read_maintenance_origin(db, company_id=company,
                                 equipment_id=result['equipment_id'], maintenance_id=resource_id)
             return JSONResponse(jsonable_encoder(result), headers=HEADERS)
+        except MeasurementNumericReadError as error:
+            return JSONResponse({'detail':error.detail()},status_code=error.status,headers=HEADERS)
         except HTTPException as error:
             return JSONResponse({'detail': error.detail}, status_code=error.status_code, headers=HEADERS)
         except Exception as error:

@@ -1,4 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,11 +14,33 @@ from app.schemas.measurement import (
 from app.services.measurement_service import MeasurementService
 from app.core.enums import MeasurementQuality
 from app.services.measurement_period import MeasurementTimeError
+from app.services.measurement_numeric import MeasurementNumericReadError, numeric_validation_error
+
+
+class MeasurementRoute(APIRoute):
+    def get_route_handler(self):
+        original = super().get_route_handler()
+        async def safe_measurement_response(request):
+            try:
+                return await original(request)
+            except RequestValidationError as error:
+                # JSON errors must not try to serialize rejected NaN/Infinity or
+                # echo arbitrary submitted values/exception contexts.
+                errors = [{key: item[key] for key in ('loc','type','msg') if key in item}
+                    for item in error.errors()]
+                return JSONResponse({'detail':errors},status_code=422)
+            except ResponseValidationError as error:
+                if not numeric_validation_error(error):
+                    raise
+                public = MeasurementNumericReadError()
+                return JSONResponse({'detail':public.detail()},status_code=public.status)
+        return safe_measurement_response
 
 
 router = APIRouter(
     prefix="/measurements",
     tags=["Measurements"],
+    route_class=MeasurementRoute,
 )
 
 
