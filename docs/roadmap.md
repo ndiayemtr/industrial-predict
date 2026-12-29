@@ -1,5 +1,82 @@
 # Industrial Predict AI - Roadmap
 
+## B-MES-04 — clôture officielle du 29 décembre 2026
+
+L'utilisateur valide la recette humaine du parcours CSV : conflit détecté,
+importation du lot bloquée, aucune nouvelle mesure visible et **#48 intacte**.
+B-MES-04 est officiellement clos sur le périmètre livré, avec ses limites.
+[Bilan, distinction des preuves et réserves](b-mes-04-transactions.md).
+
+La preuve humaine concerne uniquement l'acquisition CSV testée. Les contraintes,
+transactions, rollback, verrous et acquittements du service historique Measurements
+reposent sur les preuves automatisées PostgreSQL isolées antérieures
+(164 tests hors ligne et 13 PostgreSQL, dont quatre régressions acquisition/accès).
+Ni ces tests ni la recette CSV ne qualifient humainement les écritures directes
+Measurements. Les contrôles techniques de publication sont également distingués.
+
+Consolidation des neuf fichiers validés en deux commits cohérents : backend/tests,
+documentation/clôture. Aucun fichier frontend modifié ni commit frontend artificiel.
+Intégration main exclusivement par `--ff-only`, publication GitHub sans force-push,
+branche `codex/b-mes-04` conservée et concordance des hashes main local/origin/main/
+GitHub contrôlée après publication. Aucun test, build, audit, déploiement,
+redémarrage ou opération PostgreSQL relancé pendant la consolidation.
+
+DEV conserve **main-EZMLZW4E.js**, ADMIN, PostgreSQL, les neuf capteurs et les
+59 mesures, dont #48. Écritures Sensors et protections multi-entreprises préservées.
+Les écritures directes Measurements restent interdites (READ_ONLY_WORKSPACE).
+
+Toutes les réserves historiques sont maintenues : absence de version optimiste
+et de parcours de correction auditable, absence d'idempotence propre au service
+historique, autres dettes Measurements, M12/restauration, sécurité opérationnelle,
+performance/pagination concurrente, unité non historique, seed strict, accessibilité,
+échec des budgets CSS du build combiné, observation de lecture HTTPS incomplète,
+Q-MVP-03/Phase 14, X01–X09 PARTIELLE, ML, qualifications industrielles et
+opérationnelles. Aucun GO global production ou MVP commercial déduit de la clôture.
+
+### Prochaine mission décidée — DEV-DATA-01, non commencée
+
+Enrichissement du DEV quotidien avec **deux entreprises opérationnelles, tous les
+profils RBAC existants et des données métier cohérentes**, conformément à la
+décision de l'utilisateur. Aucun développement, compte, rôle ou donnée créé pour
+cette mission pendant la consolidation.
+
+Les mentions de B-MES-04 non commencé ou de recette attendue dans les sections
+historiques ci-dessous sont remplacées par cette clôture sur le périmètre validé ;
+les résultats techniques antérieurs et les réserves restent conservés.
+
+## B-MES-04 — transactions développées, recette humaine attendue
+
+Mission du 29 décembre 2026 sur `codex/b-mes-04`, base main `e3e26e1`.
+Le service historique Measurements centralise commit unique et rollback,
+traduit les contraintes PostgreSQL et conflits en erreurs métier fixes, recharge
+les lignes sous verrou et protège la chaîne industrielle. Aucun refresh après
+commit ; résultat non confirmé explicite en cas d'acquittement incertain, sans
+retry automatique. Principes B-SEN-03 réutilisés sans modifier Sensors.
+
+164 tests backend hors ligne et 13 tests PostgreSQL ciblés réussis. Acquisition
+API/CSV, atomicité, reçus et rejeux conservés, avec seulement quatre régressions
+d'acquisition/accès pertinentes, sans rouvrir ING-01.1/01.2.
+[Bilan, codes, limites et recette de conflit CSV](b-mes-04-transactions.md).
+
+Frontend inchangé : diagnostics français existants réutilisés, fichier conservé
+et confirmation bloquée après refus. Aucun test Angular ou build frontend inutile.
+Backend publié dans le DEV quotidien, FastAPI PID 33200 et trois health/readiness
+200 ; bundle **main-EZMLZW4E.js** inchangé et vérifié HTTPS/SHA-256.
+Les neuf capteurs et 59 mesures, dont #48, sont inchangés par empreintes ; ADMIN,
+PostgreSQL, lanceur et écritures Sensors préservés. Détails techniques au bilan.
+
+Les écritures directes Measurements restent interdites. Aucune unicité nouvelle
+sensor/timestamp ni migration ; l'idempotence qualifiée reste celle de
+l'acquisition. Édition historique sans version client ni parcours de correction
+auditable : limites maintenues, aucune ouverture de ces écritures déduite des tests.
+Validation humaine B-MES-04 attendue avant tout commit, merge ou push.
+
+DEV-DATA-01 non commencé. Toutes les réserves historiques restent maintenues :
+M12/restauration, sécurité opérationnelle, performance, budgets CSS du build combiné
+en échec, ML, qualifications industrielles/opérationnelles et absence de GO global.
+La proposition B-MES-04 non commencée des sections historiques ci-dessous est
+remplacée par cette livraison, sans clôture anticipée.
+
 ## B-MES-03 et FIX-01 — clôture officielle du 29 décembre 2026
 
 L'utilisateur déclare B-MES-03 et FIX-01 définitivement validés humainement :
