@@ -1,5 +1,68 @@
 # Industrial Predict AI - Roadmap
 
+## B-MES-02 — clôture officielle du 29 décembre 2026
+
+L'utilisateur déclare la recette humaine définitivement validée : les six valeurs
+invalides sont refusées, l'importation invalide est bloquée et les deux mesures
+valides **#46 et #47** sont réellement enregistrées et restituées avec leur
+précision numérique et temporelle. B-MES-02 est officiellement clos sur ce
+périmètre ; aucun scénario supplémentaire non déclaré n'est qualifié humainement.
+[Bilan, preuves déclarées et réserves](b-mes-02-numeric-validation.md).
+
+Consolidation limitée aux fichiers validés en trois commits : backend/tests,
+frontend, documentation/clôture. Intégration main exclusivement par `--ff-only`,
+publication GitHub sans force-push et branche `codex/b-mes-02` conservée.
+Concordance main local/origin/main/GitHub contrôlée après publication.
+Aucun test, build, audit, déploiement ou redémarrage relancé pour consolider.
+
+DEV conserve **main-TEGJ4CHT.js**, ADMIN, PostgreSQL, les neuf capteurs et toutes
+les mesures existantes, dont #46 et #47. Aucun nettoyage, modification de données
+ou retour à l'état antérieur à la recette. Les écritures Sensors validées et les
+protections multi-entreprises sont préservées ; les écritures directes Measurements
+restent interdites. Les 157 tests backend et 269 tests Angular et le build réussis
+restent des résultats antérieurs distincts de la validation humaine.
+
+Toutes les réserves historiques restent maintenues : B-MES-03/04, DEV-DATA-01,
+M12/restauration, sécurité opérationnelle, performance et pagination concurrente,
+unité non historique, seed strict, accessibilité, échec des budgets CSS du build
+combiné, Q-MVP-03/Phase 14, X01–X09 PARTIELLE, ML, qualifications industrielles et
+opérationnelles. Aucun GO global production ou MVP commercial déduit de la clôture.
+
+### Prochaine priorité confirmée — B-MES-03, non commencée
+
+Distinguer omission et null, refuser null pour les champs SQL obligatoires et
+préciser les identifiants positifs, selon le backlog Measurements existant.
+Aucun développement B-MES-03 commencé pendant la consolidation.
+Les mentions de recette B-MES-02 attendue ou de B-MES-02 non commencée dans les
+sections antérieures ci-dessous sont historiques, remplacées par cette clôture
+sur son seul périmètre validé.
+
+## B-MES-02 — validation numérique livrée, recette humaine attendue
+
+Mission du 29 décembre 2026 sur `codex/b-mes-02`, base main `f3341af`.
+DTO Measurements stricts : nombres finis compatibles binary64, booléens et
+coercitions implicites refusés, entiers sans perte uniquement ; précision des
+flottants valides préservée. Réponses 422 sérialisables et lectures de valeurs
+stockées invalides refusées explicitement en 503, sans réparation ni remplacement.
+Contrats d'acquisition Event/API et conversions textuelles CSV conservés.
+Angular : diagnostics français et contrôles numériques dans les véritables vues
+de consultation et d'import CSV, saisies conservées après refus. Aucun nouvel écran.
+
+157 tests backend ciblés réussis (dont quatre PostgreSQL isolés), 269 tests Angular
+dans huit fichiers et build local-auth réussis. Publication DEV effectuée :
+**main-TEGJ4CHT.js**, 96 modules JS vérifiés HTTPS/SHA-256, trois health/readiness
+200. FastAPI seul redémarré ; PostgreSQL, données (neuf capteurs et 56 mesures),
+DEV-SEN-TEMP-001, ADMIN et lanceur préservés et vérifiés. Aucune écriture publique
+effectuée par Codex. [Bilan, limites et recette CSV réelle](b-mes-02-numeric-validation.md).
+
+Validation humaine B-MES-02 attendue avant tout commit, merge ou push. La mention
+B-MES-02 non commencée dans la clôture B-MES-01 ci-dessous est désormais historique.
+B-MES-03/04 et DEV-DATA-01 restent hors périmètre. Les écritures Sensors habilitées
+restent préservées ; les écritures directes Measurements restent interdites.
+Toutes les réserves historiques, notamment M12, sécurité opérationnelle,
+performance, budgets CSS du build combiné, ML et qualification industrielle,
+restent maintenues. Aucun GO global ni clôture B-MES-02 anticipée.
+
 ## B-MES-01 — clôture officielle du 29 décembre 2026
 
 L'utilisateur déclare la recette humaine de B-MES-01 validée le 29 décembre 2026.
