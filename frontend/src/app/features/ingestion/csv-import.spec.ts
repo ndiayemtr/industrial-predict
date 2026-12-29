@@ -114,13 +114,24 @@ describe('CSV integrated file preview and atomic confirmation UI', () => {
     c.confirm();
     expect(api.csv).toHaveBeenCalledTimes(1);
   });
-  it('retains the selected CSV and its bytes after a numeric refusal, with no confirmation',async()=>{
+  it.each(['invalid','null','missing'] as const)('retains the selected CSV after a %s numeric refusal, with no confirmation',async(state)=>{
     await choose();const previous=c.body();
-    api.csv.mockReturnValue(throwError(()=>new MeasurementNumericReadError()));
+    api.csv.mockReturnValue(throwError(()=>new MeasurementNumericReadError(state)));
     c.analyze();f.detectChanges();
     expect(c.filename()).toBe('synthetic.csv');expect(c.body()).toEqual(previous);
     expect(c.error()).toContain('nombre fini');expect(c.result()).toBeNull();expect(c.preview()).toBeNull();
     expect(api.csv).toHaveBeenCalledTimes(1);expect(api.csv).not.toHaveBeenCalledWith('confirm',expect.anything());
+  });
+  it.each(['sensor_ref','observed_at','value','unit','quality'])('retains file and blocks confirmation for missing %s',async column=>{
+    await choose('observed_at,unit,quality\n2026-12-23T10:00:00Z,°C,good\n','BMES03-colonne-value-absente.csv');
+    const body=c.body();
+    api.csv.mockReturnValue(throwError(()=>({status:422,error:{code:'CSV_HEADERS_INVALID',missing_columns:[column],message:'PRIVATE'}})));
+    c.analyze();f.detectChanges();
+    expect(c.error()).toBe(`La colonne obligatoire “${column}” est manquante dans le fichier CSV.`);
+    expect(f.nativeElement.textContent).toContain(c.error());expect(f.nativeElement.textContent).not.toContain('PRIVATE');
+    expect(c.filename()).toBe('BMES03-colonne-value-absente.csv');expect(c.body()).toEqual(body);
+    expect(c.preview()).toBeNull();expect(c.result()).toBeNull();
+    c.checked.set(true);c.confirm();expect(api.csv).toHaveBeenCalledTimes(1);
   });
   it('requires explicit confirmation and prevents concurrent submissions', async () => {
     await choose();

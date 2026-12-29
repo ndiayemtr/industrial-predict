@@ -12,14 +12,17 @@ describe('B-MES-02 real CSV preview adapter rejects numeric response coercions',
     TestBed.configureTestingModule({providers:[{provide:ProfessionalAuthService,useValue:auth}]});
     return {api:TestBed.inject(IngestionApiService),auth};
   }
-  it.each([NaN,Infinity,-Infinity,true,'42.125',null])('rejects invalid preview value %s without confirmation',async value=>{
+  it.each([NaN,Infinity,-Infinity,true,'42.125',null,undefined])('rejects invalid preview value %s without confirmation',async value=>{
     const {api,auth}=context(value);
     const error=await firstValueFrom(api.csv('preview',{filename:'BMES02.csv'})).catch(e=>e);
     expect(error).toBeInstanceOf(MeasurementNumericReadError);
+    if (!(error instanceof MeasurementNumericReadError)) throw new Error('Numeric refusal expected');
+    if(value===null)expect(error.message).toContain('nulle');
+    if(value===undefined)expect(error.message).toContain('absente');
     expect(auth.ingestionManagement).toHaveBeenCalledTimes(1);
     expect(auth.ingestionManagement.mock.calls[0][1]).toContain('/csv/preview');
   });
-  it.each([42.125,0.1,Number.MIN_VALUE,Number.MAX_VALUE])('retains valid numeric preview %s',async value=>{
+  it.each([0,-0,42.125,0.1,Number.MIN_VALUE,Number.MAX_VALUE])('retains valid numeric preview %s',async value=>{
     const {api}=context(value);const response=await firstValueFrom(api.csv<{preview:{value:number}[]}>('preview',{}));
     expect(Object.is(response.preview[0].value,value)).toBe(true);
   });

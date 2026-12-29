@@ -2,7 +2,8 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
+import { IngestionApiService } from '../ingestion/ingestion-api.service';
 import { vi } from 'vitest';
 import { B2B_BROWSER_BRIDGE, PROFESSIONAL_AUTH_BACKEND, PROFESSIONAL_AUTH_WINDOW, ProfessionalAuthBackend } from './professional-auth.model';
 import { ProfessionalAuthService } from './professional-auth.service';
@@ -65,6 +66,35 @@ describe('Professional auth service (isolated integration port)', () => {
     return { kind: B2B_BROWSER_BRIDGE, token_type: 'Bearer', session_token: BEARER, absolute_expires_at: expires };
   }
   function authenticate(): void { service.login(); message(); profile.next(PROFILE); }
+
+  function csvSession(twoCompanies=false): void {
+    const permissions=['companies:read','assets:read','measurements:read','memberships:manage','permissions:manage'];
+    service.login();message();
+    profile.next({...PROFILE,companies:[{companyId:9,displayName:'Entreprise test',permissions},
+      ...(twoCompanies?[{companyId:10,displayName:'Autre entreprise test',permissions}]:[])]});
+    service.selectAccessCompany(9);
+  }
+
+  it('preserves safe CSV header diagnostics through the real session and acquisition service',()=>{
+    csvSession();
+    backend.ingestionManagement=vi.fn(()=>throwError(()=>new HttpErrorResponse({status:422,error:{
+      code:'CSV_HEADERS_INVALID',missing_columns:['value'],message:'PRIVATE',token:BEARER}})));
+    let error:unknown;
+    TestBed.inject(IngestionApiService).csv('preview',{}).subscribe({error:e=>error=e});
+    expect(error).toBeInstanceOf(HttpErrorResponse);
+    const received=error as HttpErrorResponse;
+    expect(received.status).toBe(422);expect(received.error).toEqual({code:'CSV_HEADERS_INVALID',missing_columns:['value']});
+    expect(JSON.stringify(received)).not.toContain('PRIVATE');expect(JSON.stringify(received)).not.toContain(BEARER);
+    expect(service.authenticated()).toBe(true);
+  });
+
+  it('does not forward late CSV diagnostics after a company change',()=>{
+    csvSession(true);const pending=new Subject<unknown>();backend.ingestionManagement=vi.fn(()=>pending);
+    let error:unknown;service.ingestionManagement('POST','/api/v1/ingestion-management/csv/preview',{}).subscribe({error:e=>error=e});
+    service.selectAccessCompany(10);
+    pending.error(new HttpErrorResponse({status:422,error:{code:'CSV_HEADERS_INVALID',missing_columns:['value']}}));
+    expect((error as HttpErrorResponse).error).toBeNull();
+  });
 
   it('starts without a session and never attempts cookie or persistent bootstrap', () => {
     const read = vi.spyOn(Storage.prototype, 'getItem');

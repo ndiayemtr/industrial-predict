@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, defer, map, Observable, throwError } from 'rxjs';
-import { isMeasurementNumber, MeasurementNumericReadError } from '../utils/measurement-number';
+import { requireMeasurementNumber, MeasurementNumericReadError } from '../utils/measurement-number';
 import { API_PREFIX } from '../../../core/http/api-config';
 import { measurementInstant, validateMeasurementPeriod } from '../utils/measurement-time';
 import { MeasurementPageQuery } from '../models/measurement-page-query.model';
@@ -64,7 +64,7 @@ export class MeasurementsApiService {
     if (!item || typeof item !== 'object') throw new TypeError('Invalid Measurement response.');
     this.integer(item.id, 1); this.integer(item.sensor_id, 1);
     measurementInstant(item.timestamp); this.quality(item.quality);
-    if (!isMeasurementNumber(item.value)) throw new MeasurementNumericReadError();
+    requireMeasurementNumber(item.value);
   }
 
   private readFailure(error: unknown): Observable<never> {

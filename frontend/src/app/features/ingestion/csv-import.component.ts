@@ -284,7 +284,7 @@ export class CsvImportComponent {
   repetitions(p: CsvPreview): number | null {
     return p.replay ? p.rows : p.counts?.repeated ?? null;
   }
-  private failed(e: { status?: number; error?: { code?: string; correlation_id?: string } }, generation: number, confirmation = false) {
+  private failed(e: { status?: number; error?: { code?: string; correlation_id?: string; missing_columns?: unknown } }, generation: number, confirmation = false) {
     if (generation !== this.generation) return;
     this.busy.set(false);
     this.checked.set(false);
@@ -293,7 +293,7 @@ export class CsvImportComponent {
     this.correlationId.set(e.error?.correlation_id ?? '');
     this.error.set(
       e instanceof MeasurementNumericReadError ? e.message
-      : code && ![401, 403, 404].includes(e.status ?? 0) ? diagnosticMessage(code) : e.status === 403
+      : code && ![401, 403, 404].includes(e.status ?? 0) ? diagnosticMessage(code, undefined, e.status === 422 ? e.error?.missing_columns : undefined) : e.status === 403
         ? 'Accès refusé : permissions ou périmètre non autorisés.'
         : e.status === 404
           ? 'Source indisponible dans votre contexte autorisé. Actualisez la liste des sources.'

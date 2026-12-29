@@ -2,6 +2,7 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { ExecutionOperation,ExecutionView,AssigneePage,parseExecution,parseAssignees,validateExecutionCommand } from '../maintenance/models/maintenance-execution.model';
 import { EffectivenessOperation,EffectivenessView,EffectivenessPage,parseEffectiveness,parseEffectivenessPage,validateEffectivenessCommand } from '../maintenance/models/maintenance-effectiveness.model';
 import { measurementInstant } from '../measurements/utils/measurement-time';
+import { safeIngestionDetail } from '../ingestion/ingestion-diagnostics';
 import { InterventionOperation, InterventionView, parseIntervention, validateInterventionCommand } from '../predictions/models/r102-intervention.model';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, Injector, effect, inject, Injectable, signal, untracked } from '@angular/core';
@@ -251,7 +252,11 @@ export class ProfessionalAuthService {
         if(generation!==this.generation||context!==this.companyGeneration||this.accessCompany()?.companyId!==company.companyId||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
         return value;
       }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});
-        return throwError(()=>new HttpErrorResponse({status:error instanceof HttpErrorResponse?error.status:503}));}));
+        const status=error instanceof HttpErrorResponse?error.status:503;
+        const sameContext=generation===this.generation&&context===this.companyGeneration
+          &&this.accessCompany()?.companyId===company.companyId&&Date.now()<this.expiresAt;
+        return throwError(()=>new HttpErrorResponse({status,error:sameContext&&error instanceof HttpErrorResponse
+          ?safeIngestionDetail(status,{detail:error.error}):undefined}));}));
     });
   }
   updateCompany(companyId: number, body: unknown): Observable<HttpResponse<unknown>> {

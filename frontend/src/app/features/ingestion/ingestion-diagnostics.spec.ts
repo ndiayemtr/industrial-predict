@@ -1,6 +1,29 @@
 import { diagnosticMessage, diagnosticField, safeIngestionDetail } from './ingestion-diagnostics';
 
 describe('Confidential ingestion diagnostics', () => {
+  it.each(['sensor_ref','observed_at','value','unit','quality'])('names the missing public column %s',column=>{
+    const safe=safeIngestionDetail(422,{detail:{code:'CSV_HEADERS_INVALID',missing_columns:[column],message:'PRIVATE'}})!;
+    expect(diagnosticMessage(String(safe['code']),undefined,safe['missing_columns']))
+      .toBe(`La colonne obligatoire “${column}” est manquante dans le fichier CSV.`);
+    expect(JSON.stringify(safe)).not.toContain('PRIVATE');
+  });
+  it('handles several missing columns and rejects arbitrary or malformed header metadata',()=>{
+    expect(diagnosticMessage('CSV_HEADERS_INVALID',undefined,['quality','value'])).toContain('“value”, “quality”');
+    for(const value of [['PRIVATE'],['value','PRIVATE'],['value','value'],[],null,'value',Array(6).fill('value')]){
+      const safe=safeIngestionDetail(422,{detail:{code:'CSV_HEADERS_INVALID',missing_columns:value}})!;
+      expect(safe['missing_columns']).toBeUndefined();
+      expect(diagnosticMessage('CSV_HEADERS_INVALID',undefined,value)).toContain('Les colonnes sont absentes');
+    }
+    for(const status of [401,403,404,503]){
+      expect(safeIngestionDetail(status,{detail:{code:'CSV_HEADERS_INVALID',missing_columns:['value']}})!['missing_columns']).toBeUndefined();
+    }
+    expect(safeIngestionDetail(422,{detail:{code:'CSV_NUMBER_FORMAT',missing_columns:['value']}})!['missing_columns']).toBeUndefined();
+  });
+  it('explains required value/quality without treating missing quality or zero as null',()=>{
+    expect(diagnosticMessage('CSV_NUMBER_FORMAT','value')).toContain('vide ou null ne signifie pas zéro');
+    expect(diagnosticMessage('CSV_CANONICAL_INVALID','quality')).toContain('zéro reste une valeur valide');
+    expect(diagnosticMessage('CSV_HEADERS_INVALID')).toContain('obligatoires');
+  });
   it('explains numeric CSV refusals in French without changing wire codes',()=>{
     expect(diagnosticMessage('CSV_NUMBER_FORMAT','value')).toContain('NaN');
     expect(diagnosticMessage('CSV_CANONICAL_INVALID','value')).toContain('double précision');

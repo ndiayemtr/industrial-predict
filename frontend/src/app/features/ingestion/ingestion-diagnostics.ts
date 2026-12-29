@@ -4,10 +4,10 @@ export const ingestionMessages: Readonly<Record<string, string>> = {
   CSV_ENCODING_INVALID: 'Le fichier n’a pas pu être transmis correctement. Sélectionnez-le à nouveau.',
   CSV_UTF8_REQUIRED: 'Enregistrez le fichier au format texte UTF-8.',
   CSV_TEXT_REQUIRED: 'Le fichier doit contenir du texte CSV, sans contenu binaire.',
-  CSV_HEADERS_INVALID: 'Les colonnes sont absentes, répétées ou incompatibles avec le profil choisi.',
+  CSV_HEADERS_INVALID: 'Les colonnes sont absentes, répétées ou incompatibles avec le profil choisi. Les colonnes sensor_ref, observed_at, value, unit et quality sont obligatoires.',
   CSV_STRUCTURE_INVALID: 'La structure CSV est invalide. Vérifiez les séparateurs et les guillemets.',
   CSV_STRUCTURE_OR_FIELD_LIMIT: 'Le nombre de colonnes est incorrect ou un champ est trop long.',
-  CSV_NUMBER_FORMAT: 'Utilisez un nombre avec le séparateur décimal du profil choisi. NaN, Infinity, -Infinity et les booléens sont interdits.',
+  CSV_NUMBER_FORMAT: 'Une valeur numérique est obligatoire : une cellule vide ou null ne signifie pas zéro. Utilisez le séparateur décimal du profil choisi. NaN, Infinity, -Infinity et les booléens sont interdits.',
   CSV_CANONICAL_INVALID: 'La donnée ne respecte pas le format attendu pour ce champ. Vérifiez la date avec fuseau, le nombre, l’unité ou la qualité.',
   CSV_RESERVED_EVENT_NAMESPACE: 'Cet identifiant utilise un préfixe réservé. Choisissez un autre identifiant ou laissez la cellule vide.',
   CSV_EMPTY: 'Le fichier ne contient aucune ligne de mesure.',
@@ -53,10 +53,24 @@ export const ingestionFields: Readonly<Record<string, string>> = {
 };
 export const knownIngestionCode = (value: unknown): value is string =>
   typeof value === 'string' && Object.hasOwn(ingestionMessages, value);
-export const diagnosticMessage = (code: string, field?: string) =>
-  field === 'value' && code === 'CSV_CANONICAL_INVALID'
+const requiredCsvColumns = ['sensor_ref', 'observed_at', 'value', 'unit', 'quality'] as const;
+function missingCsvColumns(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || !value.length || value.length > requiredCsvColumns.length
+    || new Set(value).size !== value.length
+    || !value.every(v => typeof v === 'string' && requiredCsvColumns.some(name => name === v))) return undefined;
+  return requiredCsvColumns.filter(name => value.includes(name));
+}
+export const diagnosticMessage = (code: string, field?: string, missingColumns?: unknown): string => {
+  const missing = code === 'CSV_HEADERS_INVALID' ? missingCsvColumns(missingColumns) : undefined;
+  if (missing) return missing.length === 1
+    ? `La colonne obligatoire “${missing[0]}” est manquante dans le fichier CSV.`
+    : `Les colonnes obligatoires ${missing.map(name => `“${name}”`).join(', ')} sont manquantes dans le fichier CSV.`;
+  return field === 'quality' && code === 'CSV_CANONICAL_INVALID'
+    ? 'La qualité est obligatoire : good, suspect, bad, missing ou estimated. La qualité missing ne permet pas d’omettre la valeur numérique ; zéro reste une valeur valide.'
+    : field === 'value' && code === 'CSV_CANONICAL_INVALID'
     ? 'Valeur numérique invalide : utilisez un nombre fini représentable en double précision, sans booléen ni perte de précision entière.'
     : ingestionMessages[code] ?? 'La donnée ou l’opération est non conforme. Vérifiez le fichier et le contexte autorisé.';
+};
 export const diagnosticField = (field: string) => ingestionFields[field] ?? 'Donnée';
 export const conflictCode = (code: string) =>
   ['INGESTION_EVENT_CONFLICT', 'INGESTION_SENSOR_INSTANT_CONFLICT', 'INGESTION_BATCH_KEY_CONFLICT'].includes(code);
@@ -68,6 +82,10 @@ export function safeIngestionDetail(status: number, body: unknown): Record<strin
   if (!detail || typeof detail !== 'object') return undefined;
   const safe: Record<string, unknown> = {};
   if (knownIngestionCode(detail.code)) safe['code'] = detail.code;
+  if (status === 422 && detail.code === 'CSV_HEADERS_INVALID') {
+    const missing = missingCsvColumns(detail.missing_columns);
+    if (missing) safe['missing_columns'] = missing;
+  }
   if (typeof detail.correlation_id === 'string' &&
       /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(detail.correlation_id))
     safe['correlation_id'] = detail.correlation_id;

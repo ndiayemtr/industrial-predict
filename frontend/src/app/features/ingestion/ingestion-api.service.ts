@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
 import { ProfessionalAuthService } from '../auth/professional-auth.service';
-import { isMeasurementNumber, MeasurementNumericReadError } from '../measurements/utils/measurement-number';
+import { requireMeasurementNumber } from '../measurements/utils/measurement-number';
 
 export interface Mapping {
   sensor_ref: string;
@@ -246,8 +246,10 @@ export class IngestionApiService {
                   !/^\d+\.[0-9a-f]{64}$/.test(value['confirmation']))))
           )
             throw new TypeError('Aperçu CSV invalide');
-          if (action === 'preview' && value['preview'].some((row: unknown) => !record(row) || !isMeasurementNumber(row['value']))) {
-            throw new MeasurementNumericReadError();
+          if (action === 'preview') {
+            for (const row of value['preview']) {
+              requireMeasurementNumber(record(row) ? row['value'] : undefined);
+            }
           }
           if (action === 'confirm' && !value['receipt']) throw new TypeError('Reçu CSV manquant');
           return value as T;

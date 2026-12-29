@@ -101,13 +101,14 @@ describe('ING professional private transport', () => {
     const path = '/api/v1/ingestion-management/csv/preview';
     const pending = firstValueFrom(adapter.ingestionManagement(session, 2, 'POST', path, {})).catch(e => e);
     http.expectOne(origin + path).flush({
-      detail: { code: 'CSV_HEADERS_INVALID', correlation_id: '00000000-0000-0000-0000-000000000001',
+      detail: { code: 'CSV_HEADERS_INVALID', missing_columns:['value'], correlation_id: '00000000-0000-0000-0000-000000000001',
         token: 'PRIVATE_RESPONSE', company: 'PRIVATE_COMPANY', message: 'PRIVATE_SENSOR',
         errors: [{ row: 2, field: 'value', code: 'CSV_NUMBER_FORMAT', input: 'PRIVATE_INPUT' }] },
     }, { status, statusText: 'refused' });
     const error = await pending as HttpErrorResponse;
     expect(error.status).toBe(status);
     expect(error.error.code).toBe('CSV_HEADERS_INVALID');
+    expect(error.error.missing_columns).toEqual(status===422?['value']:undefined);
     expect(error.error.errors).toEqual([{ row: 2, field: 'value', code: 'CSV_NUMBER_FORMAT' }]);
     expect(JSON.stringify(error)).not.toContain('PRIVATE');
   });
