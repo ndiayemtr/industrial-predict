@@ -1,5 +1,95 @@
 # Industrial Predict AI - Project Status
 
+## SEN-WRITE-01 et FIX-01 — clôture officielle du 29 décembre 2026
+
+Validation humaine définitive déclarée par l'utilisateur le 29 décembre 2026 :
+création avec persistance, modification réelle, refus du doublon, refus d'une
+version périmée depuis deux onglets et conservation des saisies. SEN-WRITE-01 et
+son correctif d'accès sont officiellement clos sur ce périmètre validé dans le
+DEV quotidien. Les preuves automatisées restent distinctes de la recette humaine ;
+aucune qualification exhaustive des autres profils, du réseau ou de la production
+n'est déduite de cette clôture.
+
+Le capteur de recette DEV-SEN-TEMP-001 et toutes les données légitimement créées
+ou modifiées sont conservés dans leur état courant. Aucun nettoyage de recette,
+retour à un ancien snapshot, changement de seed, migration, privilège, déploiement
+ou redémarrage n'est effectué pour consolider. DEV reste sur main-O3ID4ECD.js ;
+ADMIN, PostgreSQL, les habilitations et toutes les protections sont préservés.
+Création/PATCH restent réservés aux habilitations explicites ; DELETE Sensors et
+les autres écritures protégées restent fermés par READ_ONLY_WORKSPACE.
+
+Consolidation autorisée de 35 fichiers en trois commits distincts : backend/tests
+et outils SQL de ce périmètre, frontend/FIX-01, puis documentation. Main intégré
+exclusivement par --ff-only, publication GitHub sans force-push et branche
+codex/sen-write-01 conservée. Concordance main local/origin/main/GitHub vérifiée
+après publication. Aucun test, build, audit ou redémarrage relancé.
+
+Toutes les réserves historiques restent maintenues : M12/restauration avant pilote
+persistant, sécurité opérationnelle et ACL globales des autres tables, performance,
+accessibilité, budgets CSS du build combiné, qualification industrielle/ML,
+Q-MVP-03/Phase 14 et X01–X09 PARTIELLE. Les cas ciblés de concurrence sont validés
+sans garantie globale de charge, d'exactly-once, de reprise réseau ou de
+suppression/cascade. Aucun GO production, industriel ou commercial global.
+
+### Prochaine priorité métier proposée — B-MES-01, non commencée
+
+Harmoniser les fuseaux, bornes temporelles, tris et erreurs des lectures
+spécialisées Measurements avec le contrat paginé, pour fiabiliser la consultation
+et l'analyse chronologique des mesures. Cette réserve reste ouverte dans le
+backlog Measurements ; elle précède B-MES-02/03/04. Elle peut être traitée sans
+partenaire industriel, avec les composants FastAPI/Angular existants, sans activer
+les écritures manuelles Measurements. Périmètre à confirmer lors de la mission ;
+aucun développement commencé pendant la consolidation.
+
+Les sections précédant la décision de clôture sont des états historiques de
+livraison ; leurs mentions de recette attendue, de non-publication Git ou de
+prochaine activation Sensors sont remplacées par la présente décision, uniquement
+dans le périmètre humainement validé. Les réserves restent applicables.
+
+## SEN-WRITE-01-FIX-01 — accès réel depuis les anciennes adresses de recette
+
+Blocage du 29 décembre 2026 expliqué par preview=1 dans l'URL fournie, et non par
+un défaut d'habilitation d'admin@entreprise2.com. Compte actif, administrateur de
+l'entreprise 2 ; droits Sensors et session persistée contrôlés sans secret ni
+écriture. Bascule frontend explicite vers Enregistrer, réservée aux capacités
+serveur positives, sans perte de saisie ni envoi métier automatique. Création et
+modification couvertes ; aucune modification de droits, SQL, backend ou ADMIN.
+34 tests Angular ciblés réussis ; build local-auth réussi, main-O3ID4ECD.js publié
+et ses 95 JS vérifiés en HTTPS, trois health/readiness 200. PID 18676 inchangé,
+aucun redémarrage. Les refus 401 et 403 READ_ONLY_WORKSPACE attendus sont maintenus.
+Recette humaine des écritures réelles en attente ; toutes les réserves historiques
+restent maintenues. [Résultats du correctif](sen-write-01-sensor-writes.md).
+
+## SEN-WRITE-01 — actif techniquement en DEV, validation humaine en attente
+
+Livraison du 28 décembre 2026 sur codex/sen-write-01, base ebcf06f, sans commit,
+merge ou push. Création/PATCH Sensors persistés par des commandes professionnelles
+scopées ; validations B-SEN-02 et commit/rollback B-SEN-03 réutilisés. Habilitation
+explicite du seul administrateur existant de l'entreprise 2, permissions de lecture
+et appartenance actives requises, recontrôles avant commit, audit atomique. PATCH
+exige la version chargée et refuse une modification périmée sans écrasement.
+Enregistrement Angular réel après capacité serveur confirmée ; validation locale
+conservée sans habilitation ou avec preview=1, saisies conservées en cas de refus.
+[Bilan complet et parcours de recette humaine](sen-write-01-sensor-writes.md).
+
+80 tests backend ciblés réussis, dont 23 PostgreSQL avec sessions/HTTP/rôle ui47_app
+et schémas temporaires nettoyés ; 207 Angular réussis puis 28 tests navigation/
+transport revérifiés sur sources finales, sans addition des relances. Build
+local-auth final réussi. Migration additive vérifiée, privilèges Sensors réduits,
+aucune nouvelle base ou infrastructure. FastAPI seul redémarré (PID 18676),
+PostgreSQL maintenu en fonctionnement. Frontend publié main-N5EZ25DX.js ; 95 JS
+conformes en HTTPS/SHA-256, health et deux readiness 200. Sans session : écritures
+et capacités Sensors 401. DELETE Sensors et autres écritures métier contrôlées :
+403 READ_ONLY_WORKSPACE. Aucun capteur public créé/modifié par les contrôles.
+
+Recette humaine d'écritures réelles encore attendue. Les données de test sont
+autorisées pour cette recette ; aucune qualification humaine n'est déduite des
+tests isolés. Pas de retry après commit incertain, ni garantie exactly-once ou
+reprise réseau qualifiée. Suppressions/cascades, ACL globales des autres tables,
+budgets CSS du build combiné, M12/restauration et toutes les réserves historiques
+MVP/ML/industrielles/opérationnelles restent maintenus. B-SEN-02/03 restent clos
+sur leurs périmètres antérieurs ; SEN-WRITE-01 n'est pas clôturé humainement.
+
 ## B-SEN-03 — clôture officielle sur le périmètre validé
 
 Le 28 décembre 2026, l'utilisateur valide la recette humaine sur le périmètre
