@@ -45,8 +45,8 @@ def test_numeric_rejections_are_explicit_and_coherent(schema,value):
 
 def test_null_omission_contract_is_not_changed_by_b_mes_02():
     assert MeasurementUpdate().model_dump(exclude_unset=True)=={}
-    assert MeasurementUpdate(value=None).model_dump(exclude_unset=True)=={'value':None}
-    # Explicit null handling for mandatory SQL fields remains B-MES-03.
+    # B-MES-03 now rejects explicit null while preserving omission and numeric rules.
+    with pytest.raises(ValidationError):MeasurementUpdate(value=None)
 
 
 @pytest.mark.parametrize('value',VALID)

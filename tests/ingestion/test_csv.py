@@ -54,3 +54,19 @@ def test_row_byte_and_field_limits():
     assert parse_file(envelope(HEADER+ROW.replace('temp','a'*65)),CONFIG,CsvPolicy(field_chars=64))[4]
     with pytest.raises(ValueError):CsvPolicy(preview_rows=11)
     with pytest.raises(ValueError):CsvPolicy(parse_seconds=0)
+
+
+@pytest.mark.parametrize('missing', [('sensor_ref',),('observed_at',),('value',),('unit',),('quality',),('value','quality')])
+def test_missing_required_headers_only_expose_public_column_names(missing):
+    columns=[c for c in HEADER.strip().split(',') if c not in missing]
+    with pytest.raises(IngestionError) as caught:parse_file(envelope(','.join(columns)+'\n'),CONFIG)
+    assert caught.value.status==422
+    assert caught.value.detail['code']=='CSV_HEADERS_INVALID'
+    assert caught.value.detail['missing_columns']==list(missing)
+
+
+@pytest.mark.parametrize('headers',[HEADER.strip()+',PRIVATE_COLUMN',HEADER.strip()+',value'])
+def test_unknown_or_duplicate_header_does_not_echo_submitted_names(headers):
+    with pytest.raises(IngestionError) as caught:parse_file(envelope(headers+'\n'),CONFIG)
+    assert caught.value.detail['code']=='CSV_HEADERS_INVALID'
+    assert 'missing_columns' not in caught.value.detail and 'PRIVATE' not in str(caught.value.detail)

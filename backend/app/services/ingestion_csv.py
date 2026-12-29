@@ -71,7 +71,12 @@ def parse_file(command, config, policy=CsvPolicy()):
         headers = next(reader, [])
         if (len(headers) != len(set(headers)) or not set(REQUIRED) <= set(headers)
                 or set(headers) - {*REQUIRED, 'event_id'} or len(headers) > 6):
-            raise IngestionError(422, 'CSV_HEADERS_INVALID')
+            error = IngestionError(422, 'CSV_HEADERS_INVALID')
+            # Only public contract names, never submitted/unknown headers.
+            missing = [name for name in REQUIRED if name not in headers]
+            if missing:
+                error.detail['missing_columns'] = missing
+            raise error
         for row in reader:
             total += 1
             if total > config.max_rows:

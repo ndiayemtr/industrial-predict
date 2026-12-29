@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -28,6 +30,11 @@ class MeasurementRoute(APIRoute):
                 # echo arbitrary submitted values/exception contexts.
                 errors = [{key: item[key] for key in ('loc','type','msg') if key in item}
                     for item in error.errors()]
+                for item in errors:
+                    if item['type'] == 'missing':
+                        item['msg'] = 'Ce champ est obligatoire ; fournissez une valeur non nulle.'
+                    elif item['loc'][-1] in ('sensor_id', 'measurement_id') and item['type'] in ('greater_than','int_type','int_parsing'):
+                        item['msg'] = 'Un identifiant entier strictement positif est requis.'
                 return JSONResponse({'detail':errors},status_code=422)
             except ResponseValidationError as error:
                 if not numeric_validation_error(error):
@@ -99,7 +106,7 @@ def get_measurements(
     response_model=list[MeasurementRead],
 )
 def get_measurements_by_sensor(
-    sensor_id: int,
+    sensor_id: Annotated[int, Path(gt=0)],
     db: Session = Depends(get_db),
 ):
     service = MeasurementService(db)
@@ -119,7 +126,7 @@ def get_measurements_by_sensor(
     response_model=list[MeasurementRead],
 )
 def get_measurements_by_period(
-    sensor_id: int,
+    sensor_id: Annotated[int, Path(gt=0)],
     start_time: str = Query(...),
     end_time: str = Query(...),
     db: Session = Depends(get_db),
@@ -147,7 +154,7 @@ def get_measurements_by_period(
     response_model=MeasurementRead,
 )
 def get_measurement(
-    measurement_id: int,
+    measurement_id: Annotated[int, Path(gt=0)],
     db: Session = Depends(get_db),
 ):
     service = MeasurementService(db)
@@ -191,7 +198,7 @@ def create_measurement(
     response_model=MeasurementRead,
 )
 def update_measurement(
-    measurement_id: int,
+    measurement_id: Annotated[int, Path(gt=0)],
     data: MeasurementUpdate,
     db: Session = Depends(get_db),
 ):
@@ -222,7 +229,7 @@ def update_measurement(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 def delete_measurement(
-    measurement_id: int,
+    measurement_id: Annotated[int, Path(gt=0)],
     db: Session = Depends(get_db),
 ):
     service = MeasurementService(db)
