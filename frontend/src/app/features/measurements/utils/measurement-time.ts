@@ -18,8 +18,11 @@ export function measurementInstant(value: unknown): bigint {
   const days = 365 * previousYear + Math.floor(previousYear / 4) - Math.floor(previousYear / 100)
     + Math.floor(previousYear / 400) + monthDays.slice(0, month - 1).reduce((sum, count) => sum + count, 0) + day - 1;
   const offset = (zone.startsWith('-') ? -1 : 1) * (offsetHours * 60 + offsetMinutes);
-  return BigInt(((days * 24 + hour) * 60 + minute) * 60 + second - offset * 60) * 1_000_000n
+  const instant = BigInt(((days * 24 + hour) * 60 + minute) * 60 + second - offset * 60) * 1_000_000n
     + BigInt(fraction.padEnd(6, '0'));
+  // Match Python datetime's UTC range without dropping offset or microseconds.
+  if (instant < 0n || instant >= 3_652_059n * 86_400_000_000n) throw new TypeError('Measurement instant is outside the UTC years 0001–9999.');
+  return instant;
 }
 
 export function validateMeasurementPeriod(start?: string, end?: string): void {

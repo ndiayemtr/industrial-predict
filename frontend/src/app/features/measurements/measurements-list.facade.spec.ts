@@ -48,6 +48,17 @@ describe('Measurements facade verified scope and cancellation', () => {
   it('does not load any reference or measurements for an invalid period', () => {
     facade.load({...query,start_time:'2026-01-01T00:00Z',end_time:'2026-01-01T00:00Z'}); expect(facade.state()).toMatchObject({status:'error',retryable:false}); http.expectNone(()=>true);
   });
+  it.each([400,422])('explains temporal HTTP %s in French without retry or exposing server details',status=>{
+    facade.load(query);chain();
+    read('measurements').flush({detail:{message:'INTERNAL SQL secret'}},{status,statusText:'Invalid'});
+    expect(facade.state()).toMatchObject({status:'error',retryable:false});
+    const state=facade.state();
+    if(state.status==='error'){
+      expect(state.message).toContain(status===400?'début inclus, fin exclue':'offset explicite');
+      expect(state.message).not.toContain('secret');
+    }
+    http.expectNone(()=>true);
+  });
   it('only reloads Measurements for filter/page changes on an already verified chain', () => {
     ready(); facade.load({...query,quality:'estimated',page:2,page_size:50,start_time:'2026-01-01T00:00:00.123456Z'});
     const req=read('measurements'); expect(req.request.params.keys().sort()).toEqual(['sensor_id','quality','page','page_size','start_time'].sort());

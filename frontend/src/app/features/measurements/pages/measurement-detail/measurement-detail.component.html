@@ -17,7 +17,7 @@
       <div><dt>Identifiant du capteur</dt><dd>{{ current.data.sensor_id }}</dd></div>
       <div class="timestamp"><dt>Horodatage UTC</dt><dd>
         <time [attr.datetime]="current.data.timestamp">{{ formatTime(current.data.timestamp) }}</time>
-        <p class="note">Affichage UTC explicite. Horodatage ISO reçu, offset et précision conservés :</p>
+        <p class="note">Affichage UTC explicite, avec les microsecondes disponibles. Horodatage ISO reçu du serveur ; le fuseau d’origine n’est pas enregistré dans la mesure :</p>
         <code class="source-timestamp">{{ current.data.timestamp }}</code>
       </dd></div>
       <div><dt>Valeur</dt><dd class="measurement-value">{{ formatValue(current.data.value) }}</dd></div>

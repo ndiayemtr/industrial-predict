@@ -102,8 +102,8 @@ export class MeasurementsListFacade {
       const status = error instanceof HttpErrorResponse ? error.status : -1;
       this.current.set({ status: 'error', retryable: status === 0 || status >= 500,
         message: error instanceof TypeError ? 'La réponse contient des données de mesure invalides ou d’un autre capteur.'
-          : status === 400 ? 'La période est invalide. Vérifiez les bornes UTC.'
-          : status === 422 ? 'Les filtres ou la pagination sont invalides.'
+          : status === 400 ? 'Période invalide : le début doit être strictement antérieur à la fin (début inclus, fin exclue).'
+          : status === 422 ? 'Date ou filtre invalide : utilisez une date réelle avec Z ou un offset explicite et au plus 6 décimales. Vérifiez aussi les filtres et la pagination.'
           : status === 404 ? 'Le capteur ou les mesures ne sont plus disponibles.'
           : status === 401 || status === 403 ? 'L’accès aux mesures a été refusé.'
           : 'Les mesures ne peuvent pas être chargées. Vous pouvez réessayer.' }); return EMPTY;

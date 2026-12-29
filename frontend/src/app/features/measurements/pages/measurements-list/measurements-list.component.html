@@ -164,7 +164,7 @@
         <p class="scroll-help">Sur petit écran, faites défiler le tableau horizontalement.</p>
         <div class="table-scroll" role="region" aria-label="Historique des mesures" tabindex="0">
           <table>
-            <caption>{{ state.data.total }} {{ state.data.total > 1 ? 'mesures' : 'mesure' }} - Page {{ page() }} sur {{ state.data.pages }}. Les nouveaux relevés peuvent déplacer les pages.</caption>
+            <caption>{{ state.data.total }} {{ state.data.total > 1 ? 'mesures' : 'mesure' }} - Page {{ page() }} sur {{ state.data.pages }}. Du plus récent au plus ancien ; à horodatage égal, identifiant décroissant. Les nouveaux relevés peuvent déplacer les pages.</caption>
             <thead><tr><th scope="col">Horodatage UTC</th><th scope="col">Valeur</th><th scope="col">Unité actuelle</th><th scope="col">Qualité</th><th scope="col">Référence</th></tr></thead>
             <tbody>@for (item of state.data.items; track item.id) {
               <tr><td><time [attr.datetime]="item.timestamp" [title]="item.timestamp">{{ formatTime(item.timestamp) }}</time></td>

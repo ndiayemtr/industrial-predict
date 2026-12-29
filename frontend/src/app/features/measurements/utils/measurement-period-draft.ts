@@ -49,7 +49,7 @@ export function validateMeasurementPeriodDraft(
       const value = serializeMeasurementBound(parts, baseline);
       validateMeasurementPeriod(value, undefined);
       return value;
-    } catch { errors[key + '-date'] = 'Borne invalide : date réelle et horodatage avec offset requis, sans fuseau supposé.'; return undefined; }
+    } catch { errors[key + '-date'] = 'Borne invalide : date réelle avec fuseau explicite, instant UTC entre 0001 et 9999 et au plus 6 décimales.'; return undefined; }
   };
   const start_time = read('start', start, startBaseline), end_time = read('end', end, endBaseline);
   let message = Object.keys(errors).length ? 'Période invalide : corrigez les champs indiqués.' : '';
