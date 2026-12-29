@@ -18,8 +18,9 @@ from app.services.sensor_errors import (
 
 class SensorService:
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, *, prepare_write=None):
         self.db = db
+        self.prepare_write = prepare_write
         self.repository = SensorRepository(db)
         self.equipment_repository = EquipmentRepository(db)
 
@@ -82,6 +83,8 @@ class SensorService:
             sensor = Sensor(**data.model_dump())
             self.repository.create(sensor)
             self.db.refresh(sensor)  # All required reads precede the single commit.
+            if self.prepare_write is not None:
+                self.prepare_write(sensor)
         return sensor
 
     def update(
@@ -103,6 +106,8 @@ class SensorService:
                 setattr(sensor, field, value)
             self.repository.update(sensor)
             self.db.refresh(sensor)
+            if self.prepare_write is not None:
+                self.prepare_write(sensor)
         return sensor
 
     def delete(self, sensor: Sensor) -> None:

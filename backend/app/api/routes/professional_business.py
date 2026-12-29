@@ -68,6 +68,9 @@ def read_business(db, resource, company_id, query, resource_id=None):
         if query: raise CallerForbidden()
         row = db.execute(statement.where(model.id == resource_id)).scalar_one_or_none()
         if row is None: raise HTTPException(404, 'Resource unavailable in the active company')
+        if resource == 'sensors':
+            from app.services.sensor_write import sensor_document
+            return sensor_document(row)
         return schema.model_validate(row).model_dump(mode='json')
     allowed = {'page', 'page_size', 'search', 'company_id'}
     fields = {'equipments': ('site_id', 'status', 'criticality'), 'sites': (),

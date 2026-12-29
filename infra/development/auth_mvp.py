@@ -200,7 +200,8 @@ def bootstrap(config, args):
 
 def prepare_app(config, *, companies_update=False, invitations_storage=False, invitation_factory=None,
                 permissions_storage=False, permissions_management=False, p101_recipe=None, p101_recipe_sha256=None, platform_admin=False,
-                ingestion=False, ingestion_management=False):
+                ingestion=False, ingestion_management=False, sensors_write=False):
+    policy.require(type(sensors_write) is bool and (not sensors_write or permissions_storage))
     policy.require(type(ingestion) is bool)
     policy.require(type(ingestion_management) is bool and (not ingestion_management or ingestion))
     policy.require((p101_recipe is None) == (p101_recipe_sha256 is None))
@@ -244,6 +245,7 @@ def prepare_app(config, *, companies_update=False, invitations_storage=False, in
         from app.core.b2b_browser import BrowserAuthProfile
         from app.local_auth_runtime import install_local_professional
         install_local_professional(app, sql=sql, profile=BrowserAuthProfile(settings['origin'], guard),
+            **({'sensors_write': True} if sensors_write else {}),
             **({'ingestion': True} if ingestion else {}),
             **({'ingestion_management': True} if ingestion_management else {}),
             **({'platform_admin': True} if platform_admin else {}),

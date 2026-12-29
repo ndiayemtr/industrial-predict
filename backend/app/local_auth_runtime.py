@@ -31,7 +31,9 @@ from app.local_auth import LocalPasswordLogin
 
 def install_local_professional(app, *, sql, profile, build, locking='b2b', invitations=None,
                                provenance_verifier=None, permissions_management=False, platform_admin=False,
-                               ingestion=False, ingestion_management=False):
+                               ingestion=False, ingestion_management=False, sensors_write=False):
+    if type(sensors_write) is not bool or sensors_write and profile.origin != 'https://127.0.0.1:4443':
+        raise ValueError('EXPLICIT_DEV_SENSOR_WRITES_REQUIRED')
     if type(ingestion_management) is not bool or ingestion_management and not ingestion:
         raise ValueError('EXPLICIT_INGESTION_MANAGEMENT_REQUIRED')
     if type(ingestion) is not bool:
@@ -140,6 +142,20 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         app.state.ingestion_management_service = management
         app.include_router(create_ingestion_management_router(runtime=runtime,profile=profile,service=management))
 
+    if sensors_write:
+        from app.sensor_write_activation import qualify as qualify_sensor_writes
+        from app.services.sensor_write import SensorWriteService
+        from app.api.routes.sensor_write import create_sensor_write_router
+        def sensor_guard(candidate):
+            profile.check(candidate)
+            with candidate.engine.connect() as connection:
+                connection.exec_driver_sql('SET TRANSACTION READ ONLY')
+                qualify_sensor_writes(connection)
+        sensor_guard(sql)
+        sensor_service = SensorWriteService(runtime, sensor_guard)
+        app.state.sensor_write_service = sensor_service
+        app.include_router(create_sensor_write_router(runtime=runtime, profile=profile, service=sensor_service))
+
     # Specific AUTH/ADMIN routes must precede the generic resource/id matcher.
     app.include_router(create_professional_business_router(runtime=runtime, profile=profile))
 
@@ -169,14 +185,17 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
                           and re.fullmatch(r'/api/v1/companies/[1-9][0-9]*', path) is not None)
         alert_path = (request.method == 'GET' and re.fullmatch(r'/api/v1/alerts(?:/(?:indicators|[1-9][0-9]*))?', path) is not None
             or request.method == 'POST' and re.fullmatch(r'/api/v1/alerts/[1-9][0-9]*/acknowledgement', path) is not None)
-        if business and request.method != 'GET' and not company_update:
+        from app.api.routes.sensor_write import CAPABILITIES, write_path
+        sensor_command = sensors_write and write_path(request.method, path)
+        sensor_capabilities = sensors_write and request.method == 'GET' and path == CAPABILITIES
+        if business and request.method != 'GET' and not company_update and not sensor_command:
             return JSONResponse({'detail': 'READ_ONLY_WORKSPACE'}, status_code=403, headers=HEADERS)
         analytics_path = request.method == 'GET' and path == '/api/v1/analytics'
         ingestion_path = ingestion and (request.method == 'POST' and path == '/api/v1/ingestion/batches'
             or request.method == 'GET' and re.fullmatch(r'/api/v1/ingestion/batches/[0-9a-f-]{36}', path) is not None)
         ingestion_path = ingestion_path or ingestion_management and (request.method=='GET' and re.fullmatch(r'/api/v1/ingestion-management/(?:catalogue|sources(?:/[0-9a-f-]{36})?|batches(?:/[0-9a-f-]{36})?|measurements/[1-9][0-9]*/provenance)',path) is not None
             or request.method=='POST' and re.fullmatch(r'/api/v1/ingestion-management/(?:sources(?:/[0-9a-f-]{36}/(?:rotate|revoke))?|csv/(?:preview|confirm))',path) is not None)
-        if not ingestion_path and not analytics_path and not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
+        if not sensor_capabilities and not ingestion_path and not analytics_path and not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)
         response = await call_next(request)
         response.headers.update(HEADERS)
