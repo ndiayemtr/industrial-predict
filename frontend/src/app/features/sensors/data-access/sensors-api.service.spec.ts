@@ -44,7 +44,7 @@ describe('SensorsApiService', () => {
 
   it('defines the exact read, write, query and pagination contracts', () => {
     expectTypeOf<keyof SensorRead>().toEqualTypeOf<'id' | 'name' | 'code' | 'sensor_type' | 'unit'
-      | 'description' | 'status' | 'equipment_id' | 'created_at' | 'updated_at'>();
+      | 'description' | 'status' | 'equipment_id' | 'created_at' | 'updated_at' | 'write_version'>();
     expectTypeOf<SensorStatus>().toEqualTypeOf<'active' | 'inactive'>();
     expectTypeOf<SensorRead['description']>().toEqualTypeOf<string | null>();
     expectTypeOf<SensorRead['created_at']>().toEqualTypeOf<string>();

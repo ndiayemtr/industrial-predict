@@ -1,4 +1,4 @@
-<app-page-header [writeActions]="true" [title]="'Détail capteur'" description="Informations du capteur industriel en lecture seule.">
+<app-page-header [writeActions]="true" [readActions]="writeAccess.canUpdate()" [title]="'Détail capteur'" description="Informations du capteur industriel en lecture seule.">
   <a class="sensor-back" routerLink="/sensors" [queryParams]="listQuery()">Retour à la liste des capteurs</a>
   @if (measurementsQuery(); as query) {
     <a class="sensor-measurements" routerLink="/measurements" [queryParams]="query">Voir les mesures</a>
@@ -7,14 +7,14 @@
   @if (loaded.status === 'success') {
     @if (auth.localEnabled()) {
       @if (canPreviewForm()) {
-        <a class="sensor-edit" [routerLink]="['/sensors', loaded.data.id, 'edit']" [queryParams]="previewQuery()" aria-describedby="sensor-form-access">Modifier</a>
+        <a class="sensor-edit" [routerLink]="['/sensors', loaded.data.id, 'edit']" [queryParams]="previewQuery()" [attr.aria-describedby]="writeAccess.canUpdate() ? null : 'sensor-form-access'">Modifier</a>
       }
     } @else {
     <a data-write-action class="sensor-edit" [routerLink]="['/sensors', loaded.data.id, 'edit']" [queryParams]="listQuery()">Modifier</a>
     }
   }
 </app-page-header>
-@if (auth.localEnabled()) {
+@if (auth.localEnabled() && !writeAccess.canUpdate()) {
   <p id="sensor-form-access" role="note">Les écritures capteurs sont interdites dans ce profil DEV.
     @if (canPreviewForm()) { Le formulaire réel permet une vérification locale sans enregistrement ni envoi au serveur. }
     @else { L’accès au formulaire nécessite une session active et les permissions de lecture des entreprises et des actifs pour cette entreprise. }

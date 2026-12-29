@@ -65,6 +65,7 @@ export interface ProfessionalAuthBackend {
   invitation?(sessionToken: string, companyId: number, operation: import('./company-invitations.model').InvitationOperation,
     data?: Record<string, unknown>): Observable<unknown>;
   readBusiness?(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>>;
+  writeSensor?(sessionToken: string, companyId: number, method: 'POST' | 'PATCH', path: string, body: unknown, version?: string): Observable<HttpResponse<unknown>>;
   ingestionManagement?(sessionToken:string,companyId:number,method:'GET'|'POST',path:string,body?:unknown):Observable<unknown>;
   acknowledgeAlert?(sessionToken: string, companyId: number, alertId: number): Observable<unknown>;
   analyzeP101?(sessionToken: string, equipmentId: number,

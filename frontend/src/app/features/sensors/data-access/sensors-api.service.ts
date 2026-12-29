@@ -44,11 +44,13 @@ export class SensorsApiService {
     });
   }
 
-  patch(id: number, body: SensorPatch): Observable<SensorRead> {
+  patch(id: number, body: SensorPatch, version?: string): Observable<SensorRead> {
     return defer(() => {
       this.requireId(id);
       // Difference calculation belongs to the future editor, not the transport.
-      return this.http.patch<SensorRead>(`${API_PREFIX}/sensors/${id}`, this.editableBody(body));
+      return this.http.patch<SensorRead>(`${API_PREFIX}/sensors/${id}`, this.editableBody(body), {
+        headers: version ? { 'If-Match': version } : {},
+      });
     });
   }
 

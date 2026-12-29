@@ -13,6 +13,7 @@ export interface SensorRead {
   equipment_id: number;
   created_at: string;
   updated_at: string;
+  write_version?: string;
 }
 
 export type SensorPage = Page<SensorRead>;

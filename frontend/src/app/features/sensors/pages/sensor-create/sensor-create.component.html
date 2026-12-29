@@ -1,5 +1,9 @@
 <app-page-header title="Nouveau capteur industriel" description="Créer un capteur et vérifier son rattachement à un équipement." />
-@if (previewMode()) { <p role="note">Les écritures capteurs sont interdites dans ce profil DEV. Vous pouvez vérifier le formulaire réel sans créer de capteur.</p> }
+@if (previewMode()) { <p role="note">Mode de vérification sans enregistrement : vous pouvez vérifier le formulaire réel sans créer de capteur ni envoyer de données au serveur.</p> }
+@if (canEnableRecording()) {
+  <p role="note">Votre compte est habilité à créer des capteurs. Cette adresse impose le mode sans enregistrement.</p>
+  <button nbButton status="primary" size="small" type="button" (click)="enableRecording()" [disabled]="locked()">Passer à l’enregistrement</button>
+}
 <section class="creation" aria-label="Nouveau capteur industriel" [attr.aria-busy]="state() === 'saving'">
   @if (contextNotice()) { <p class="context-notice" role="status">{{ contextNotice() }}</p> }
   @if (state() === 'saving') { <app-loading-state message="Enregistrement du capteur en cours…" /> }

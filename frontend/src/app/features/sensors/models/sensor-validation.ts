@@ -20,6 +20,7 @@ export function sensorValidationMessage(field: string, type: unknown): string {
 
 export function sensorWriteConflict(code: unknown): { message: string; field?: 'code' | 'equipment_id' } | null {
   switch (code) {
+    case 'SENSOR_STALE_VERSION': return { message: 'Ce capteur a été modifié depuis son chargement. Vos saisies sont conservées. Rechargez sa fiche avant de reprendre la modification.' };
     case 'SENSOR_CODE_CONFLICT': return { field: 'code', message: 'Ce code de capteur est déjà utilisé. Choisissez un autre code.' };
     case 'SENSOR_EQUIPMENT_UNAVAILABLE': return { field: 'equipment_id', message: 'L’équipement demandé est indisponible. Vérifiez le rattachement.' };
     case 'SENSOR_CONCURRENT_WRITE': return { message: 'Un conflit de modification est survenu. Actualisez la fiche avant de réessayer.' };

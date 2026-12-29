@@ -285,6 +285,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   readBusiness(sessionToken: string, companyId: number, path: string): Observable<HttpResponse<unknown>> {
     if (!Number.isSafeInteger(companyId) || companyId <= 0
       || (!/^\/api\/v1\/(companies|sites|equipments|sensors|measurements|maintenance|dashboard|equipment-monitoring|predictive-insights)(\/[1-9]\d*)?(\?[^#]*)?$/.test(path)
+        && path !== '/api/v1/sensors/write-capabilities'
         && !/^\/api\/v1\/analytics(?:\?[^#]*)?$/.test(path)
         && !/^\/api\/v1\/alerts(?:\/(?:[1-9]\d*|indicators))?(?:\?[^#]*)?$/.test(path)
         && !/^\/api\/v1\/equipments\/[1-9]\d*\/predictions(?:\?[^#]*)?$/.test(path))) {
@@ -436,9 +437,28 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
     })), true);
   }
 
+  writeSensor(sessionToken: string, companyId: number, method: 'POST' | 'PATCH', path: string, body: unknown, version?: string): Observable<HttpResponse<unknown>> {
+    if (!Number.isSafeInteger(companyId) || companyId < 1
+      || !(method === 'POST' && path === '/api/v1/sensors' || method === 'PATCH' && /^\/api\/v1\/sensors\/[1-9]\d*$/.test(path))) {
+      return throwError(() => this.failure(403));
+    }
+    return this.request(sessionToken, path, (url, headers) => this.http.request<unknown>(method, url, {
+      body, headers: version ? headers.set('X-Company-ID', String(companyId)).set('If-Match', version) : headers.set('X-Company-ID', String(companyId)),
+      observe: 'response', credentials: 'omit', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+      referrer: new URL(url).origin + '/', referrerPolicy: 'same-origin', transferCache: false,
+    }).pipe(map(response => {
+      this.response(response, url, method === 'POST' ? 201 : 200);
+      if (response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'
+        || !authJsonRecord(response.body) || typeof response.body['write_version'] !== 'string'
+        || !/^[a-f0-9]{64}$/.test(response.body['write_version'])) throw new TypeError('Confirmation Sensors invalide.');
+      if (method === 'PATCH' && response.body['id'] !== Number(path.split('/').pop())) throw new TypeError('Capteur confirmé incohérent.');
+      return response;
+    })), true, true, false, false, true);
+  }
+
   private request<T>(sessionToken: string, path: string,
       operation: (url: string, headers: HttpHeaders) => Observable<T>, businessRead = false, optionalFeature = false,
-      permissionAdministration = false, ingestion = false): Observable<T> {
+      permissionAdministration = false, ingestion = false, sensors = false): Observable<T> {
     return defer(() => {
       const config = this.configuration();
       if (!this.ready() || !config) return throwError(() => this.failure(503));
@@ -451,6 +471,20 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
         if (!optionalFeature && status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.
+        if (sensors) {
+          const source = error instanceof HttpErrorResponse ? error.error : null;
+          const codes = ['SENSOR_CODE_CONFLICT','SENSOR_EQUIPMENT_UNAVAILABLE','SENSOR_CONCURRENT_WRITE',
+            'SENSOR_CONSTRAINT_CONFLICT','SENSOR_STALE_VERSION','SENSOR_VERSION_REQUIRED','SENSOR_NOT_FOUND','SENSOR_WRITE_UNCONFIRMED'];
+          const fields = ['name','code','description','status','equipment_id','sensor_type','unit'];
+          const types = ['sensor_blank','sensor_null_not_allowed','missing','string_too_short','string_too_long','string_type','int_type','enum'];
+          const detail = status === 422 && Array.isArray(source?.detail) ? source.detail
+            .filter((item: {loc?: unknown[]; type?: unknown}) => Array.isArray(item?.loc) && item.loc.length === 2
+              && item.loc[0] === 'body' && fields.includes(String(item.loc[1])) && types.includes(String(item.type)))
+            .map((item: {loc: unknown[]; type: unknown}) => ({loc: item.loc, type: item.type}))
+            : { code: codes.includes(source?.detail?.code) ? source.detail.code : undefined };
+          return throwError(() => new HttpErrorResponse({ status: [0,401,403,404,409,422,428,503].includes(status) ? status : 503,
+            statusText: 'SENSOR_WRITE_REFUSED', error: { detail } }));
+        }
         if (ingestion) return throwError(() => new HttpErrorResponse({
           status: [0,401,403,404,408,409,413,415,422,429,503].includes(status) ? status : 503,
           statusText: 'INGESTION_REQUEST_FAILED',

@@ -17,6 +17,7 @@ import { SensorsQuery } from '../../models/sensors-state.model';
 import { SensorsListFacade } from '../../sensors-list.facade';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 import { canPreviewSensorForm } from '../../models/sensor-form-preview';
+import { SensorWriteAccessService } from '../../data-access/sensor-write-access.service';
 
 type Catalog<T> = Page<T> & { scope: number | null; status: 'idle' | 'loading' | 'ready' | 'error'; requestedPage: number; retryable: boolean };
 type CatalogRequest = { scope: number | null; page: number } | null;
@@ -35,6 +36,7 @@ const same = (a: Readonly<SensorsQuery> | null, b: SensorsQuery) => a !== null &
 })
 export class SensorsListComponent {
   readonly auth = inject(ProfessionalAuthService);
+  readonly writeAccess = inject(SensorWriteAccessService);
   readonly canPreviewForm = computed(() => canPreviewSensorForm(this.auth));
   readonly facade = inject(SensorsListFacade);
   private readonly references = inject(ReferenceDataApiService);
@@ -182,7 +184,6 @@ export class SensorsListComponent {
       result['equipment_id'] = this.facade.equipment()!.id;
     }
     if (this.auth.localEnabled()) {
-      result['preview'] = '1';
       result['company_id'] = this.auth.activeCompany()?.companyId;
     }
     return result;

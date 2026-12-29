@@ -20,6 +20,10 @@ export const professionalBusinessInterceptor: HttpInterceptorFn = (request, next
   // Resolve auth only for business requests, avoiding circular admission DI.
   const auth = inject(ProfessionalAuthService);
   if (!auth.localEnabled()) return next(request);
+  if (!url.search && (request.method === 'POST' && url.pathname === '/api/v1/sensors'
+    || request.method === 'PATCH' && /^\/api\/v1\/sensors\/[1-9]\d*$/.test(url.pathname))) {
+    return auth.writeSensor(request.method as 'POST' | 'PATCH', url.pathname, request.body, request.headers.get('If-Match') ?? undefined);
+  }
   if (request.method === 'PATCH' && /^\/api\/v1\/companies\/[1-9]\d*$/.test(url.pathname) && !url.search) {
     return auth.updateCompany(Number(url.pathname.split('/').pop()), request.body);
   }

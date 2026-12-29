@@ -1,5 +1,9 @@
 <app-page-header title="Modifier le capteur" description="Modifier le nom, le code, le statut ou la description du capteur." />
-@if (previewMode()) { <p role="note">Les écritures capteurs sont interdites dans ce profil DEV. Vous pouvez vérifier le formulaire réel sans modifier le capteur.</p> }
+@if (previewMode()) { <p role="note">Mode de vérification sans enregistrement : vous pouvez vérifier le formulaire réel sans modifier le capteur ni envoyer de données au serveur.</p> }
+@if (canEnableRecording()) {
+  <p role="note">Votre compte est habilité à modifier des capteurs. Cette adresse impose le mode sans enregistrement.</p>
+  <button nbButton status="primary" size="small" type="button" (click)="enableRecording()" [disabled]="state() === 'saving' || state() === 'success' || uncertain()">Passer à l’enregistrement</button>
+}
 <section class="edition" aria-label="Modification du capteur industriel" [attr.aria-busy]="state() === 'loading' || state() === 'saving'">
   @if (state() === 'loading') { <app-loading-state message="Chargement du capteur…" /> }
   @if (state() === 'load-error') {

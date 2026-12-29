@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { NbToastrService } from '@nebular/theme';
+import { NbButtonModule, NbToastrService } from '@nebular/theme';
 import { SensorRead } from '../../models/sensor.model';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { LoadingStateComponent } from '../../../../shared/components/loading-state/loading-state.component';
@@ -13,6 +13,7 @@ import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorCreate } from '../../models/sensor-write.model';
 import { sensorValidationMessage, sensorWriteConflict } from '../../models/sensor-validation';
 import { SensorCreateReferencesFacade } from './sensor-create-references.facade';
+import { SensorWriteAccessService } from '../../data-access/sensor-write-access.service';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 function positive(raw: string | null, fallback?: number, max = Number.MAX_SAFE_INTEGER): number | undefined {
@@ -21,12 +22,19 @@ function positive(raw: string | null, fallback?: number, max = Number.MAX_SAFE_I
 
 @Component({
   selector: 'app-sensor-create', standalone: true,
-  imports: [SensorFormComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [NbButtonModule, SensorFormComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
   providers: [SensorCreateReferencesFacade], templateUrl: './sensor-create.component.html',
   styleUrl: './sensor-create.component.scss', changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorCreateComponent {
-  readonly previewMode = inject(ProfessionalAuthService).localEnabled;
+  private readonly auth = inject(ProfessionalAuthService);
+  private readonly writeAccess = inject(SensorWriteAccessService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly liveParams = toSignal(this.route.queryParamMap, { requireSync: true });
+  readonly previewMode = computed(() => this.auth.localEnabled() && (!this.writeAccess.canCreate()
+    || this.liveParams().get('preview') === '1'));
+  readonly canEnableRecording = computed(() => this.auth.localEnabled() && this.writeAccess.canCreate()
+    && this.liveParams().get('preview') === '1');
   readonly references = inject(SensorCreateReferencesFacade);
   private readonly api = inject(SensorsApiService);
   private readonly router = inject(Router);
@@ -84,6 +92,11 @@ export class SensorCreateComponent {
   clearFieldErrors(): void { this.fieldErrors.set({}); }
   acknowledgeVerification(): void { if (this.state() === 'error') this.uncertain.set(false); }
   cancel(): void { void this.router.navigate(['/sensors'], { queryParams: this.listQuery() }); }
+
+  enableRecording(): void {
+    if (!this.canEnableRecording() || this.locked()) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { preview: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   save(body: SensorCreate): void {
     if (this.previewMode()) return;

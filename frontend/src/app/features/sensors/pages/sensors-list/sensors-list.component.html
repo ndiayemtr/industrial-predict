@@ -1,7 +1,7 @@
-<app-page-header [writeActions]="true" title="Capteurs" description="Consultez les capteurs d’un équipement et affinez votre recherche.">
+<app-page-header [writeActions]="true" [readActions]="writeAccess.canCreate()" title="Capteurs" description="Consultez les capteurs d’un équipement et affinez votre recherche.">
   @if (auth.localEnabled()) {
     @if (canPreviewForm()) {
-      <a class="new-sensor" routerLink="/sensors/new" [queryParams]="newQuery()" aria-describedby="sensor-form-access">
+      <a class="new-sensor" routerLink="/sensors/new" [queryParams]="newQuery()" [attr.aria-describedby]="writeAccess.canCreate() ? null : 'sensor-form-access'">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
           <path d="M12 5v14 M5 12h14" />
         </svg>
@@ -17,7 +17,7 @@
   </a>
   }
 </app-page-header>
-@if (auth.localEnabled()) {
+@if (auth.localEnabled() && !writeAccess.canCreate()) {
   <p id="sensor-form-access" role="note">Les écritures capteurs sont interdites dans ce profil DEV.
     @if (canPreviewForm()) { Le formulaire réel est accessible pour vérifier la saisie sans enregistrement ni envoi au serveur. }
     @else { La vérification du formulaire nécessite une session active et les permissions de lecture des entreprises et des actifs pour cette entreprise. }

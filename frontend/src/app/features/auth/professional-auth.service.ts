@@ -491,6 +491,27 @@ export class ProfessionalAuthService {
     });
   }
 
+  writeSensor(method: 'POST' | 'PATCH', path: string, body: unknown, version?: string): Observable<HttpResponse<unknown>> {
+    return defer(() => {
+      const company = this.activeCompany(), token = this.token;
+      const generation = this.generation, context = this.companyGeneration;
+      if (!this.localEnabled() || !this.authenticated() || !this.backendReady() || !company || !token
+        || Date.now() >= this.expiresAt || !company.permissions.includes('assets:read') || !this.backend?.writeSensor) {
+        return throwError(() => new HttpErrorResponse({ status: 403 }));
+      }
+      return this.backend.writeSensor(token, company.companyId, method, path, body, version).pipe(map(response => {
+        if (generation !== this.generation || context !== this.companyGeneration
+          || this.activeCompany()?.companyId !== company.companyId || Date.now() >= this.expiresAt) {
+          throw new HttpErrorResponse({ status: 503 }); // A dispatched write may already have committed.
+        }
+        return response;
+      }), catchError(error => {
+        if (error instanceof HttpErrorResponse && error.status === 401 && generation === this.generation) this.fail({status:'expired'});
+        return throwError(() => error);
+      }));
+    });
+  }
+
   readBusiness(path: string): Observable<HttpResponse<unknown>> {
     return defer(() => {
       const company = this.activeCompany();

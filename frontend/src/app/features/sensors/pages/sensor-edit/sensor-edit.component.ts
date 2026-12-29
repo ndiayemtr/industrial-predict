@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { NbToastrService } from '@nebular/theme';
+import { NbButtonModule, NbToastrService } from '@nebular/theme';
 import { EMPTY, Subject, catchError, distinctUntilChanged, map, startWith, switchMap, takeUntil, tap } from 'rxjs';
 import { ReferenceDataApiService } from '../../../../core/api/reference-data-api.service';
 import { CompanyRead, EquipmentRead, SiteRead } from '../../../../core/models/reference-data.model';
@@ -16,6 +16,7 @@ import { SensorFormComponent, SensorFieldErrors } from '../../components/sensor-
 import { SensorsApiService } from '../../data-access/sensors-api.service';
 import { SensorRead } from '../../models/sensor.model';
 import { sensorValidationMessage, sensorWriteConflict } from '../../models/sensor-validation';
+import { SensorWriteAccessService } from '../../data-access/sensor-write-access.service';
 import { ProfessionalAuthService } from '../../../auth/professional-auth.service';
 
 function positive(raw: string | null, fallback?: number, maximum = Number.MAX_SAFE_INTEGER): number | undefined {
@@ -25,12 +26,17 @@ type ReadError = { title: string; message: string; retryable: boolean };
 
 @Component({
   selector: 'app-sensor-edit', standalone: true,
-  imports: [SensorFormComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
+  imports: [NbButtonModule, SensorFormComponent, RouterLink, PageHeaderComponent, LoadingStateComponent, ErrorStateComponent],
   templateUrl: './sensor-edit.component.html', styleUrl: './sensor-edit.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SensorEditComponent {
-  readonly previewMode = inject(ProfessionalAuthService).localEnabled;
+  private readonly auth = inject(ProfessionalAuthService);
+  private readonly writeAccess = inject(SensorWriteAccessService);
+  readonly previewMode = computed(() => this.auth.localEnabled() && (!this.writeAccess.canUpdate()
+    || this.params().get('preview') === '1'));
+  readonly canEnableRecording = computed(() => this.auth.localEnabled() && this.writeAccess.canUpdate()
+    && this.params().get('preview') === '1');
   private readonly api = inject(SensorsApiService);
   private readonly references = inject(ReferenceDataApiService);
   private readonly router = inject(Router);
@@ -117,6 +123,11 @@ export class SensorEditComponent {
   acknowledgeVerification(): void { if (this.state() === 'error') this.uncertain.set(false); }
   cancel(): void { void this.router.navigate(this.original() ? ['/sensors', this.original()!.id] : ['/sensors'], { queryParams: this.listQuery() }); }
 
+  enableRecording(): void {
+    if (!this.canEnableRecording() || this.state() === 'saving' || this.state() === 'success' || this.uncertain()) return;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { preview: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
   save(): void {
     if (this.previewMode()) return;
     const original = this.original(), editor = this.editor();
@@ -127,7 +138,7 @@ export class SensorEditComponent {
     if (editor.form.invalid) return;
     this.state.set('saving'); this.message.set(''); this.notice.set(''); this.fieldErrors.set({});
     const generation = this.generation;
-    this.api.patch(original.id, patch).pipe(takeUntil(this.routeChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.patch(original.id, patch, original.write_version).pipe(takeUntil(this.routeChanged), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
         if (result.id !== original.id || result.equipment_id !== original.equipment_id || result.sensor_type !== original.sensor_type || result.unit !== original.unit) {
           this.saveError(new HttpErrorResponse({ status: 502 })); return;
@@ -170,6 +181,7 @@ export class SensorEditComponent {
     }
     this.fieldErrors.set(fields); this.uncertain.set(status === 0 || status >= 500);
     this.message.set(status === 404 ? 'Ce capteur n’existe plus ou n’est plus disponible. Vos saisies sont conservées ; aucune recréation automatique.'
+      : status === 428 ? 'La version du capteur est indisponible. Rechargez la fiche avant de reprendre votre saisie.'
       : status === 409 ? conflict?.message ?? 'Le serveur signale un conflit. La cause exacte n’est pas précisée. Vos saisies sont conservées.'
       : status === 422 ? 'Le serveur a refusé les données. Vérifiez les champs signalés ; une autre contrainte peut aussi être en cause.'
       : this.uncertain() ? 'La modification n’a pas pu être confirmée. Le capteur peut avoir été modifié. Vérifiez la fiche avant toute nouvelle soumission.'
