@@ -468,6 +468,10 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
       const headers = new HttpHeaders({ Authorization: 'Bearer ' + sessionToken, Accept: 'application/json' });
       return operation(url, headers).pipe(timeout(8_000), catchError(error => {
         const status = error instanceof HttpErrorResponse ? error.status : 503;
+        if (businessRead && /^\/api\/v1\/measurements(?:\/[1-9]\d*)?(?:\?[^#]*)?$/.test(path)
+          && status === 503 && error instanceof HttpErrorResponse && error.error?.detail?.code === 'MEASUREMENT_VALUE_UNAVAILABLE') {
+          return throwError(() => new HttpErrorResponse({status:503,error:{detail:{code:'MEASUREMENT_VALUE_UNAVAILABLE'}}}));
+        }
         if (!optionalFeature && status !== 401 && status !== 403 && !(businessRead && [400, 404, 409, 422].includes(status))) this.current.set('unavailable');
         // Do not retain/forward response bodies, headers or diagnostics that
         // could reflect a token, nor redirect URLs chosen by another service.

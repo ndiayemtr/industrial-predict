@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { MeasurementNumericReadError } from '../../utils/measurement-number';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
@@ -123,6 +124,7 @@ export class MeasurementDetailComponent {
     return { status: 'error', retryable: status === 0 || status >= 500,
       title: scope ? `${names[scope]} indisponible` : status === 404 ? 'Mesure introuvable (404)' : 'Chargement impossible',
       message: error instanceof ReferenceLinkError ? error.message
+        : error instanceof MeasurementNumericReadError ? error.message
         : error instanceof TypeError ? 'La réponse contient des données de mesure invalides. Aucune valeur de remplacement n’est affichée.'
         : status === 404 ? scope ? 'Cette référence réelle n’existe pas ou n’est plus disponible. La mesure reste affichée.' : 'Cette mesure n’existe pas ou n’est plus disponible. Revenez à la liste.'
         : status === 401 || status === 403 ? 'L’accès aux données demandées a été refusé.'

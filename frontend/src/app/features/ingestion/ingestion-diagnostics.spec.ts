@@ -1,6 +1,11 @@
 import { diagnosticMessage, diagnosticField, safeIngestionDetail } from './ingestion-diagnostics';
 
 describe('Confidential ingestion diagnostics', () => {
+  it('explains numeric CSV refusals in French without changing wire codes',()=>{
+    expect(diagnosticMessage('CSV_NUMBER_FORMAT','value')).toContain('NaN');
+    expect(diagnosticMessage('CSV_CANONICAL_INVALID','value')).toContain('double précision');
+    expect(diagnosticMessage('CSV_CANONICAL_INVALID','observed_at')).not.toContain('perte de précision entière');
+  });
   it('translates known codes and fields without changing backend keys', () => {
     expect(diagnosticField('sensor_ref')).toBe('Référence du capteur');
     expect(diagnosticField('observed_at')).toBe('Date d’observation');

@@ -7,7 +7,7 @@ export const ingestionMessages: Readonly<Record<string, string>> = {
   CSV_HEADERS_INVALID: 'Les colonnes sont absentes, répétées ou incompatibles avec le profil choisi.',
   CSV_STRUCTURE_INVALID: 'La structure CSV est invalide. Vérifiez les séparateurs et les guillemets.',
   CSV_STRUCTURE_OR_FIELD_LIMIT: 'Le nombre de colonnes est incorrect ou un champ est trop long.',
-  CSV_NUMBER_FORMAT: 'La valeur doit être un nombre utilisant le séparateur décimal du profil choisi.',
+  CSV_NUMBER_FORMAT: 'Utilisez un nombre avec le séparateur décimal du profil choisi. NaN, Infinity, -Infinity et les booléens sont interdits.',
   CSV_CANONICAL_INVALID: 'La donnée ne respecte pas le format attendu pour ce champ. Vérifiez la date avec fuseau, le nombre, l’unité ou la qualité.',
   CSV_RESERVED_EVENT_NAMESPACE: 'Cet identifiant utilise un préfixe réservé. Choisissez un autre identifiant ou laissez la cellule vide.',
   CSV_EMPTY: 'Le fichier ne contient aucune ligne de mesure.',
@@ -53,8 +53,10 @@ export const ingestionFields: Readonly<Record<string, string>> = {
 };
 export const knownIngestionCode = (value: unknown): value is string =>
   typeof value === 'string' && Object.hasOwn(ingestionMessages, value);
-export const diagnosticMessage = (code: string) =>
-  ingestionMessages[code] ?? 'La donnée ou l’opération est non conforme. Vérifiez le fichier et le contexte autorisé.';
+export const diagnosticMessage = (code: string, field?: string) =>
+  field === 'value' && code === 'CSV_CANONICAL_INVALID'
+    ? 'Valeur numérique invalide : utilisez un nombre fini représentable en double précision, sans booléen ni perte de précision entière.'
+    : ingestionMessages[code] ?? 'La donnée ou l’opération est non conforme. Vérifiez le fichier et le contexte autorisé.';
 export const diagnosticField = (field: string) => ingestionFields[field] ?? 'Donnée';
 export const conflictCode = (code: string) =>
   ['INGESTION_EVENT_CONFLICT', 'INGESTION_SENSOR_INSTANT_CONFLICT', 'INGESTION_BATCH_KEY_CONFLICT'].includes(code);

@@ -23,6 +23,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { measurementQualityLabels } from '../measurements/utils/measurement-display';
 import { diagnosticMessage, diagnosticField, conflictCode, knownIngestionCode } from './ingestion-diagnostics';
 import { formatMeasurementValue } from '../measurements/utils/measurement-display';
+import { MeasurementNumericReadError } from '../measurements/utils/measurement-number';
 
 export interface CsvPreview {
   company_id: number;
@@ -85,7 +86,7 @@ export class CsvImportComponent {
   readonly error = signal('');
   readonly errorCode = signal('');
   readonly correlationId = signal('');
-  diagnosticMessage(code: string) { return diagnosticMessage(code); }
+  diagnosticMessage(code: string, field?: string) { return diagnosticMessage(code, field); }
   diagnosticField(field: string) { return diagnosticField(field); }
   conflictCode(code: string) { return conflictCode(code); }
   readonly qualityLabels: Readonly<Record<string, string>> = measurementQualityLabels();
@@ -291,7 +292,8 @@ export class CsvImportComponent {
     this.errorCode.set(code);
     this.correlationId.set(e.error?.correlation_id ?? '');
     this.error.set(
-      code && ![401, 403, 404].includes(e.status ?? 0) ? diagnosticMessage(code) : e.status === 403
+      e instanceof MeasurementNumericReadError ? e.message
+      : code && ![401, 403, 404].includes(e.status ?? 0) ? diagnosticMessage(code) : e.status === 403
         ? 'Accès refusé : permissions ou périmètre non autorisés.'
         : e.status === 404
           ? 'Source indisponible dans votre contexte autorisé. Actualisez la liste des sources.'

@@ -36,6 +36,13 @@ describe('ING professional private transport', () => {
     TestBed.tick();
   });
   afterEach(() => http.verify());
+  it('retains only the whitelisted Measurements read error code',async()=>{
+    const pending=firstValueFrom(adapter.readBusiness(session,2,'/api/v1/measurements/9')).catch(e=>e as HttpErrorResponse);
+    http.expectOne(origin+'/api/v1/measurements/9').flush({detail:{code:'MEASUREMENT_VALUE_UNAVAILABLE',message:'PRIVATE SQL',value:'PRIVATE INPUT'}},{status:503,statusText:'Unavailable'});
+    const error=await pending as HttpErrorResponse;
+    expect(error.status).toBe(503);expect(error.error).toEqual({detail:{code:'MEASUREMENT_VALUE_UNAVAILABLE'}});
+    expect(adapter.ready()).toBe(true);http.expectNone(()=>true);
+  });
   it('allows dedicated CSV POST with the professional private transport', async () => {
     const path = '/api/v1/ingestion-management/csv/preview';
     const pending = firstValueFrom(

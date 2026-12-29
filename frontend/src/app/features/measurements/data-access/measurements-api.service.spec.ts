@@ -20,6 +20,15 @@ describe('MeasurementsApiService read-only contract', () => {
   });
   afterEach(() => { http.expectNone(req => req.method !== 'GET'); http.verify(); });
   const listRequest = () => http.expectOne(req => req.url === '/api/v1/measurements');
+  it('translates a safe server numeric-unavailable code without producing zero or retrying',()=>{
+    let error: unknown;
+    api.getById(12).subscribe({error:value=>error=value});
+    http.expectOne('/api/v1/measurements/12').flush({detail:{code:'MEASUREMENT_VALUE_UNAVAILABLE',message:'PRIVATE SQL'}},{status:503,statusText:'Unavailable'});
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toContain('nombre fini');
+    expect((error as Error).message).not.toContain('PRIVATE');
+    http.expectNone(()=>true);
+  });
   function localError(query: unknown): void {
     let error: unknown;
     expect(() => api.list(query as MeasurementPageQuery).subscribe({ error: value => error = value })).not.toThrow();

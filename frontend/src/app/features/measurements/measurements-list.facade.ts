@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { MeasurementNumericReadError } from './utils/measurement-number';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, Subject, catchError, of, switchMap, tap, throwError } from 'rxjs';
@@ -101,7 +102,8 @@ export class MeasurementsListFacade {
     }), catchError((error: unknown) => {
       const status = error instanceof HttpErrorResponse ? error.status : -1;
       this.current.set({ status: 'error', retryable: status === 0 || status >= 500,
-        message: error instanceof TypeError ? 'La réponse contient des données de mesure invalides ou d’un autre capteur.'
+        message: error instanceof MeasurementNumericReadError ? error.message
+          : error instanceof TypeError ? 'La réponse contient des données de mesure invalides ou d’un autre capteur.'
           : status === 400 ? 'Période invalide : le début doit être strictement antérieur à la fin (début inclus, fin exclue).'
           : status === 422 ? 'Date ou filtre invalide : utilisez une date réelle avec Z ou un offset explicite et au plus 6 décimales. Vérifiez aussi les filtres et la pagination.'
           : status === 404 ? 'Le capteur ou les mesures ne sont plus disponibles.'

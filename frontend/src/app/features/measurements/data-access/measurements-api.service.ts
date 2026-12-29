@@ -1,6 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { defer, map, Observable } from 'rxjs';
+import { catchError, defer, map, Observable, throwError } from 'rxjs';
+import { isMeasurementNumber, MeasurementNumericReadError } from '../utils/measurement-number';
 import { API_PREFIX } from '../../../core/http/api-config';
 import { measurementInstant, validateMeasurementPeriod } from '../utils/measurement-time';
 import { MeasurementPageQuery } from '../models/measurement-page-query.model';
@@ -34,7 +35,7 @@ export class MeasurementsApiService {
           if (item.sensor_id !== sensorId) throw new TypeError('Measurement belongs to another sensor.');
         }
         return page;
-      }));
+      }), catchError(error => this.readFailure(error)));
     });
   }
 
@@ -45,7 +46,7 @@ export class MeasurementsApiService {
         this.measurement(item);
         if (item.id !== id) throw new TypeError('Measurement response does not match the requested id.');
         return item;
-      }));
+      }), catchError(error => this.readFailure(error)));
     });
   }
 
@@ -63,8 +64,11 @@ export class MeasurementsApiService {
     if (!item || typeof item !== 'object') throw new TypeError('Invalid Measurement response.');
     this.integer(item.id, 1); this.integer(item.sensor_id, 1);
     measurementInstant(item.timestamp); this.quality(item.quality);
-    if (typeof item.value !== 'number' || !Number.isFinite(item.value)) {
-      throw new TypeError('Measurement value must be a finite number; no coercion is applied.');
-    }
+    if (!isMeasurementNumber(item.value)) throw new MeasurementNumericReadError();
+  }
+
+  private readFailure(error: unknown): Observable<never> {
+    return throwError(() => error instanceof HttpErrorResponse && error.status === 503
+      && error.error?.detail?.code === 'MEASUREMENT_VALUE_UNAVAILABLE' ? new MeasurementNumericReadError() : error);
   }
 }

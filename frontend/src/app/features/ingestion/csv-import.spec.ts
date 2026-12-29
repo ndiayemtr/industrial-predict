@@ -6,6 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { CsvImportComponent, CsvPreview } from './csv-import.component';
 import { IngestionApiService, Source } from './ingestion-api.service';
 import { ProfessionalAuthService } from '../auth/professional-auth.service';
+import { MeasurementNumericReadError } from '../measurements/utils/measurement-number';
 const source: Source = {
   id: '00000000-0000-0000-0000-000000000001',
   company_id: 2,
@@ -112,6 +113,14 @@ describe('CSV integrated file preview and atomic confirmation UI', () => {
     expect(f.nativeElement.textContent).toContain('Température test');
     c.confirm();
     expect(api.csv).toHaveBeenCalledTimes(1);
+  });
+  it('retains the selected CSV and its bytes after a numeric refusal, with no confirmation',async()=>{
+    await choose();const previous=c.body();
+    api.csv.mockReturnValue(throwError(()=>new MeasurementNumericReadError()));
+    c.analyze();f.detectChanges();
+    expect(c.filename()).toBe('synthetic.csv');expect(c.body()).toEqual(previous);
+    expect(c.error()).toContain('nombre fini');expect(c.result()).toBeNull();expect(c.preview()).toBeNull();
+    expect(api.csv).toHaveBeenCalledTimes(1);expect(api.csv).not.toHaveBeenCalledWith('confirm',expect.anything());
   });
   it('requires explicit confirmation and prevents concurrent submissions', async () => {
     await choose();

@@ -270,7 +270,7 @@
                   <td>
                     <span class="diagnostic-label" [class.conflict]="conflictCode(e.code)">
                       <app-icon [name]="conflictCode(e.code) ? 'lock' : 'alerts'" />
-                      {{ diagnosticMessage(e.code) }}
+              {{ diagnosticMessage(e.code, e.field) }}
                     </span>
                     <small
                       >Code : <code>{{ e.code }}</code></small
