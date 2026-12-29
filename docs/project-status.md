@@ -1,5 +1,71 @@
 # Industrial Predict AI - Project Status
 
+## B-MES-01 — clôture officielle du 29 décembre 2026
+
+L'utilisateur déclare la recette humaine de B-MES-01 validée le 29 décembre 2026.
+Le lot est officiellement clos sur son périmètre livré : lectures temporelles
+Measurements, contrat UTC et microsecondes, bornes [début, fin), ordre déterministe,
+filtres et présentation Angular. Les résultats automatisés consignés au bilan
+restent distincts de cette validation humaine ; aucune qualification globale ou
+d'un scénario supplémentaire non déclaré n'est déduite de la clôture.
+
+Consolidation limitée aux 19 fichiers validés en trois commits distincts :
+backend/tests, frontend, documentation/clôture. Intégration main exclusivement
+par --ff-only, publication GitHub sans force-push, branche codex/b-mes-01 conservée.
+La concordance main local/origin/main/GitHub est vérifiée après publication.
+Aucun test, build, audit, déploiement ou redémarrage relancé pour consolider.
+
+DEV reste sur main-GCP7CEKT.js ; ADMIN, PostgreSQL, les neuf capteurs et les
+56 mesures dans leur état courant sont conservés, ainsi que DEV-SEN-TEMP-001,
+le lanceur, les habilitations et les écritures Sensors validées. Aucun nettoyage
+ou retour à un état de données antérieur. Les écritures Measurements et les
+opérations protégées restent refusées ; aucune garde multi-entreprises modifiée.
+
+Toutes les réserves historiques restent maintenues : B-MES-02/03/04 et les autres
+dettes Measurements, M12/restauration, sécurité opérationnelle et qualification
+globale, performance et pagination sous ingestion concurrente, unité non historique,
+seed strict, accessibilité, échec des budgets CSS du build combiné, Q-MVP-03/Phase 14,
+X01–X09 PARTIELLE et réserves ML/industrielles/opérationnelles. Aucun GO global
+production, pilote industriel ou MVP commercial déduit de cette clôture.
+
+### Prochaine priorité confirmée — B-MES-02, non commencée
+
+Fiabiliser le contrat numérique Measurements : refus des valeurs non finies,
+arbitrage explicite des booléens/chaînes/coercitions et garantie des réponses
+numériques. L'identifiant et la dette sont ceux du backlog Measurements existant.
+Aucun développement, changement de règle ou activation d'écriture Measurements
+commencé pendant cette consolidation. B-MES-03/04 restent des missions distinctes.
+
+Les sections de livraison antérieures restent historiques. Leurs mentions de
+validation humaine attendue ou de B-MES-01 non commencé sont remplacées par la
+présente clôture, uniquement sur son périmètre validé. Les réserves restent ouvertes.
+
+## B-MES-01 — lectures temporelles développées, validation humaine attendue
+
+Mission du 29 décembre 2026 sur codex/b-mes-01, base main 2a4a5bf. Contrat commun
+UTC avec fuseau explicite et microsecondes, début inclus/fin exclue, début
+strictement antérieur à la fin ; tri timestamp DESC puis id DESC. Dates invalides
+422 et périodes égales/inversées 400, erreurs françaises fixes. Runtime
+professionnel scopé conservé ; routes spécialisées historiques non exposées en DEV.
+Projection UTC des lectures uniquement, aucun changement d'écriture Measurements.
+
+Filtres et vues Angular existants alignés, contrôles de plage UTC cohérents et
+messages français explicites. 39 tests backend hors ligne, 3 régressions paginées
+Measurements et 4 tests PostgreSQL ciblés réussis, dont une non-régression des
+écritures Sensors ; 289 tests Angular dans six fichiers réussis. Schémas temporaires
+nettoyés, aucune nouvelle infrastructure ni modification de données publiques.
+[Bilan, contrat et recette sur mesures DEV existantes](b-mes-01-temporal-reads.md).
+
+Build local-auth réussi ; backend et frontend publiés dans le DEV quotidien,
+main-GCP7CEKT.js, 95 JS conformes HTTPS/SHA-256 et trois health/readiness 200.
+FastAPI seul redémarré (PID 36948), PostgreSQL et lanceur inchangés.
+Validation humaine attendue, aucun commit,
+merge ou push autorisé à ce stade. La proposition B-MES-01 non commencée des
+sections antérieures est historique. B-MES-02/03/04, écritures Measurements,
+M12, sécurité opérationnelle, performance, ML, qualification industrielle et toutes
+les réserves historiques restent maintenus. SEN-WRITE-01/FIX-01 restent clos sur
+leur périmètre validé ; données de recette et DEV-SEN-TEMP-001 conservés.
+
 ## SEN-WRITE-01 et FIX-01 — clôture officielle du 29 décembre 2026
 
 Validation humaine définitive déclarée par l'utilisateur le 29 décembre 2026 :
