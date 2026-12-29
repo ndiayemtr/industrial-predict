@@ -1,5 +1,103 @@
 # Industrial Predict AI - Roadmap
 
+## B-MES-03 et FIX-01 — clôture officielle du 29 décembre 2026
+
+L'utilisateur déclare B-MES-03 et FIX-01 définitivement validés humainement :
+refus des valeurs nulles, vides et omises lorsqu'elles sont interdites,
+enregistrement réel de **#48**, valeur zéro, qualité Manquante, persistance après
+rechargement et diagnostic précis de colonne obligatoire absente. Clôture limitée
+aux parcours testés et déclarés, distincte des résultats automatisés.
+[Bilan, preuves déclarées et réserves](b-mes-03-null-omission.md).
+
+Consolidation des 23 fichiers validés en trois commits distincts : backend/tests,
+frontend/correctif, documentation/clôture. Intégration main exclusivement par
+`--ff-only`, publication GitHub sans force-push et branche `codex/b-mes-03`
+conservée. Concordance main local/origin/main/GitHub contrôlée après publication.
+Aucun test, build, audit, déploiement, redémarrage ou opération PostgreSQL relancé
+pour consolider.
+
+DEV conserve **main-EZMLZW4E.js**, son index, ADMIN, PostgreSQL, les neuf capteurs
+et les 59 mesures, dont #48. Aucun nettoyage ni retour aux données antérieures à la
+recette. Les écritures Sensors validées, les habilitations et l'isolation
+multi-entreprises sont préservées ; les écritures directes Measurements restent
+interdites (READ_ONLY_WORKSPACE).
+
+Toutes les réserves historiques restent maintenues : B-MES-04 et autres dettes
+Measurements, DEV-DATA-01, M12/restauration, sécurité opérationnelle, performance
+et pagination concurrente, unité non historique, seed strict, accessibilité,
+échec des budgets CSS du build combiné, Q-MVP-03/Phase 14, X01–X09 PARTIELLE,
+réserves ML, industrielles et opérationnelles. Aucun GO global production, pilote
+industriel ou MVP commercial déduit de cette clôture.
+
+### Prochaine priorité confirmée — B-MES-04, non commencée
+
+Traduire les IntegrityError et assurer le rollback, traiter les conflits et la
+concurrence, préciser doublons/idempotence et corrections auditables selon le
+backlog Measurements. Aucune nouvelle contrainte UNIQUE sensor/timestamp sans
+décision métier. Aucun développement B-MES-04 commencé pendant la consolidation.
+
+Les mentions de recette B-MES-03/FIX-01 attendue dans les sections de livraison
+ci-dessous sont historiques, remplacées par cette clôture sur le seul périmètre
+validé. Les résultats de tests/build/publication antérieurs restent conservés.
+
+## B-MES-03 — correctif UX des colonnes CSV, recette attendue
+
+Retour humain du 29 décembre 2026 favorable sur les refus null/vides et sur
+l'importation réelle de **#48**, valeur zéro, qualité Manquante. Ces validations
+sont consignées au [bilan B-MES-03](b-mes-03-null-omission.md).
+Le correctif UX reste à valider humainement ; aucune clôture anticipée.
+
+Cause corrigée : la couche de session Angular supprimait le diagnostic CSV
+déjà filtré par le transport. Elle conserve désormais uniquement sa projection
+sûre dans le contexte courant. Le backend ajoute au code CSV_HEADERS_INVALID les
+noms publics des colonnes obligatoires manquantes, sans refléter les en-têtes
+inconnus ni les données du fichier. Message français singulier/pluriel pour les
+cinq colonnes ; repli général si le diagnostic est inexploitable. Fichier conservé
+et confirmation bloquée après refus, sans changement des règles ou permissions.
+
+27 tests backend ciblés réussis (26 parseur et un HTTP PostgreSQL isolé), 107 tests
+Angular dans quatre fichiers et build local-auth réussis. Republication DEV
+vérifiée : **main-EZMLZW4E.js**, 95 modules JS HTTPS/SHA-256 et trois readiness/health
+200. FastAPI seul redémarré ; neuf capteurs et 59 mesures, dont #48, inchangés par
+empreintes, ADMIN, PostgreSQL et lanceur inchangés. Détails au bilan.
+Aucun commit, merge ou push. ADMIN, PostgreSQL, les neuf capteurs et toutes les
+mesures de recette, notamment #46/#47/#48, sont préservés. B-MES-04 et DEV-DATA-01
+non commencés ; toutes les réserves historiques restent maintenues.
+
+## B-MES-03 — null et omission développés, recette humaine attendue
+
+Mission du 29 décembre 2026 sur `codex/b-mes-03`, base main `50bed42`.
+Le contrat distingue les champs requis en création, le défaut légitime quality=good,
+les champs PATCH facultatifs mais non nullable et les champs de lecture requis.
+Null explicite refusé avant écriture ; omission PATCH conservée par exclude_unset.
+Identifiants DTO entiers strictement positifs, erreurs françaises explicites et
+aucun remplacement d'une valeur absente par zéro. Aucune migration ni modification
+des transactions B-MES-04.
+
+Contrats API/CSV existants conservés : colonnes/champs obligatoires, conversion CSV
+légitime, event_id CSV généré si omis, qualité missing avec valeur numérique requise.
+Angular distingue null/absence/zéro dans les réponses et précise les messages CSV,
+sans perdre les fichiers après refus et sans nouvel écran.
+[Bilan et recette CSV réelle de zéro avec qualité missing](b-mes-03-null-omission.md).
+
+196 tests backend ciblés réussis (dont trois PostgreSQL isolés), 264 tests Angular
+dans sept fichiers et build local-auth réussis. Publication DEV vérifiée :
+**main-U6BXLXXM.js**, 96 modules JavaScript conformes HTTPS/SHA-256, trois
+health/readiness HTTP 200. FastAPI seul redémarré, PostgreSQL et ses 58 mesures
+inchangés (empreintes vérifiées), ADMIN et lanceur inchangés. Aucun import public
+automatique ; un fichier BMES03 est proposé pour l'ingestion humaine volontaire.
+Validation humaine B-MES-03 attendue avant tout commit, merge ou push.
+B-MES-02 reste clos et
+ses mesures #46/#47 conservées, ainsi que les neuf capteurs, toutes les mesures DEV,
+ADMIN, les écritures Sensors validées et les protections multi-entreprises.
+Les écritures directes Measurements restent interdites (READ_ONLY_WORKSPACE).
+
+B-MES-04 et DEV-DATA-01 non commencés. Toutes les réserves historiques restent
+maintenues : M12/restauration, sécurité opérationnelle, performance/pagination,
+budgets CSS du build combiné en échec, ML, qualification industrielle et
+opérationnelle, sans GO global. La mention B-MES-03 non commencée dans les sections
+historiques ci-dessous est remplacée par cette livraison, sans clôture anticipée.
+
 ## B-MES-02 — clôture officielle du 29 décembre 2026
 
 L'utilisateur déclare la recette humaine définitivement validée : les six valeurs
