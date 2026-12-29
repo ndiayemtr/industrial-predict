@@ -31,6 +31,7 @@ from app.schemas.equipment import EquipmentRead
 from app.schemas.sensor import SensorRead
 from app.schemas.measurement import MeasurementRead
 from app.schemas.maintenance import MaintenanceRead
+from app.services.measurement_period import measurement_period, MeasurementTimeError
 
 RESOURCES = {
     'companies': (Company, CompanyRead, Permission.COMPANIES_READ),
@@ -94,12 +95,20 @@ def read_business(db, resource, company_id, query, resource_id=None):
         columns = [getattr(model, name) for name in ('name', 'code', 'title', 'description') if hasattr(model, name)]
         if columns: statement = statement.where(or_(*(column.ilike('%' + search.replace('\\','\\\\').replace('%','\\%').replace('_','\\_') + '%', escape='\\') for column in columns)))
     dates = {}
-    for field in ('start_time', 'end_time'):
-        if field in query:
-            try: dates[field] = datetime.fromisoformat(query[field].replace('Z', '+00:00'))
-            except ValueError: raise HTTPException(422, 'Invalid period') from None
-            if dates[field].utcoffset() is None: raise HTTPException(422, 'Timezone required')
-    if len(dates) == 2 and dates['start_time'] >= dates['end_time']: raise HTTPException(422, 'Invalid period')
+    if resource == 'measurements':
+        try:
+            lower, upper = measurement_period(query.get('start_time'), query.get('end_time'))
+        except MeasurementTimeError as error:
+            raise HTTPException(error.status, error.detail()) from None
+        if lower is not None: dates['start_time'] = lower
+        if upper is not None: dates['end_time'] = upper
+    else:
+        for field in ('start_time', 'end_time'):
+            if field in query:
+                try: dates[field] = datetime.fromisoformat(query[field].replace('Z', '+00:00'))
+                except ValueError: raise HTTPException(422, 'Invalid period') from None
+                if dates[field].utcoffset() is None: raise HTTPException(422, 'Timezone required')
+        if len(dates) == 2 and dates['start_time'] >= dates['end_time']: raise HTTPException(422, 'Invalid period')
     clock = Measurement.timestamp if resource == 'measurements' else MaintenanceRecord.created_at
     if 'start_time' in dates: statement = statement.where(clock >= dates['start_time'])
     if 'end_time' in dates: statement = statement.where(clock < dates['end_time'])
@@ -107,7 +116,8 @@ def read_business(db, resource, company_id, query, resource_id=None):
     if size > 100: raise HTTPException(422, 'Page size exceeds 100')
     total = db.execute(select(func.count()).select_from(statement.subquery())).scalar_one()
     # Maintenance's documented order must apply before pagination, across all pages.
-    order = (model.created_at.desc(), model.id.desc()) if resource == 'maintenance' else (model.id,)
+    order = ((model.created_at.desc(), model.id.desc()) if resource == 'maintenance'
+        else (model.timestamp.desc(), model.id.desc()) if resource == 'measurements' else (model.id,))
     rows = db.execute(statement.order_by(*order).offset((page-1)*size).limit(size)).scalars().all()
     return {'items': [schema.model_validate(row).model_dump(mode='json') for row in rows],
             'total': total, 'page': page, 'page_size': size, 'pages': (total+size-1)//size}

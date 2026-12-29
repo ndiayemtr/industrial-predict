@@ -8,7 +8,7 @@ from app.models.measurement import Measurement
 from app.repositories.measurement_repository import MeasurementRepository
 from app.repositories.sensor_repository import SensorRepository
 from app.schemas.measurement import MeasurementCreate, MeasurementUpdate
-from app.core.datetime_utils import validate_timezone
+from app.services.measurement_period import measurement_period
 
 
 class MeasurementService:
@@ -28,24 +28,7 @@ class MeasurementService:
         start_time: datetime | None = None,
         end_time: datetime | None = None,
     ):
-        start_time = validate_timezone(
-            start_time,
-            field_name="start_time",
-        )
-
-        end_time = validate_timezone(
-            end_time,
-            field_name="end_time",
-        )
-
-        if (
-            start_time is not None
-            and end_time is not None
-            and start_time >= end_time
-        ):
-            raise ValueError(
-                "start_time must be before end_time"
-            )
+        start_time, end_time = measurement_period(start_time, end_time)
 
         offset = (page - 1) * page_size
 
@@ -92,16 +75,11 @@ class MeasurementService:
         start_time: datetime,
         end_time: datetime,
     ) -> list[Measurement]:
-
+        start_time, end_time = measurement_period(start_time, end_time, required=True)
         sensor = self.sensor_repository.get_by_id(sensor_id)
 
         if not sensor:
             raise ValueError("Sensor not found")
-
-        if start_time > end_time:
-            raise ValueError(
-                "start_time must be before or equal to end_time"
-            )
 
         return self.repository.get_by_sensor_and_period(
             sensor_id,

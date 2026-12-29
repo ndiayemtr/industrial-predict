@@ -98,7 +98,7 @@ class MeasurementRepository:
     def get_all(self) -> list[Measurement]:
         statement = (
             select(Measurement)
-            .order_by(Measurement.timestamp.desc())
+            .order_by(Measurement.timestamp.desc(), Measurement.id.desc())
         )
 
         return list(self.db.scalars(statement).all())
@@ -120,7 +120,7 @@ class MeasurementRepository:
         statement = (
             select(Measurement)
             .where(Measurement.sensor_id == sensor_id)
-            .order_by(Measurement.timestamp.desc())
+            .order_by(Measurement.timestamp.desc(), Measurement.id.desc())
         )
 
         return list(self.db.scalars(statement).all())
@@ -136,9 +136,9 @@ class MeasurementRepository:
             .where(
                 Measurement.sensor_id == sensor_id,
                 Measurement.timestamp >= start_time,
-                Measurement.timestamp <= end_time,
+                Measurement.timestamp < end_time,
             )
-            .order_by(Measurement.timestamp)
+            .order_by(Measurement.timestamp.desc(), Measurement.id.desc())
         )
 
         return list(self.db.scalars(statement).all())

@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -12,6 +10,7 @@ from app.schemas.measurement import (
 )
 from app.services.measurement_service import MeasurementService
 from app.core.enums import MeasurementQuality
+from app.services.measurement_period import MeasurementTimeError
 
 
 router = APIRouter(
@@ -41,10 +40,10 @@ def get_measurements(
     quality: MeasurementQuality | None = Query(
         default=None,
     ),
-    start_time: datetime | None = Query(
+    start_time: str | None = Query(
         default=None,
     ),
-    end_time: datetime | None = Query(
+    end_time: str | None = Query(
         default=None,
     ),
     db: Session = Depends(get_db),
@@ -61,6 +60,8 @@ def get_measurements(
             end_time=end_time,
         )
 
+    except MeasurementTimeError as exc:
+        raise HTTPException(exc.status, exc.detail()) from None
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -94,8 +95,8 @@ def get_measurements_by_sensor(
 )
 def get_measurements_by_period(
     sensor_id: int,
-    start_time: datetime = Query(...),
-    end_time: datetime = Query(...),
+    start_time: str = Query(...),
+    end_time: str = Query(...),
     db: Session = Depends(get_db),
 ):
     service = MeasurementService(db)
@@ -107,6 +108,8 @@ def get_measurements_by_period(
             end_time,
         )
 
+    except MeasurementTimeError as exc:
+        raise HTTPException(exc.status, exc.detail()) from None
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

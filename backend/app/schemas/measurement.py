@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -51,3 +51,9 @@ class MeasurementRead(MeasurementBase):
 
     id: int
     sensor_id: int
+
+    @field_validator('timestamp')
+    @classmethod
+    def read_timestamp_utc(cls, value: datetime) -> datetime:
+        # Read projection only: do not change Create/Update or stored instants.
+        return value.astimezone(timezone.utc)

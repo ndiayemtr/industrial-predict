@@ -1,10 +1,11 @@
 from datetime import timedelta, timezone
+from unittest.mock import patch
 
 from dashboard.support import DatabaseCase, START
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
-from app.core.database import get_db
+from app.core.database import Base, get_db
 from app.main import app
 from app.models import Company, Equipment, MaintenanceRecord, Measurement, Sensor, Site
 
@@ -66,7 +67,12 @@ class PaginationFilterTests(DatabaseCase):
         self.db.flush()
 
     def setUp(self):
-        super().setUp()
+        # This fixture exercises business pagination only. Professional auth
+        # tables registered by app.main contain PostgreSQL-only CHECK syntax.
+        create = Base.metadata.create_all
+        with patch.object(Base.metadata, 'create_all', side_effect=lambda connection:
+                create(connection, tables=[m.__table__ for m in (Company, Site, Equipment, Sensor, Measurement, MaintenanceRecord)])):
+            super().setUp()
         old_overrides = app.dependency_overrides.copy()
         self.addCleanup(self.restore_overrides, old_overrides)
         app.dependency_overrides[get_db] = lambda: self.db
@@ -267,9 +273,13 @@ for route in ("measurements", "maintenance"):
         for field in ("start_time", "end_time"):
             with self.subTest(field=field):
                 response = self.request(route, **{field: START.replace(tzinfo=None).isoformat()})
-                self.assertEqual(response.status_code, 400, response.text)
-                self.assertIn("timezone", response.json()["detail"])
-    add_case(f"{route}_naive_dates_return_400", naive)
+                self.assertEqual(response.status_code, 422 if route == 'measurements' else 400, response.text)
+                if route == 'measurements':
+                    self.assertEqual(response.json()['detail']['code'], 'MEASUREMENT_TIME_INVALID')
+                    self.assertEqual(response.json()['detail']['field'], field)
+                else:
+                    self.assertIn("timezone", response.json()["detail"])
+    add_case(f"{route}_naive_dates_return_{422 if route == 'measurements' else 400}", naive)
 
     def no_parent(self, route=route):
         field = "sensor_id" if route == "measurements" else "equipment_id"
