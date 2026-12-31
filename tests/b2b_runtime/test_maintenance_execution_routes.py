@@ -42,7 +42,7 @@ def test_actual_runtime_refuses_insufficient_permissions_and_other_company(mount
 def test_full_execution_read_and_start_contract_are_serialized_without_generic_route_interception(mounted,monkeypatch):
     view=dict(maintenance_id=8,company_id=101,equipment_id=303,status='planned',version=0,managed=False,
         assignee_user_id=None,assignee_label=None,started_by_user_id=None,started_at=None,completed_by_user_id=None,completed_at=None,
-        completion_report=None,action_taken=None,outcome=None,downtime_minutes=None,cost=None,events=[])
+        completion_report=None,action_taken=None,outcome=None,downtime_minutes=None,cost=None,events=[],assignments=[])
     op=Mock(return_value=view);monkeypatch.setattr(MaintenanceExecutionService,'execute',op)
     response=mounted.request('GET','/api/v1/maintenance/8/execution')
     assert response.status_code==200 and response.json()==view and response.headers['cache-control']=='no-store'

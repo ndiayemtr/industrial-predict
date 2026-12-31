@@ -8,6 +8,7 @@ class StartExecution(BaseModel):
     action:Literal['START']
     expected_version:int=Field(strict=True,ge=0,le=2)
     assignee_user_id:int=Field(strict=True,gt=0,le=2147483647)
+    expected_assignment_version:int|None=Field(default=None,strict=True,gt=0)
     @field_validator('expected_version',mode='before')
     @classmethod
     def strict_version(cls,v):
@@ -35,7 +36,27 @@ class CompleteExecution(BaseModel):
         if not result:raise ValueError('Required text')
         return result
 
-ExecutionCommand=Annotated[Union[StartExecution,CompleteExecution],Field(discriminator='action')]
+class AssignExecution(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    action:Literal['ASSIGN']
+    expected_version:int=Field(strict=True,ge=0,le=2147483646)
+    assignee_user_id:int=Field(strict=True,gt=0,le=2147483647)
+
+class AssignmentRead(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    version:int
+    assignee_user_id:int
+    assignee_label:str|None
+    actor_user_id:int
+    actor_label:str|None
+    assigned_at:datetime
+    @field_validator('assigned_at')
+    @classmethod
+    def utc_time(cls,value):
+        if value.utcoffset() is None:raise ValueError('Timezone required')
+        return value.astimezone(timezone.utc)
+
+ExecutionCommand=Annotated[Union[AssignExecution,StartExecution,CompleteExecution],Field(discriminator='action')]
 
 class ExecutionEventRead(BaseModel):
     model_config=ConfigDict(extra='forbid')
@@ -73,6 +94,7 @@ class ExecutionRead(BaseModel):
     downtime_minutes:int|None
     cost:float|None
     events:list[ExecutionEventRead]
+    assignments:list[AssignmentRead]=Field(default_factory=list)
     @field_validator('started_at','completed_at')
     @classmethod
     def utc_time(cls,value):

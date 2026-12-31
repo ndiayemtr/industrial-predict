@@ -3,11 +3,11 @@ from sqlalchemy import select,exists,text
 from app.core.authorization import Permission as P
 from app.core.caller_session import CallerForbidden,CallerUnauthenticated,CallerProviderUnavailable
 from app.models.maintenance_record import MaintenanceRecord
-from app.models.maintenance_execution import MaintenanceExecution,MaintenanceExecutionEvent
+from app.models.maintenance_execution import MaintenanceExecution,MaintenanceExecutionEvent,MaintenanceAssignment
 from app.models.professional_account import LocalUserRecord,MembershipRecord,MembershipPermissionRecord
 from app.services.user_identity import member_labels
 from app.services.r102_history import RecordConflict
-from app.schemas.maintenance_execution import StartExecution,ExecutionRead,ExecutionEventRead
+from app.schemas.maintenance_execution import StartExecution,AssignExecution,AssignmentRead,ExecutionRead,ExecutionEventRead
 READ=(P.ASSETS_READ,)
 WRITE=(*READ,P.MAINTENANCE_WRITE)
 
@@ -76,7 +76,7 @@ class MaintenanceExecutionService:
         try:
             write=command is not None
             with self.runtime.authorized_maintenance(reference=reference,company_id=company_id,maintenance_id=maintenance_id,
-                    permissions=WRITE if write or page is not None else READ,write=write) as (db,scope):
+                    permissions=(*READ,P.MAINTENANCE_ASSIGN) if isinstance(command,AssignExecution) or page is not None else WRITE if write else READ,write=write) as (db,scope):
                 statement=select(MaintenanceRecord).where(MaintenanceRecord.id==maintenance_id,MaintenanceRecord.equipment_id==scope.equipment_id)
                 if write:statement=statement.with_for_update()
                 record=db.scalar(statement)
@@ -91,7 +91,21 @@ class MaintenanceExecutionService:
                     select(MaintenanceExecution).where(MaintenanceExecution.maintenance_id==maintenance_id,MaintenanceExecution.company_id==company_id,MaintenanceExecution.equipment_id==scope.equipment_id))
                 if write:
                     actor=self.runtime._caller(db,reference,self.runtime.clock()).identity.user_id
-                    if isinstance(command,StartExecution):eligible(db,company_id,command.assignee_user_id,self.runtime.sessions._locking)
+                    assignments=db.scalars(select(MaintenanceAssignment).where(MaintenanceAssignment.maintenance_id==record.id).order_by(MaintenanceAssignment.version)).all()
+                    latest=assignments[-1] if assignments else None
+                    if isinstance(command,AssignExecution):
+                        if state is not None or record.status!='planned' or record.started_at is not None or record.completed_at is not None:
+                            raise RecordConflict('MAINTENANCE_ASSIGNMENT_CLOSED')
+                        if command.expected_version!=(latest.version if latest else 0):raise RecordConflict('MAINTENANCE_ASSIGNMENT_VERSION_CONFLICT')
+                        eligible(db,company_id,command.assignee_user_id,self.runtime.sessions._locking)
+                        db.add(MaintenanceAssignment(maintenance_id=record.id,version=command.expected_version+1,company_id=company_id,
+                            equipment_id=scope.equipment_id,assignee_user_id=command.assignee_user_id,actor_user_id=actor,assigned_at=self.runtime.clock()))
+                        db.flush();result=self.view(db,record,state,company_id);db.commit();return result
+                    if isinstance(command,StartExecution):
+                        if latest is None or latest.assignee_user_id!=actor or command.assignee_user_id!=actor:raise CallerForbidden()
+                        if command.expected_assignment_version!=latest.version:raise RecordConflict('MAINTENANCE_ASSIGNMENT_VERSION_CONFLICT')
+                    elif state is None or state.assignee_user_id!=actor:raise CallerForbidden()
+                    eligible(db,company_id,actor,self.runtime.sessions._locking)
                     state,event=transition(record,state,command,company=company_id,actor=actor,now=self.runtime.clock())
                     db.add(state);db.flush();db.add(event);db.flush()
                     result=self.view(db,record,state,company_id)
@@ -100,11 +114,13 @@ class MaintenanceExecutionService:
         except (CallerForbidden,CallerUnauthenticated,LookupError,RecordConflict):raise
         except Exception as error:
             code=getattr(getattr(error,'orig',None),'sqlstate',None)
+            if code in ('23503','23514'):raise RecordConflict('MAINTENANCE_CONSTRAINT_REFUSED') from None
             if code in ('23505','40001','40P01','55P03'):raise RecordConflict('MAINTENANCE_CONCURRENT_CHANGE') from None
             raise CallerProviderUnavailable() from None
     def view(self,db,record,state,company):
         events=db.scalars(select(MaintenanceExecutionEvent).where(MaintenanceExecutionEvent.maintenance_id==record.id).order_by(MaintenanceExecutionEvent.version)).all() if state else []
-        participants={e.actor_user_id for e in events}|({state.assignee_user_id} if state else set())
+        assignments=db.scalars(select(MaintenanceAssignment).where(MaintenanceAssignment.maintenance_id==record.id,MaintenanceAssignment.company_id==company).order_by(MaintenanceAssignment.version)).all()
+        participants={a.actor_user_id for a in assignments}|{a.assignee_user_id for a in assignments}|{e.actor_user_id for e in events}|({state.assignee_user_id} if state else set())
         labels=member_labels(db,company,participants)
         return ExecutionRead(maintenance_id=record.id,company_id=company,equipment_id=record.equipment_id,status=record.status,
             version=state.version if state else 0,managed=state is not None,assignee_user_id=state.assignee_user_id if state else None,
@@ -112,5 +128,7 @@ class MaintenanceExecutionService:
             started_at=state.started_at if state else None,completed_by_user_id=state.completed_by_user_id if state else None,
             completed_at=state.completed_at if state else None,completion_report=state.completion_report if state else None,
             action_taken=record.action_taken,outcome=state.outcome if state else None,downtime_minutes=record.downtime_minutes,cost=record.cost,
+            assignments=[AssignmentRead(version=a.version,assignee_user_id=a.assignee_user_id,assignee_label=labels.get(a.assignee_user_id),
+                actor_user_id=a.actor_user_id,actor_label=labels.get(a.actor_user_id),assigned_at=a.assigned_at) for a in assignments],
             events=[ExecutionEventRead(version=e.version,action=e.action,from_status=e.from_status,to_status=e.to_status,
                 actor_user_id=e.actor_user_id,actor_label=labels.get(e.actor_user_id),occurred_at=e.occurred_at,payload=e.payload) for e in events])

@@ -135,5 +135,9 @@ def qualify(connection):
             dict(table='public.'+table,name=name,mask=mask)).scalar_one() is True)
     from app.company_permission_plan import check_sql, NEW_CHECK
     expected = NEW_CHECK.replace("'companies:update'))", "'companies:update', 'permissions:manage'))")
+    # Accept the additive assignment ceiling only when its separate table is installed.
+    if connection.execute(text("SELECT to_regclass('public.maintenance_assignments')")).scalar_one() is not None:
+        expected = expected.replace("'permissions:manage'))", "'permissions:manage', 'maintenance:assign'))")
     matrix = check_sql(expected).replace("(''unknown:permission'')", "(''permissions:manage''),(''unknown:permission'')")
+    matrix = matrix.replace("(''unknown:permission'')", "(''maintenance:assign''),(''unknown:permission'')")
     connection.execute(text('DO $check$ DECLARE actual_check text; check_matches boolean; BEGIN '+matrix+' END; $check$'))

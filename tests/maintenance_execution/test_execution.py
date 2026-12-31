@@ -123,7 +123,7 @@ def test_service_persists_both_transitions_and_history_in_isolated_sqlite(monkey
     from sqlalchemy import create_engine,select
     from sqlalchemy.orm import Session
     from app.models.maintenance_record import MaintenanceRecord
-    from app.models.maintenance_execution import MaintenanceExecution,MaintenanceExecutionEvent
+    from app.models.maintenance_execution import MaintenanceExecution,MaintenanceExecutionEvent,MaintenanceAssignment
     from app.services import maintenance_execution as module
     from sqlalchemy import event
     from sqlalchemy.orm.attributes import set_committed_value
@@ -133,7 +133,7 @@ def test_service_persists_both_transitions_and_history_in_isolated_sqlite(monkey
             if value is not None and value.tzinfo is None:set_committed_value(target,name,value.replace(tzinfo=timezone.utc))
     event.listen(MaintenanceExecution,'load',utc_fixture);event.listen(MaintenanceExecutionEvent,'load',utc_fixture)
     engine=create_engine('sqlite://')
-    for model in [MaintenanceRecord,MaintenanceExecution,MaintenanceExecutionEvent]:model.__table__.create(engine)
+    for model in [MaintenanceRecord,MaintenanceExecution,MaintenanceExecutionEvent,MaintenanceAssignment]:model.__table__.create(engine)
     with Session(engine) as db:
         db.add(MaintenanceRecord(id=8,equipment_id=4,title='SYNTHETIC ORM ONLY',maintenance_type='preventive',status='planned',priority='low'));db.commit()
     @contextmanager
@@ -144,7 +144,8 @@ def test_service_persists_both_transitions_and_history_in_isolated_sqlite(monkey
     runtime=NS(sessions=NS(_locking='postgresql'),authorized_maintenance=authorized,clock=lambda:NOW,_caller=lambda *a:NS(identity=NS(user_id=17)))
     monkeypatch.setattr(module,'eligible',lambda *a:None);monkeypatch.setattr(module,'member_labels',lambda *a:{17:'operator@example.test'})
     service=MaintenanceExecutionService(runtime)
-    first=service.execute(reference='test',company_id=2,maintenance_id=8,command=parse(START));assert first.version==1 and len(first.events)==1
+    service.execute(reference='test',company_id=2,maintenance_id=8,command=parse(dict(action='ASSIGN',expected_version=0,assignee_user_id=17)));
+    first=service.execute(reference='test',company_id=2,maintenance_id=8,command=parse(START|dict(expected_assignment_version=1)));assert first.version==1 and len(first.events)==1
     closed=service.execute(reference='test',company_id=2,maintenance_id=8,command=parse(CLOSE));assert closed.status=='completed' and len(closed.events)==2
     result=service.execute(reference='test',company_id=2,maintenance_id=8);assert result.version==2 and result.outcome=='RESOLVED'
     with pytest.raises(RecordConflict):service.execute(reference='test',company_id=2,maintenance_id=8,command=parse(CLOSE))

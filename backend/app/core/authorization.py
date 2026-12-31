@@ -37,6 +37,7 @@ class Permission(str, Enum):
     PREDICTIONS_READ = "predictions:read"
     PREDICTIONS_ANALYZE = "predictions:analyze"
     MAINTENANCE_WRITE = "maintenance:write"
+    MAINTENANCE_ASSIGN = "maintenance:assign"
     MEMBERSHIPS_MANAGE = "memberships:manage"
     PERMISSIONS_MANAGE = "permissions:manage"  # Explicit grant + separately qualified RBAC-04.2 SQL contract.
 
@@ -101,7 +102,7 @@ def _role_permissions(role: Role) -> frozenset[Permission]:
     if role is Role.TECHNICIAN:
         return read | frozenset((Permission.MAINTENANCE_WRITE,))
     if role is Role.COMPANY_ADMIN:
-        return read | frozenset((Permission.MAINTENANCE_WRITE, Permission.MEMBERSHIPS_MANAGE,
+        return read | frozenset((Permission.MAINTENANCE_WRITE, Permission.MAINTENANCE_ASSIGN, Permission.MEMBERSHIPS_MANAGE,
                                  Permission.PREDICTIONS_ANALYZE, Permission.COMPANIES_UPDATE,
                                  Permission.PERMISSIONS_MANAGE))
     return frozenset()

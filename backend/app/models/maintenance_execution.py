@@ -35,3 +35,17 @@ class MaintenanceExecutionEvent(Base):
     actor_user_id:Mapped[int]=mapped_column(ForeignKey('local_users.id',ondelete='RESTRICT'))
     occurred_at:Mapped[datetime]=mapped_column(DateTime(timezone=True))
     payload:Mapped[dict]=mapped_column(JSON)
+
+
+class MaintenanceAssignment(Base):
+    """Append-only assignments; serialized by the existing maintenance parent lock."""
+    __tablename__='maintenance_assignments'
+    __table_args__=tuple(ForeignKeyConstraint([field,'company_id'],['company_memberships.user_id','company_memberships.company_id'],ondelete='RESTRICT')
+        for field in ('assignee_user_id','actor_user_id'))
+    maintenance_id:Mapped[int]=mapped_column(ForeignKey('maintenance_records.id',ondelete='RESTRICT'),primary_key=True)
+    version:Mapped[int]=mapped_column(Integer,primary_key=True)
+    company_id:Mapped[int]=mapped_column(ForeignKey('companies.id',ondelete='RESTRICT'))
+    equipment_id:Mapped[int]=mapped_column(ForeignKey('equipments.id',ondelete='RESTRICT'))
+    assignee_user_id:Mapped[int]=mapped_column(ForeignKey('local_users.id',ondelete='RESTRICT'))
+    actor_user_id:Mapped[int]=mapped_column(ForeignKey('local_users.id',ondelete='RESTRICT'))
+    assigned_at:Mapped[datetime]=mapped_column(DateTime(timezone=True))
