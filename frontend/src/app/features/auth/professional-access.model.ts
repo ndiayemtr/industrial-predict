@@ -13,6 +13,7 @@ export const ACCESS_PERMISSION_LABELS = {
   'predictions:read': 'Consulter les prédictions',
   'predictions:analyze': 'Lancer une analyse prédictive',
   'maintenance:write': 'Gérer les interventions de maintenance',
+  'maintenance:assign': 'Affecter le responsable des interventions',
   'memberships:manage': 'Gérer les appartenances à l’entreprise',
   'permissions:manage': 'Administrer les permissions professionnelles',
 } as const;

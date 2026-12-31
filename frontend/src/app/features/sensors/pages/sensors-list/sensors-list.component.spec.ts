@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -214,4 +215,16 @@ describe('Sensors list, references and URL integration', () => {
     component.company.setValue(8); await settle(); expect(oldCatalog.cancelled).toBe(true); expect(oldSensors.cancelled).toBe(true);
     request('companies/8').flush({ ...company, id: 8 }); await settle(); request('sites').flush({ ...catalog, items: [], total: 0, pages: 0 }); await settle(); http.expectNone(() => true);
   });
+  it('uses the effective create capability independently of the other sensor write capability', async()=>{
+    await ready();
+    const local=vi.spyOn(component.auth,'localEnabled').mockReturnValue(true);
+    const relevant=vi.spyOn(component.writeAccess,'canCreate').mockReturnValue(false);
+    const other=vi.spyOn(component.writeAccess,'canUpdate').mockReturnValue(true);
+    try{
+      harness.routeDebugElement!.injector.get(ChangeDetectorRef).markForCheck();await settle();expect(root().querySelector('.new-sensor')).toBeNull();
+      relevant.mockReturnValue(true);other.mockReturnValue(false);harness.routeDebugElement!.injector.get(ChangeDetectorRef).markForCheck();await settle();
+      expect(root().querySelector('.new-sensor')).not.toBeNull();
+    }finally{local.mockRestore();relevant.mockRestore();other.mockRestore();}
+  });
+
 });

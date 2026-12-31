@@ -11,7 +11,7 @@
         Vérifiez l’adresse ou retournez au Dashboard pour poursuivre votre navigation.
         }
       </p>
-      <a class="dashboard-link" routerLink="/dashboard">Retour au Dashboard</a>
+      <a class="dashboard-link" [routerLink]="returnPath()">{{dashboardAllowed() ? 'Retour au Dashboard' : 'Retour à Mes accès'}}</a>
     </nb-card-body>
   </nb-card>
 </section>

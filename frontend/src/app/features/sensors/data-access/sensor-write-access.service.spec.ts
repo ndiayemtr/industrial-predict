@@ -29,10 +29,10 @@ describe('Sensors capabilities after real professional auth restoration and inte
     auth=TestBed.inject(ProfessionalAuthService); access=TestBed.inject(SensorWriteAccessService); http=TestBed.inject(HttpTestingController);
   });
   afterEach(()=>{try{http.verify();}finally{TestBed.resetTestingModule();}});
-  async function restored(){
+  async function restored(currentProfile=profile){
     const restored=firstValueFrom(auth.bootstrapSession()); TestBed.tick();
     http.expectOne(origin+'/api/v1/auth/local/session').flush({token_type:'Bearer',session_token:'A'.repeat(43),
-      absolute_expires_at:new Date(Date.now()+3_600_000).toISOString(),profile},{headers});
+      absolute_expires_at:new Date(Date.now()+3_600_000).toISOString(),profile:currentProfile},{headers});
     TestBed.tick(); await restored; TestBed.tick();
   }
   it('detects the positive server grant after restoring a persisted session',async()=>{
@@ -47,6 +47,25 @@ describe('Sensors capabilities after real professional auth restoration and inte
     await restored();
     const request=http.expectOne(origin+'/api/v1/sensors/write-capabilities');
     request.flush({company_id:2,can_create:false,can_update:false},{headers});TestBed.tick();
+    expect(access.canCreate()).toBe(false);expect(access.canUpdate()).toBe(false);
+  });
+  it.each(['workspace','access'] as const)('retains the server grant when %s selects the already active sole company',async(selection)=>{
+    await restored();
+    const request=http.expectOne(origin+'/api/v1/sensors/write-capabilities');
+    expect(auth.activeCompany()?.companyId).toBe(2);
+    expect(selection==='workspace'?auth.selectCompany(2):auth.selectAccessCompany(2)).toBe(true);TestBed.tick();
+    request.flush({company_id:2,can_create:true,can_update:true},{headers});TestBed.tick();
+    expect(access.canCreate()).toBe(true);expect(access.canUpdate()).toBe(true);
+  });
+  it('still discards the old request and honors a denial after a real company switch',async()=>{
+    await restored({...profile,companies:[...profile.companies,{...profile.companies[0],companyId:3,displayName:'Entreprise 3'}]});
+    expect(auth.selectCompany(2)).toBe(true);TestBed.tick();
+    const old=http.expectOne(origin+'/api/v1/sensors/write-capabilities');
+    expect(auth.selectCompany(3)).toBe(true);TestBed.tick();
+    expect(old.cancelled).toBe(true);
+    const current=http.expectOne(origin+'/api/v1/sensors/write-capabilities');
+    expect(current.request.headers.get('X-Company-ID')).toBe('3');
+    current.flush({company_id:3,can_create:false,can_update:false},{headers});TestBed.tick();
     expect(access.canCreate()).toBe(false);expect(access.canUpdate()).toBe(false);
   });
 });

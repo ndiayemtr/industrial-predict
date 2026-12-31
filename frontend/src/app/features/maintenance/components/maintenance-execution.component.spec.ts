@@ -6,15 +6,17 @@ import { of,Subject,throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProfessionalAuthService } from '../../auth/professional-auth.service';
 import { MaintenanceExecutionComponent } from './maintenance-execution.component';
-import { executionPlanned,executionStarted,executionCompleted,assigneePage } from '../models/maintenance-execution.fixture';
+import { executionPlanned as unassigned,executionStarted,executionCompleted,assigneePage } from '../models/maintenance-execution.fixture';
 import { ExecutionView } from '../models/maintenance-execution.model';
 import { MaintenanceRead } from '../models/maintenance.model';
+const executionPlanned:ExecutionView={...unassigned,assignments:[{version:1,assignee_user_id:23,assignee_label:'technician@example.test',actor_user_id:17,actor_label:'admin@example.test',assigned_at:'2026-12-08T11:00:00Z'}]};
 const record:MaintenanceRead={id:8,equipment_id:4,maintenance_type:'preventive',status:'planned',priority:'low',title:'Intervention synthétique',description:null,failure_code:null,root_cause:null,action_taken:null,technician:null,planned_at:null,started_at:null,completed_at:null,cost:null,downtime_minutes:null,created_at:'2026-12-08T11:00:00Z',updated_at:'2026-12-08T11:00:00Z'};
 describe('Execution in the real Maintenance detail',()=>{
  let f:ComponentFixture<MaintenanceExecutionComponent>;const api=vi.fn(),write=signal(true),toast={success:vi.fn()};
+ const assign=signal(false),actor=signal(23);
  beforeEach(()=>{
-  write.set(true);api.mockReset().mockImplementation((c,m,operation)=>of(operation.kind==='assignees'?assigneePage:executionPlanned));toast.success.mockReset();
-  TestBed.configureTestingModule({providers:[{provide:NbToastrService,useValue:toast},{provide:ProfessionalAuthService,useValue:{canReadMaintenance:()=>true,canExecuteMaintenance:()=>write(),maintenanceExecution:api}}]});
+  write.set(true);assign.set(false);actor.set(23);api.mockReset().mockImplementation((c,m,operation)=>of(operation.kind==='assignees'?assigneePage:executionPlanned));toast.success.mockReset();
+  TestBed.configureTestingModule({providers:[{provide:NbToastrService,useValue:toast},{provide:ProfessionalAuthService,useValue:{profile:()=>({userId:actor()}),canAssignMaintenance:()=>assign(),canReadMaintenance:()=>true,canExecuteMaintenance:()=>write(),maintenanceExecution:api}}]});
   f=TestBed.createComponent(MaintenanceExecutionComponent);f.componentRef.setInput('maintenance',record);f.componentRef.setInput('companyId',2);f.detectChanges();
  });
  afterEach(()=>f.destroy());const text=()=>f.nativeElement.textContent;
@@ -49,7 +51,7 @@ describe('Execution in the real Maintenance detail',()=>{
   api.mockReturnValue(of({...executionPlanned,maintenance_id:9}));f.componentRef.setInput('maintenance',{...record,id:9});f.detectChanges();pending.next(executionStarted);f.detectChanges();expect(toast.success).not.toHaveBeenCalled();expect(f.componentInstance.view()?.maintenance_id).toBe(9);
  });
  it('keeps single-page candidates compact, and allows navigating forwards and backwards',()=>{
-  const c=f.componentInstance;c.open();f.detectChanges();expect(f.nativeElement.querySelector('.candidate-pagination')).toBeNull();
+  const c=f.componentInstance;assign.set(true);f.detectChanges();c.open(true);f.detectChanges();expect(f.nativeElement.querySelector('.candidate-pagination')).toBeNull();
   api.mockReturnValueOnce(of({...assigneePage,has_more:true}));c.loadAssignees(1);f.detectChanges();expect(f.nativeElement.querySelector('.candidate-pagination')).not.toBeNull();
   api.mockReturnValueOnce(of({...assigneePage,page:2}));c.loadAssignees(2);f.detectChanges();expect(c.assignees()?.page).toBe(2);expect(c.form.controls.assignee.value).toBe('');
   const buttons=f.nativeElement.querySelectorAll('.candidate-pagination button');expect(buttons[0].disabled).toBe(false);expect(buttons[1].disabled).toBe(true);
@@ -80,6 +82,17 @@ describe('Execution in the real Maintenance detail',()=>{
   expect(times.length).toBe(4);for(const time of times){expect(time.textContent).not.toContain('.123456');expect(time.textContent).toContain('UTC');expect(time.getAttribute('datetime')).toContain('.123456Z');}
   const details=f.nativeElement.querySelector('.execution-source') as HTMLDetailsElement;expect(details.open).toBe(false);expect(details.textContent).toContain(executionCompleted.completed_at);
   details.querySelector('summary')!.click();expect(details.open).toBe(true);expect(details.querySelectorAll('code')).toHaveLength(4);
+ });
+
+ it('separates administrator assignment from own execution and denies acting for another user',()=>{
+  const c=f.componentInstance;actor.set(17);assign.set(true);f.detectChanges();
+  expect(c.canAssign()).toBe(true);expect(c.canStart()).toBe(false);expect(c.canComplete()).toBe(false);
+  c.open(true);c.form.controls.assignee.setValue('23');c.review();
+  expect(c.draft()).toMatchObject({action:'ASSIGN',expected_version:1,assignee_user_id:23});
+  c.cancel();actor.set(23);assign.set(false);f.detectChanges();
+  expect(c.canAssign()).toBe(false);expect(c.canStart()).toBe(true);c.open();
+  expect(f.nativeElement.querySelector('#execution-assignee')).toBeNull();
+  inProgress();actor.set(17);f.detectChanges();expect(c.canComplete()).toBe(false);
  });
 
 });

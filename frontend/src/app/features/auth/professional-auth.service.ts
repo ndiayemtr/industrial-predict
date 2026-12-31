@@ -73,7 +73,9 @@ export class ProfessionalAuthService {
   });
   selectCompany(companyId: number): boolean {
     if (!this.dashboardCompanies().some(c => c.companyId === companyId)) return false;
-    if (this.selectedCompany() !== companyId) this.companyGeneration++;
+    // Selecting the already effective sole company is not a scope change.
+    // A route guard must not invalidate an in-flight server capability response.
+    if (this.contextCompany()?.companyId !== companyId) this.companyGeneration++;
     this.selectedCompany.set(companyId);
     return true;
   }
@@ -83,7 +85,7 @@ export class ProfessionalAuthService {
   });
   selectAccessCompany(companyId: number): boolean {
     if (!this.profile()?.companies.some(c => c.companyId === companyId)) return false;
-    if (this.selectedCompany() !== companyId) this.companyGeneration++;
+    if (this.contextCompany()?.companyId !== companyId) this.companyGeneration++;
     this.selectedCompany.set(companyId);
     return true;
   }
@@ -364,6 +366,9 @@ export class ProfessionalAuthService {
   canReadMaintenance(company:number):boolean {
     return this.authenticated()&&this.backendReady()&&this.activeCompany()?.companyId===company&&!!this.activeCompany()?.permissions.includes('assets:read');
   }
+  canAssignMaintenance(company:number):boolean {
+    return this.canReadMaintenance(company)&&!!this.activeCompany()?.permissions.includes('maintenance:assign');
+  }
   canExecuteMaintenance(company:number):boolean {
     return this.canReadMaintenance(company)&&!!this.activeCompany()?.permissions.includes('maintenance:write');
   }
@@ -397,7 +402,7 @@ export class ProfessionalAuthService {
   maintenanceExecution(company:number,mid:number,operation:ExecutionOperation):Observable<ExecutionView|AssigneePage> {
     return defer(()=>{
       const token=this.token,generation=this.generation,companyGeneration=this.companyGeneration;
-      const allowed=()=>operation.kind==='read'?this.canReadMaintenance(company):this.canExecuteMaintenance(company);
+      const allowed=()=>operation.kind==='read'?this.canReadMaintenance(company):operation.kind==='assignees'||operation.body.action==='ASSIGN'?this.canAssignMaintenance(company):this.canExecuteMaintenance(company);
       if(!allowed()||!token||Date.now()>=this.expiresAt)throw new HttpErrorResponse({status:403});
       if(!this.backend?.maintenanceExecution)throw new HttpErrorResponse({status:503});
       if(operation.kind==='write')validateExecutionCommand(operation.body);
@@ -408,9 +413,10 @@ export class ProfessionalAuthService {
         const view=parseExecution(value,company,mid);
         if(operation.kind==='write'){
           const last=view.events.at(-1),body=operation.body;
-          if(!last||view.version!==body.expected_version+1||last.actor_user_id!==this.profile()?.userId||last.action!==body.action)throw new TypeError('Transition non confirmée');
+          if(body.action==='ASSIGN'){const a=view.assignments?.at(-1);if(!a||a.version!==body.expected_version+1||a.actor_user_id!==this.profile()?.userId||a.assignee_user_id!==body.assignee_user_id)throw new TypeError('Affectation non confirmée');}
+          else if(!last||view.version!==body.expected_version+1||last.actor_user_id!==this.profile()?.userId||last.action!==body.action)throw new TypeError('Transition non confirmée');
           if(body.action==='START'&&view.assignee_user_id!==body.assignee_user_id)throw new TypeError('Affectation non confirmée');
-          if(body.action==='COMPLETE'&&['completion_report','action_taken','outcome','downtime_minutes','cost'].some(k=>last.payload[k]!==Reflect.get(body,k)))throw new TypeError('Clôture non confirmée');
+          if(body.action==='COMPLETE'&&(!last||['completion_report','action_taken','outcome','downtime_minutes','cost'].some(k=>last.payload[k]!==Reflect.get(body,k))))throw new TypeError('Clôture non confirmée');
         }
         return view;
       }),catchError(error=>{if(error instanceof HttpErrorResponse&&error.status===401&&generation===this.generation)this.fail({status:'expired'});return throwError(()=>error);}));

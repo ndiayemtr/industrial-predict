@@ -6,7 +6,7 @@
   @let loaded = state();
   @if (loaded.status === 'success') {
     @if (auth.localEnabled()) {
-      @if (canPreviewForm()) {
+      @if (writeAccess.canUpdate()) {
         <a class="sensor-edit" [routerLink]="['/sensors', loaded.data.id, 'edit']" [queryParams]="previewQuery()" [attr.aria-describedby]="writeAccess.canUpdate() ? null : 'sensor-form-access'">Modifier</a>
       }
     } @else {
@@ -15,10 +15,7 @@
   }
 </app-page-header>
 @if (auth.localEnabled() && !writeAccess.canUpdate()) {
-  <p id="sensor-form-access" role="note">Les écritures capteurs sont interdites dans ce profil DEV.
-    @if (canPreviewForm()) { Le formulaire réel permet une vérification locale sans enregistrement ni envoi au serveur. }
-    @else { L’accès au formulaire nécessite une session active et les permissions de lecture des entreprises et des actifs pour cette entreprise. }
-  </p>
+  <p id="sensor-form-access" role="note">Consultation seule : modification non autorisée.</p>
 }
 @if (creationConfirmed()) { <p class="creation-confirmation" role="status">Capteur créé avec succès.</p> }
 @if (updateConfirmed()) { <p class="creation-confirmation" role="status">Capteur modifié avec succès.</p> }

@@ -19,7 +19,7 @@ export const GOOGLE_OIDC_CALLBACK_PATH = '/auth/oidc/google/callback';
 export const B2B_BROWSER_BRIDGE = 'industrial-predict:b2b-session:v1';
 export const PROFESSIONAL_PERMISSIONS = [
   'companies:read', 'companies:update', 'companies:create', 'assets:read', 'measurements:read', 'predictions:read',
-  'predictions:analyze', 'maintenance:write', 'memberships:manage', 'permissions:manage',
+  'predictions:analyze', 'maintenance:write', 'maintenance:assign', 'memberships:manage', 'permissions:manage',
 ] as const;
 export type ProfessionalPermission = typeof PROFESSIONAL_PERMISSIONS[number];
 

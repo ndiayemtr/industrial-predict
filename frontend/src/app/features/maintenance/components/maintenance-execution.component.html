@@ -17,24 +17,28 @@
     }
    </dl>
   }@else if(v.status!=='planned'){<p>Intervention historique sans suivi d’exécution. Consultation uniquement.</p>}
+  @if(latestAssignment();as a){<p>Responsable affecté : {{a.assignee_user_id | userIdentity:a.assignee_label}}</p>}
+  @if(v.assignments?.length){<details><summary>Historique des affectations</summary><ol>@for(a of v.assignments;track a.version){<li>{{a.assignee_user_id | userIdentity:a.assignee_label}} — affecté par {{a.actor_user_id | userIdentity:a.actor_label}} — {{formatTime(a.assigned_at)}}</li>}</ol></details>}
+  @if(v.status==='planned'&&!canAssign()&&!canStart()){<p class="help">Le responsable habilité démarre uniquement son intervention affectée.</p>}
   @if(!editing()){
+   @if(canAssign()){<button class="primary-button" type="button" (click)="open(true)">Affecter le responsable</button>}
    @if(canStart()){<button class="primary-button" type="button" (click)="open()"><app-icon name="maintenance" /> Démarrer l’intervention</button>}
    @if(canComplete()){<button class="primary-button" type="button" (click)="open()"><app-icon name="reports" /> Clôturer l’intervention</button>}
   }
   @if(v.status==='completed'||v.status==='cancelled'){<p class="help terminal-note">État terminal : consultation uniquement.</p>}
   @if(editing()){
    @if(draft();as command){
-    <section class="review" aria-labelledby="execution-review-title"><p class="eyebrow">Vérification avant enregistrement</p><h4 id="execution-review-title">{{command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</h4>
+    <section class="review" aria-labelledby="execution-review-title"><p class="eyebrow">Vérification avant enregistrement</p><h4 id="execution-review-title">{{command.action==='ASSIGN'?'Confirmer l’affectation':command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</h4>
      <p class="review-record"><strong>Intervention #{{maintenance().id}}</strong> · {{maintenance().title}}</p>
-     <div class="transition" aria-label="Transition à confirmer"><app-maintenance-badge kind="status" [value]="command.action==='START'?'planned':'in_progress'" /><span aria-label="vers">→</span><app-maintenance-badge kind="status" [value]="command.action==='START'?'in_progress':'completed'" /></div>
-     @if(command.action==='START'){<dl class="facts"><div class="full"><dt>Responsable d’exécution</dt><dd>{{command.assignee_user_id | userIdentity:assigneeLabel(command.assignee_user_id)}}</dd></div></dl>}
+     @if(command.action!=='ASSIGN'){<div class="transition" aria-label="Transition à confirmer"><app-maintenance-badge kind="status" [value]="command.action==='START'?'planned':'in_progress'" /><span aria-label="vers">→</span><app-maintenance-badge kind="status" [value]="command.action==='START'?'in_progress':'completed'" /></div>}
+     @if(command.action==='ASSIGN'||command.action==='START'){<dl class="facts"><div class="full"><dt>Responsable d’exécution</dt><dd>{{command.assignee_user_id | userIdentity:assigneeLabel(command.assignee_user_id)}}</dd></div></dl>}
      @else{<dl class="facts"><div class="full"><dt>Compte rendu</dt><dd class="text-value">{{command.completion_report}}</dd></div><div class="full"><dt>Actions réalisées</dt><dd class="text-value">{{command.action_taken}}</dd></div><div><dt>Résultat</dt><dd><app-maintenance-badge kind="outcome" [value]="command.outcome" /></dd></div><div><dt>Indisponibilité déclarée</dt><dd>{{minutes(command.downtime_minutes)}}</dd></div><div><dt>Coût (devise non fournie)</dt><dd>{{amount(command.cost)}}</dd></div></dl><p class="help">La recommandation R102 ne sera pas clôturée automatiquement.</p>}
      <p class="help">La date réelle et l’auteur seront enregistrés à la confirmation.</p>
-     <div class="actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="draft.set(null)">Modifier</button><button type="button" class="secondary-button" [disabled]="saving()" (click)="cancel()">Annuler</button><button type="button" class="primary-button" [disabled]="saving()" (click)="confirm()">{{saving()?'Enregistrement…':command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</button></div>
+     <div class="actions"><button type="button" class="secondary-button" [disabled]="saving()" (click)="draft.set(null)">Modifier</button><button type="button" class="secondary-button" [disabled]="saving()" (click)="cancel()">Annuler</button><button type="button" class="primary-button" [disabled]="saving()" (click)="confirm()">{{saving()?'Enregistrement…':command.action==='ASSIGN'?'Confirmer l’affectation':command.action==='START'?'Confirmer le démarrage':'Confirmer la clôture'}}</button></div>
     </section>
    }@else{
     <form [formGroup]="form" (ngSubmit)="review()" novalidate>
-     @if(canStart()){
+     @if(assigning()&&canAssign()){
       <h4>Affecter un responsable</h4><p class="help">Choisissez un collaborateur autorisé à exécuter cette intervention.</p>
       <div class="assignee-field"><label for="execution-assignee">Responsable <span aria-hidden="true">*</span></label>
       @if(candidatesLoading()){<p role="status">Chargement des responsables…</p>}
@@ -44,6 +48,7 @@
        @if(!page.items.length){<p role="status">Aucun responsable éligible sur cette page.</p>}
        @if(page.page>1||page.has_more){<nav class="actions candidate-pagination" aria-label="Pages des responsables"><button type="button" class="secondary-button" [disabled]="candidatesLoading()||page.page===1" (click)="loadAssignees(page.page-1)">Page précédente</button><span role="status">Page {{page.page}}</span><button type="button" class="secondary-button" [disabled]="candidatesLoading()||!page.has_more" (click)="loadAssignees(page.page+1)">Page suivante</button></nav>}
       }
+     }@else if(canStart()){<p>Vous allez démarrer votre intervention affectée.</p>
      }@else{
       <h4>Clôturer l’intervention</h4><p class="help">Les champs marqués * sont obligatoires.</p>
       <div class="form-grid">
@@ -54,7 +59,7 @@
        <div><label for="execution-cost">Coût réel (facultatif)</label><input id="execution-cost" formControlName="cost" type="text" inputmode="decimal" placeholder="Ex. 25 000.50" [attr.aria-invalid]="fieldError('cost') ? 'true' : null" aria-describedby="cost-help cost-error" /><p class="help" id="cost-help">Espaces de milliers acceptés, point décimal. Devise non fournie.</p><p class="field-error" id="cost-error">{{fieldError('cost')}}</p></div>
       </div>
      }
-     @if(!command()){<p class="help validation-summary" role="status">Pour continuer, {{canStart()?'sélectionnez un responsable autorisé.':'renseignez le compte rendu, les actions et le résultat, puis vérifiez les durées et montants saisis.'}}</p>}
+     @if(!command()){<p class="help validation-summary" role="status">Pour continuer, {{canAssign()?'sélectionnez un responsable autorisé.':'renseignez le compte rendu, les actions et le résultat, puis vérifiez les durées et montants saisis.'}}</p>}
      <div class="actions"><button type="button" class="secondary-button" (click)="cancel()">Annuler</button><button type="submit" class="primary-button" [disabled]="!command()||candidatesLoading()">Continuer</button></div>
     </form>
    }

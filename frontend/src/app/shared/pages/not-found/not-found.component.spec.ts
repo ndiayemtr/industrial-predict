@@ -44,7 +44,7 @@ describe('Not-found routing inside the Shell', () => {
       expect(shell.query(By.directive(RouterOutlet)).injector.get(RouterOutlet).component).toBeInstanceOf(NotFoundComponent);
       expect(root.querySelectorAll('nb-sidebar')).toHaveLength(1);
       expect(root.querySelectorAll('nb-layout-header')).toHaveLength(1);
-      expect(root.querySelectorAll('app-sidebar nav a')).toHaveLength(9);
+      expect(root.querySelectorAll('app-sidebar nav a')).toHaveLength(14);
       expect(root.querySelector('main .error-code')?.textContent).toBe('404');
       expect(root.querySelector('main h1')?.textContent).toBe('Page introuvable');
       expect(root.querySelector('app-header .header-title')?.textContent).toBe('Page introuvable');

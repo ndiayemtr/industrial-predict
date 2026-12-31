@@ -38,22 +38,21 @@ export class SidebarComponent {
       ? { id: item.id, label: item.label, status: 'available' as const, path: '/administration' as const, match: 'section' as const }
       : { id: item.id, label: item.label, status: 'coming-soon' as const });
     if (!auth.localEnabled()) return NAVIGATION_ITEMS;
-    const company = auth.activeCompany();
-    return NAVIGATION_ITEMS.map(item => {
-      if (item.id === 'administration' && this.platform.authenticated()) {
-        return { id: 'administration', label: 'Administration', status: 'available' as const, path: '/administration' as const, match: 'section' as const };
-      }
-      if (item.status !== 'available') return item;
-      if(item.id==='data-acquisition')return (['companies:read','assets:read','measurements:read'] as const).every(p=>auth.accessCompany()?.permissions.includes(p))?item:{id:item.id,label:item.label,status:'coming-soon' as const};
-      if (item.id === 'analytics' && !(['companies:read','assets:read','measurements:read','predictions:read'] as const).every(p=>company?.permissions.includes(p))) return {id:item.id,label:item.label,status:'coming-soon' as const};
-      if (['equipment-monitoring', 'alerts', 'predictive-insights'].includes(item.id) && !(['assets:read', 'measurements:read', 'predictions:read'] as const)
-        .every(p => company?.permissions.includes(p))) return { id: item.id, label: item.label, status: 'coming-soon' as const };
-      if (item.id === 'dashboard' && company) return { ...item, path: `/entreprises/${company.companyId}/dashboard` as const };
-      if (item.id === 'predictions' && auth.accessCompany()?.permissions.includes('predictions:read')) return item;
+    if (!auth.authenticated() || !auth.backendReady()) return [];
+    const company = auth.contextCompany();
+    if (!company) return [];
+    const has = (permissions: readonly string[]) => permissions.every(p => company.permissions.some(value => value === p));
+    return NAVIGATION_ITEMS.filter(item => {
+      if (item.status !== 'available') return false;
+      if (item.id === 'dashboard') return auth.activeCompany()?.companyId === company.companyId;
+      if (item.id === 'data-acquisition') return has(['companies:read','assets:read','measurements:read']);
+      if (item.id === 'analytics') return has(['companies:read','assets:read','measurements:read','predictions:read']);
+      if (['equipment-monitoring','alerts','predictive-insights'].includes(item.id)) return has(['assets:read','measurements:read','predictions:read']);
+      if (!auth.activeCompany() && !['predictions','data-acquisition'].includes(item.id)) return false;
       const permission = WORKSPACE_PERMISSIONS[item.id];
-      if (company && permission && company.permissions.some(p => p === permission)) return item;
-      return { id: item.id, label: item.label, status: 'coming-soon' as const };
-    });
+      return !!permission && has([permission]);
+    }).map(item => item.id === 'dashboard'
+      ? {...item, path: `/entreprises/${company.companyId}/dashboard` as const} : item);
   });
   readonly exactMatch: IsActiveMatchOptions = {
     paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored'

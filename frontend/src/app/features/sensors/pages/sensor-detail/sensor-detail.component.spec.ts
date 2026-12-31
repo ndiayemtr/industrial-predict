@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -199,6 +200,18 @@ describe('Sensor read-only detail and real parent chain', () => {
     expect(actions[0].getAttribute('href')).toBe('/sensors?' + context);
     expect(actions[1].getAttribute('href')).toBe('/measurements?company_id=7&site_id=9&equipment_id=12&sensor_id=17&page=1&page_size=20');
     expect(actions[2].getAttribute('href')).toBe('/sensors/17/edit?' + context); http.expectNone(() => true);
+  });
+
+  it('uses the effective update capability independently of the other sensor write capability', async()=>{
+    await loaded();
+    const local=vi.spyOn(component.auth,'localEnabled').mockReturnValue(true);
+    const relevant=vi.spyOn(component.writeAccess,'canUpdate').mockReturnValue(false);
+    const other=vi.spyOn(component.writeAccess,'canCreate').mockReturnValue(true);
+    try{
+      harness.routeDebugElement!.injector.get(ChangeDetectorRef).markForCheck();await settle();expect(root().querySelector('.sensor-edit')).toBeNull();
+      relevant.mockReturnValue(true);other.mockReturnValue(false);harness.routeDebugElement!.injector.get(ChangeDetectorRef).markForCheck();await settle();
+      expect(root().querySelector('.sensor-edit')).not.toBeNull();
+    }finally{local.mockRestore();relevant.mockRestore();other.mockRestore();}
   });
 
 });

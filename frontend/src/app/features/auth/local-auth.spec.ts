@@ -95,9 +95,9 @@ describe('Local password in the existing professional Angular application', () =
   }
   const p101Body = { company_id: 101, site_id: 202, sensor_id: 404, target_measurement_id: 11,
     cutoff_utc: '2026-11-27T12:00:00.123456Z' };
-  function r102Login(write=true,second=false) {
+  function r102Login(write=true,second=false,assign=false) {
     ready();auth.loginLocal('pilot@example.invalid',password);issued();
-    const permissions=['companies:read','predictions:read','assets:read','measurements:read','predictions:analyze',...(write?['maintenance:write']:[])];
+    const permissions=['companies:read','predictions:read','assets:read','measurements:read','predictions:analyze',...(write?['maintenance:write']:[]),...(assign?['maintenance:assign']:[])];
     me({...PROFILE,companies:[{...PROFILE.companies[0],companyId:2,permissions},...(second?[{...PROFILE.companies[0],companyId:3,permissions}]:[])]});
     if(second)auth.selectCompany(2);
   }
@@ -265,7 +265,7 @@ describe('Local password in the existing professional Angular application', () =
     r102Login();let errors=0;auth.maintenanceEffectiveness(2,8,{kind:'evaluate',body:{expected_version:2,before_hours:0,after_hours:72}}).subscribe({error:()=>errors++});expect(errors).toBe(1);http.expectNone(r=>r.url.includes('/effectiveness'));
   });
   it('transports execution using only the professional session, validates actor and version, and keeps scope',()=>{
-    r102Login();let result:unknown;const url=ORIGIN+'/api/v1/maintenance/8/execution';
+    r102Login(true,false,true);let result:unknown;const url=ORIGIN+'/api/v1/maintenance/8/execution';
     auth.maintenanceExecution(2,8,{kind:'read'}).subscribe(v=>result=v);http.expectOne(url).flush(executionPlanned,{headers:HEADERS});expect(result).toEqual(executionPlanned);
     auth.maintenanceExecution(2,8,{kind:'assignees',page:1}).subscribe(v=>result=v);
     http.expectOne(ORIGIN+'/api/v1/maintenance/8/execution-assignees?page=1').flush(assigneePage,{headers:HEADERS});
@@ -945,6 +945,16 @@ describe('Local password in the existing professional Angular application', () =
         if (!requests.length) break;
         for (const req of requests) {
           const url = new URL(req.request.url);
+          if (url.pathname === '/api/v1/sensors/write-capabilities') {
+            expect(req.request.headers.get('X-Company-ID')).toBe('2');
+            req.flush({company_id:2,can_create:false,can_update:false},{headers:HEADERS});
+            continue;
+          }
+          if (url.pathname === '/api/v1/ingestion-management/measurements/13/provenance') {
+            expect(req.request.headers.get('X-Company-ID')).toBe('2');
+            req.flush({company_id:2,measurement_id:13,documented:false,provenance:null},{headers:HEADERS});
+            continue;
+          }
           const parts = url.pathname.split('/').filter(Boolean);
           const row = rows[parts[2]];
           expect(row).toBeDefined();
@@ -968,6 +978,7 @@ describe('Local password in the existing professional Angular application', () =
     expect(back.closest('[inert]')).toBeNull();
     expect(back.getAttribute('href')).toBe(listUrl);
     if (singular === 'company') expect(harness.routeNativeElement!.querySelector<HTMLButtonElement>('button.company-edit')?.disabled).toBe(true);
+    else if (singular === 'sensor') expect(harness.routeNativeElement!.querySelector('.sensor-edit')).toBeNull();
     else if (singular !== 'measurement') expect(harness.routeNativeElement!.querySelector('.' + singular + '-edit')?.closest('[inert]')).not.toBeNull();
     await harness.navigateByUrl(back.getAttribute('href')!); await flushReads();
     expect(router.url).toBe(listUrl);
@@ -1001,5 +1012,24 @@ describe('Local password in the existing professional Angular application', () =
     expect(harness.routeNativeElement!.querySelector('app-error-state')).not.toBeNull();
     expect(harness.routeNativeElement!.textContent).not.toContain('must not be reflected');
   }, 10_000);
+
+  it('keeps menus closed while restoring and offers Mes accès on 403 for a profile without business access',async()=>{
+    vi.useRealTimers();ready();
+    const sidebar=TestBed.createComponent(SidebarComponent);sidebar.detectChanges();
+    expect(sidebar.nativeElement.querySelectorAll('nav a')).toHaveLength(0);
+    auth.loginLocal('pilot@example.invalid',password);issued();sidebar.detectChanges();
+    expect(sidebar.nativeElement.querySelectorAll('nav a')).toHaveLength(0);
+    me({...PROFILE,companies:[{...PROFILE.companies[0],permissions:[]}]});sidebar.detectChanges();
+    expect([...sidebar.nativeElement.querySelectorAll('nav a')].map((a:any)=>a.textContent.trim())).toEqual(['Mes accès']);
+    expect(sidebar.nativeElement.textContent).not.toContain('À venir');
+    vi.mocked(TestBed.inject(Router).navigate).mockRestore();vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+    const harness=await RouterTestingHarness.create('/acces-refuse');harness.detectChanges();
+    const link=harness.routeNativeElement!.querySelector<HTMLAnchorElement>('.dashboard-link')!;
+    expect(link.textContent).toBe('Retour à Mes accès');expect(link.getAttribute('href')).toBe('/mes-acces');
+    await harness.navigateByUrl('/mes-acces');
+    // The profile remains denied business access; the access page may read its own grants.
+    for(const r of http.match(()=>true))r.flush({}, {status:403,statusText:'Forbidden'});
+    expect(TestBed.inject(Router).url).toBe('/mes-acces');sidebar.destroy();
+  },15_000);
 
 });
