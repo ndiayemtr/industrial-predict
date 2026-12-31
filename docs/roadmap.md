@@ -1,5 +1,108 @@
 # Industrial Predict AI - Roadmap
 
+## DEV-DATA-01 et FIX-01/FIX-02 — clôture officielle sur les périmètres testés
+
+L’utilisateur accepte les deux entreprises opérationnelles et les huit comptes,
+les écritures Capteurs des administrateurs habilités, les lecteurs en consultation
+seule, les restrictions sans accès métier et l’isolation interentreprises. Le cycle
+**R102 #8 / intervention #22** (création, affectation, démarrage, clôture), la
+séparation affectation/exécution, les boutons Capteurs masqués, le menu dynamique
+et le retour 403 vers Mes accès sont validés humainement sur les parcours testés.
+
+Preuves automatisées conservées séparément : **224 tests Angular et 107 tests Python
+réussis**, dont trois scénarios PostgreSQL isolés. Les refus d’exécution sur autrui
+ne sont **pas démontrés humainement** ; la persistance de la clôture #22 après
+rechargement n’est **pas déclarée vérifiée humainement**. Aucun scénario humain
+supplémentaire n’est déduit des résultats automatisés.
+
+Consolidation par périmètres backend/DEV/tests, frontend/correctifs, règles AGENTS.md
+et documentation. Intégration main exclusivement `--ff-only`, publication sans
+force-push, branche `codex/dev-data-01` conservée ; base initiale `ab412f6`.
+Bundle **main-4B23ZCT3.js** conservé ; aucun test, build, audit ou redémarrage relancé,
+aucune publication applicative ou opération PostgreSQL pendant la consolidation.
+ADMIN, **17 capteurs, 153 mesures**, interventions **#14/#18/#22** et modifications
+humaines préservés. Secrets, fichiers temporaires et artefacts hors Git.
+
+AGENTS.md impose désormais le masquage des éléments non autorisés/non implémentés,
+la lecture seule sans actions interdites, les permissions effectives et le contexte,
+l’absence d’apparition transitoire, et le maintien des contrôles Angular/FastAPI.
+Améliorations ergonomiques mineures consignées au bilan (libellés d’affectation/
+réaffectation et présentation du responsable), différées sans développement.
+[Bilan de clôture et distinction des preuves](dev-data-01.md).
+
+Réserves intégralement maintenues : acquisition **PARTIELLE**, qualifications ML et
+industrielles, M12, sécurité/performance, budgets CSS du build combiné et restrictions
+Measurements. Aucun GO global MVP/production ni nouvelle mission engagé.
+Les états de livraison ci-dessous sont historiques ; leurs attentes de recette ou
+mentions de non-clôture sont remplacées uniquement sur le périmètre accepté.
+
+
+## DEV-DATA-01 — recette initiale/FIX-01 validées ; FIX-02 à recetter
+
+Mission Phase 17.2 sur `codex/dev-data-01`, base main `ab412f6`.
+Les entreprises **1 INDUSTRIE DEMO A** et **2 INDUSTRIE DEMO B** ont été réutilisées.
+Huit nouveaux comptes locaux couvrent reader, technician, company_admin et la
+configuration reader sans permission. Administration plateforme séparée et
+inchangée ; comptes, mots de passe et permissions préexistants conservés.
+
+Peuplement synthétique réel, idempotent et non destructif du DEV quotidien :
+quatre sites, quatre équipements, huit capteurs, 94 mesures, deux sources CSV_ONLY,
+quatre recommandations R102, huit maintenances et leurs traces, six calculs
+statistiques réels de recette alimentant les alertes/vues existantes.
+Totaux globaux **17 capteurs et 153 mesures** ; les neuf capteurs et 59 mesures
+initiaux, notamment #48, sont préservés par identifiants et empreintes.
+[Bilan, matrice des comptes, quantités et recette](dev-data-01.md).
+
+Quatre tests ciblés distincts réussis, dont le peuplement PostgreSQL isolé.
+Huit connexions/restaurations HTTPS et leurs permissions vérifiées ; refus
+interentreprises et d'écritures non autorisées, deux PATCH limités aux nouveaux
+capteurs, deux aperçus CSV sans import. Seconde exécution réelle **unchanged,
+new_writes=0**, en conservant les changements applicatifs légitimes. Mots de passe
+distincts dans un fichier local protégé hors Git, aucun secret publié.
+
+**FIX-01 validé humainement par l’utilisateur** : les octrois Sensors des
+administrateurs A/B sont identiques et explicites. Une course de restauration/
+sélection de l’entreprise déjà active invalidait la réponse de capacités ; corrigée
+dans Angular sans ajout de permission. Huit comptes vérifiés, PATCH réel B confirmé,
+saisie humaine A préservée ; 167 tests Angular ciblés et quatre tests Python de garde
+réussis pour le correctif. Build local-auth réussi, bundle **main-SFCVEQZI.js** publié
+et vérifié par HTTPS. ADMIN, les 17 capteurs, 153 mesures et le processus DEV sont
+préservés ; aucune migration, nouveau droit SQL ou redémarrage. Le garde de bundle
+du peuplement reconnaît les empreintes exactes initiales et corrigées ; contrôle
+idempotent inchangé, zéro nouvelle écriture. Voir le bilan FIX-01 pour la recette.
+La livraison initiale du seul peuplement avait conservé main-EZMLZW4E.js sans build.
+Les essais pré-commit arrêtés n'ont laissé aucune insertion ; le mécanisme respecte
+le contrat SQL installé et ses triggers, sans les modifier ni les désactiver.
+
+**FIX-02 publié, recette humaine attendue.** La recette initiale des huit comptes,
+des deux entreprises, des quatre profils et de l’isolation croisée est validée par
+l’utilisateur. Maintenance : affectation préalable versionnée et tracée, permission
+maintenance:assign explicitement octroyée aux seuls administrateurs DEV-DATA-01
+(memberships 16/20), exécution limitée au responsable habilité. Aucun nouveau rôle
+ni octroi implicite. Table/contraintes additives qualifiées, réaffectation fermée
+après démarrage ; anciennes interventions et historiques préservés.
+Boutons Sensors filtrés séparément par création/modification ; navigation sans
+rubriques interdites ni apparition transitoire ; retour 403 vers Mes accès si le
+Dashboard n’est pas autorisé. Parcours de vérification historiques conservés.
+224 tests Angular et 107 tests Python distincts réussis, dont trois scénarios
+PostgreSQL isolés ; huit comptes contrôlés par HTTPS après déploiement sans mutation
+métier. Build local-auth réussi, bundle **main-4B23ZCT3.js** servi et vérifié ; un seul
+redémarrage backend nécessaire, PostgreSQL resté actif. Empreintes métier conservées,
+dont **17 capteurs, 153 mesures, interventions #14/#18** et modifications humaines ;
+ADMIN inchangé. Contrôle idempotent unchanged/new_writes=0. Reconnexion nécessaire
+pour les deux administrateurs après révocation liée au nouvel octroi. Voir le bilan
+FIX-02 pour les preuves techniques et la courte recette humaine, encore attendue.
+
+Aucune clôture officielle, aucun commit, merge ou push avant validation humaine.
+Toutes les réserves historiques restent maintenues : READ_ONLY_WORKSPACE des
+écritures directes Measurements, acquisition globale PARTIELLE, M12, sécurité/
+performance opérationnelles, budgets CSS et qualifications ML/industrielles.
+Les recettes P101 gelées ne sont pas élargies ; données synthétiques sans preuve
+d'acquisition physique. Aucun GO global déduit de l'enrichissement.
+
+La prochaine mission DEV-DATA-01 non commencée des sections historiques ci-dessous
+est remplacée par cette livraison, uniquement sur son périmètre exécuté.
+
 ## B-MES-04 — clôture officielle du 29 décembre 2026
 
 L'utilisateur valide la recette humaine du parcours CSV : conflit détecté,
