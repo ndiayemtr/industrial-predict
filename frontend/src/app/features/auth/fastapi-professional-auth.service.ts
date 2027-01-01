@@ -303,7 +303,7 @@ export class FastApiProfessionalAuthBackend implements ProfessionalAuthBackend {
   }
 
   ingestionManagement(sessionToken:string,companyId:number,method:'GET'|'POST',path:string,body?:unknown):Observable<unknown> {
-    const read=/^\/api\/v1\/ingestion-management\/(?:catalogue|sources(?:\/[0-9a-f-]{36})?|batches(?:\/[0-9a-f-]{36})?|measurements\/[1-9]\d*\/provenance)(?:\?[^#]*)?$/.test(path);
+    const read=/^\/api\/v1\/ingestion-management\/(?:catalogue|sources(?:\/[0-9a-f-]{36})?|batches(?:\/[0-9a-f-]{36})?|refusals(?:\/[0-9a-f-]{36})?|measurements\/[1-9]\d*\/provenance)(?:\?[^#]*)?$/.test(path);
     const write=/^\/api\/v1\/ingestion-management\/(?:sources(?:\/[0-9a-f-]{36}\/(?:rotate|revoke))?|csv\/(?:preview|confirm))$/.test(path);
     if (!Number.isSafeInteger(companyId)||companyId<=0||!(method==='GET'?read:method==='POST'&&write)) return throwError(()=>this.failure(403));
     return this.request(sessionToken,path,(url,headers)=>this.http.request<unknown>(method,url,{

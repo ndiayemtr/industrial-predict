@@ -1,0 +1,33 @@
+@use '../../../styles/tokens' as t;
+@use '../../../styles/actions' as actions;
+:host { display: block; min-width: 0; color: t.$text-primary; }
+h2 { font-size: 1.125rem; }
+h3 { font-size: 1rem; }
+p, li, td { line-height: 1.5; overflow-wrap: anywhere; }
+.surface { margin-block: t.$space-md; padding: t.$space-md; border: 1px solid t.$border-color; border-radius: t.$border-radius; background: t.$surface-background; min-width: 0; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: t.$space-md; }
+label { display: block; min-width: 0; font-size: t.$font-size-small; font-weight: 600; }
+input, select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.75rem; margin-top: t.$space-xs; border: 1px solid t.$text-secondary; border-radius: t.$border-radius; padding: t.$space-sm; background: t.$surface-background; color: t.$text-primary; font: inherit; }
+.table-scroll { max-width: 100%; overflow: auto; margin-top: t.$space-md; }
+table { width: 100%; border-collapse: collapse; font-size: t.$font-size-small; }
+th, td { text-align: left; vertical-align: top; padding: t.$space-md t.$space-sm; border-bottom: 1px solid t.$border-color; }
+th { background: t.$content-background; }
+.actions { display: flex; flex-wrap: wrap; gap: t.$space-md; margin-top: t.$space-md; }
+button[nbButton] { @include actions.navigation-action; }
+button[nbButton][status='primary'] { @include actions.navigation-action(true); }
+@media (max-width: 600px) { .filters { grid-template-columns: minmax(0, 1fr); } }
+
+.period { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: t.$space-md; }
+.period small { grid-column: 1 / -1; color: t.$text-secondary; }
+.filter-actions { display: flex; gap: t.$space-sm; flex-wrap: wrap; }
+.channel-column { min-width: 11rem; white-space: nowrap; overflow-wrap: normal; }
+.consult-column button[nbButton] { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: t.$space-md; }
+.facts > div { min-width: 0; }
+dt { font-weight: 600; }
+dd { margin: t.$space-xs 0 0; overflow-wrap: anywhere; }
+nb-alert h4, nb-card-header h3 { margin: 0; }
+.retention { margin-block: t.$space-lg; padding-top: t.$space-md; border-top: 1px solid t.$border-color; color: t.$text-secondary; }
+.retention h4 { color: t.$text-primary; }
+summary { cursor: pointer; min-height: 2.75rem; padding-block: t.$space-sm; }
+@media (max-width: 600px) { .facts { grid-template-columns: minmax(0, 1fr); } }

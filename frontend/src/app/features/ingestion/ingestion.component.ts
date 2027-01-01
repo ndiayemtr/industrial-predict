@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { IngestionRefusalsComponent } from './ingestion-refusals.component';
 import { CsvImportComponent } from './csv-import.component';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
@@ -39,6 +40,8 @@ import {
   Page,
 } from './ingestion-api.service';
 
+type AcquisitionTab = 'sources' | 'history' | 'csv' | 'refusals';
+
 @Component({
   selector: 'app-ingestion',
   standalone: true,
@@ -47,6 +50,7 @@ import {
     FormsModule,
     NgTemplateOutlet,
     CsvImportComponent,
+    IngestionRefusalsComponent,
     RouterLink,
     NbButtonModule,
     NbCardModule,
@@ -77,7 +81,20 @@ export class IngestionComponent {
       ),
     ),
   );
-  readonly tab = signal<'sources' | 'history' | 'csv'>('sources');
+  private readonly selectedTab = signal<AcquisitionTab | null>(null);
+  private readonly capabilityCompany = signal<number | null>(null);
+  readonly canRead = computed(() => this.auth.authenticated() && this.auth.backendReady()
+    && ['companies:read','assets:read','measurements:read'].every(p => this.auth.accessCompany()?.permissions?.some(v => v === p)));
+  readonly allowedTabs = computed<AcquisitionTab[]>(() => {
+    if (!this.canRead() || this.capabilityCompany() !== this.auth.accessCompany()?.companyId || !this.sourcePage()) return [];
+    return ['sources','history',...(this.canManage() ? ['csv' as const] : []),'refusals'];
+  });
+  readonly tab = computed<AcquisitionTab | null>(() => {
+    const tabs = this.allowedTabs(), selected = this.selectedTab();
+    return selected && tabs.includes(selected) ? selected : tabs.includes('csv') ? 'csv' : tabs[0] ?? null;
+  });
+  readonly tabLabels:Record<AcquisitionTab,string> = {sources:'Sources d’ingestion',history:'Historique des ingestions',csv:'Import CSV',refusals:'Refus d’acquisition'};
+  readonly refusalRefresh = signal(0);
   readonly busy = signal(false);
   readonly error = signal('');
   readonly success = signal('');
@@ -91,7 +108,10 @@ export class IngestionComponent {
   readonly receipt = signal<ReceiptResult | null>(null);
   readonly sourceChoices = signal<Source[]>([]);
   readonly sourcesMore = signal(false);
-  readonly canManage = computed(() => this.sourcePage()?.can_manage === true);
+  readonly canManage = computed(() => this.canRead()
+    && this.capabilityCompany() === this.auth.accessCompany()?.companyId
+    && this.sourcePage()?.can_manage === true
+    && ['memberships:manage','permissions:manage'].every(p => this.auth.accessCompany()?.permissions?.some(v => v === p)));
   readonly companyLabel = computed(
     () => this.auth.accessCompany()?.displayName || 'Entreprise sélectionnée',
   );
@@ -148,6 +168,7 @@ export class IngestionComponent {
     effect(() => {
       const company = this.auth.accessCompany()?.companyId,
         authenticated = this.auth.authenticated(),
+        readable = this.canRead(),
         params = this.params();
       untracked(() => {
         this.generation++;
@@ -161,6 +182,9 @@ export class IngestionComponent {
         this.creating.set(false);
         this.confirmation.set(null);
         this.sourcePage.set(null);
+        this.capabilityCompany.set(null);
+        const requested = params.get('tab');
+        this.selectedTab.set(['sources','history','csv','refusals'].includes(requested ?? '') ? requested as AcquisitionTab : null);
         this.history.set(null);
         this.sourceChoices.set([]);
         this.createdCsvSourceId.set('');
@@ -171,11 +195,10 @@ export class IngestionComponent {
         this.sourceFilter = '';
         this.error.set('');
         this.success.set('');
-        if (company && authenticated) {
+        if (company && authenticated && readable) {
           this.loadSources();
           this.loadChoices();
-          if (params.get('tab') === 'history' || this.tab() === 'history') {
-            this.tab.set('history');
+          if (this.selectedTab() === 'history') {
             const source = params.get('source_id'),
               batch = params.get('batch_id');
             if (source && /^[0-9a-f-]{36}$/.test(source)) this.sourceFilter = source;
@@ -183,6 +206,11 @@ export class IngestionComponent {
             if (batch && /^[0-9a-f-]{36}$/.test(batch)) this.openReceipt(batch);
           }
         }
+      });
+    });
+    effect(() => {
+      if (!this.canManage()) untracked(() => {
+        this.clearToken(); this.creating.set(false); this.confirmation.set(null);
       });
     });
     inject(DestroyRef).onDestroy(() => {
@@ -229,9 +257,11 @@ export class IngestionComponent {
     );
   }
   loadSources(page = 1) {
+    if (!this.canRead()) return;
+    const company = this.auth.accessCompany()!.companyId;
     this.run(
       this.api.call<SourcePage>('sources', { page, page_size: 20, search: this.search }),
-      (v) => this.sourcePage.set(v),
+      (v) => {this.sourcePage.set(v); this.capabilityCompany.set(company);},
     );
   }
   loadChoices(append = false) {
@@ -245,10 +275,10 @@ export class IngestionComponent {
       },
     );
   }
-  switchTab(tab: 'sources' | 'history' | 'csv') {
-    if (this.busy()) return;
+  switchTab(tab: AcquisitionTab) {
+    if (this.busy() || !this.allowedTabs().includes(tab)) return;
     this.clearToken();
-    this.tab.set(tab);
+    this.selectedTab.set(tab);
     this.confirmation.set(null);
     this.error.set('');
     this.success.set('');
@@ -257,15 +287,16 @@ export class IngestionComponent {
   tabKey(event: KeyboardEvent) {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
-      const tabs = ['sources', 'history', 'csv'] as const;
-      const current = tabs.indexOf(this.tab());
+      const tabs = this.allowedTabs();
+      if (!tabs.length) return;
+      const current = tabs.indexOf(this.tab()!);
       const tab =
         tabs[
           event.key === 'Home'
             ? 0
             : event.key === 'End'
-              ? 2
-              : (current + (event.key === 'ArrowLeft' ? 2 : 1)) % 3
+              ? tabs.length - 1
+              : (current + (event.key === 'ArrowLeft' ? tabs.length - 1 : 1)) % tabs.length
         ];
       this.switchTab(tab);
       this.focus('tab-' + this.tab());
@@ -273,12 +304,13 @@ export class IngestionComponent {
   }
   refresh() {
     this.clearToken();
+    if (!this.allowedTabs().length) {this.loadSources(); return;}
     if (this.tab() === 'sources') {
       const detail = this.detail();
       this.loadSources(this.sourcePage()?.page ?? 1);
       if (detail) this.open(detail);
     } else if (this.tab() === 'history') this.loadHistory(this.history()?.page ?? 1);
-    else this.loadChoices();
+    else {this.loadChoices(); if (this.tab() === 'refusals') this.refusalRefresh.update(v => v+1);}
   }
   sensorLabels(source: Source) {
     return (

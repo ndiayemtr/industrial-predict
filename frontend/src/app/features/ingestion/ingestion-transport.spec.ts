@@ -43,6 +43,19 @@ describe('ING professional private transport', () => {
     expect(error.status).toBe(503);expect(error.error).toEqual({detail:{code:'MEASUREMENT_VALUE_UNAVAILABLE'}});
     expect(adapter.ready()).toBe(true);http.expectNone(()=>true);
   });
+  it('allows refusal reads with tenant context and rejects all refusal writes', async () => {
+    for (const suffix of ['refusals?page=2', 'refusals/' + sid]) {
+      const path = '/api/v1/ingestion-management/' + suffix;
+      const pending = firstValueFrom(adapter.ingestionManagement(session, 2, 'GET', path));
+      const request = http.expectOne(origin + path);
+      expect(request.request.headers.get('X-Company-ID')).toBe('2');
+      expect(request.request.cache).toBe('no-store');
+      request.flush({company_id:2},{headers:{'Cache-Control':'no-store','Content-Type':'application/json'}});
+      await pending;
+      const error = await firstValueFrom(adapter.ingestionManagement(session,2,'POST',path,{})).catch(e=>e);
+      expect((error as HttpErrorResponse).status).toBe(403);
+    }
+  });
   it('allows dedicated CSV POST with the professional private transport', async () => {
     const path = '/api/v1/ingestion-management/csv/preview';
     const pending = firstValueFrom(
@@ -118,7 +131,7 @@ describe('ING professional private transport', () => {
     http.expectOne(origin + path).flush({ detail: { code: 'INGESTION_SENSOR_NOT_AUTHORIZED', company: 'PRIVATE' } },
       { status: 403, statusText: 'refused' });
     const error = await pending as HttpErrorResponse;
-    expect(error.status).toBe(403);
+    expect((error as HttpErrorResponse).status).toBe(403);
     expect(error.error).toEqual({ code: 'INGESTION_SENSOR_NOT_AUTHORIZED' });
     expect(JSON.stringify(error)).not.toContain('PRIVATE');
   });

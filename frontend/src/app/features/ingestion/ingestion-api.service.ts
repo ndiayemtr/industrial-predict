@@ -273,7 +273,7 @@ export class IngestionApiService {
           validateIngestionResponse(value, company, body !== undefined);
           if (!record(value)) throw new TypeError('Réponse invalide');
           if (
-            ['sources', 'batches', 'catalogue'].includes(path) &&
+            ['sources', 'batches', 'catalogue', 'refusals'].includes(path) &&
             body === undefined &&
             !Array.isArray(value['items'])
           )
@@ -281,6 +281,22 @@ export class IngestionApiService {
           if (path.startsWith('sources/') || body !== undefined) {
             if (!value['source'] || typeof value['can_manage'] !== 'boolean')
               throw new TypeError('Source manquante');
+          }
+          if (path === 'refusals' || path.startsWith('refusals/')) {
+            if (value['company_id'] !== company) throw new TypeError('Entreprise du journal invalide');
+            const rows = path === 'refusals' ? value['items'] : [value['refusal']];
+            if (!Array.isArray(rows) || rows.length > 100) throw new TypeError('Journal invalide');
+            for (const row of rows) {
+              if (!record(row) || row['company_id'] !== company || !uuid.test(row['id']) ||
+                  (row['source_id'] !== null && !uuid.test(row['source_id'])) ||
+                  !['REST_JSON','CSV_PREVIEW','CSV_CONFIRM'].includes(row['channel']) ||
+                  !integer(row['status']) || row['status'] < 400 || row['status'] > 599 ||
+                  typeof row['code'] !== 'string' || !record(row['diagnostics']) ||
+                  !Number.isFinite(Date.parse(row['received_at'])) || !Number.isFinite(Date.parse(row['retain_until'])))
+                throw new TypeError('Refus invalide');
+            }
+            if (path.startsWith('refusals/') && value['refusal'].id !== path.split('/')[1])
+              throw new TypeError('Détail du refus incorrect');
           }
           const csvCreation = path === 'sources' && record(body) && body['access_mode'] === 'CSV_ONLY';
           if (path === 'sources' && body !== undefined &&

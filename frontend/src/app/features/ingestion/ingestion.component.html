@@ -1,3 +1,4 @@
+@if (canRead()) {
 <div [attr.inert]="confirmation() ? '' : null">
   <app-page-header
     title="Acquisition de données"
@@ -29,44 +30,21 @@
       }
     </select>
   </section>
-  <nav class="tabs" role="tablist" aria-label="Acquisition de données" (keydown)="tabKey($event)">
-    <button
-      id="tab-sources"
-      type="button"
-      role="tab"
-      aria-controls="panel-sources"
-      [attr.aria-selected]="tab() === 'sources'"
-      [attr.tabindex]="tab() === 'sources' ? 0 : -1"
-      [disabled]="busy()"
-      (click)="switchTab('sources')"
-    >
-      Sources d’ingestion
-    </button>
-    <button
-      id="tab-history"
-      type="button"
-      role="tab"
-      aria-controls="panel-history"
-      [attr.aria-selected]="tab() === 'history'"
-      [attr.tabindex]="tab() === 'history' ? 0 : -1"
-      [disabled]="busy()"
-      (click)="switchTab('history')"
-    >
-      Historique des ingestions
-    </button>
-    <button
-      id="tab-csv"
-      type="button"
-      role="tab"
-      aria-controls="panel-csv"
-      [attr.aria-selected]="tab() === 'csv'"
-      [attr.tabindex]="tab() === 'csv' ? 0 : -1"
-      [disabled]="busy()"
-      (click)="switchTab('csv')"
-    >
-      Import CSV
-    </button>
-  </nav>
+  @if (allowedTabs().length) {
+    <nav class="tabs" role="tablist" aria-label="Acquisition de données" (keydown)="tabKey($event)">
+      @for (item of allowedTabs(); track item) {
+        <button [id]="'tab-' + item" type="button" role="tab" [attr.aria-controls]="'panel-' + item"
+          [attr.aria-selected]="tab() === item" [attr.tabindex]="tab() === item ? 0 : -1"
+          [disabled]="busy()" (click)="switchTab(item)">{{tabLabels[item]}}</button>
+      }
+    </nav>
+  }
+  @if (tab() === 'refusals' && auth.authenticated()) {
+    <section id="panel-refusals" role="tabpanel" aria-labelledby="tab-refusals">
+      @if (auth.accessCompany(); as company) {<app-ingestion-refusals [company]="company.companyId" [sources]="sourceChoices()" [refresh]="refusalRefresh()" />}
+      @if (sourcesMore()) {<button nbButton type="button" [disabled]="busy()" (click)="loadChoices(true)">Charger d’autres sources</button>}
+    </section>
+  }
   @if (error()) {
     <app-error-state
       [title]="error().startsWith('Accès refusé') ? 'Accès refusé' : 'Opération non aboutie'"
@@ -81,7 +59,7 @@
   @if (busy()) {
     <app-loading-state message="Chargement de l’acquisition de données…" />
   }
-  @if (token()) {
+  @if (token() && canManage()) {
     <section class="surface token-panel" aria-labelledby="token-heading">
       <h2 id="token-heading" tabindex="-1">
         <app-icon name="lock" /> Jeton disponible une seule fois
@@ -136,7 +114,7 @@
     </section>
   }
   <ng-template #sourceCreation>
-      @if (creating()) {
+      @if (creating() && canManage()) {
         <nb-card
           ><nb-card-body
             ><h2 id="create-heading" tabindex="-1">Créer une source d’ingestion</h2>
@@ -1072,7 +1050,7 @@
     </section>
   }
 </div>
-@if (confirmation(); as action) {
+@if (canManage() && confirmation(); as action) {
   <div class="modal-backdrop" (keydown.escape)="cancelConfirmation()">
     <section
       class="confirmation"
@@ -1123,4 +1101,6 @@
       </div>
     </section>
   </div>
+}
+
 }

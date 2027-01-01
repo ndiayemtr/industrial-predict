@@ -1,0 +1,70 @@
+<h2>Refus d’acquisition</h2>
+<p>Refus constatés par le serveur depuis l’activation du journal. Les contrôles locaux et les tentatives sans identité vérifiée ne sont pas historisés. Aucun contenu de fichier n’est conservé.</p>
+<form class="surface filters" (ngSubmit)="load()">
+  <label>Source<select name="source" [(ngModel)]="source"><option value="">Toutes les sources</option>
+    @for (item of sources(); track item.id) {<option [value]="item.id">{{item.name}}</option>}
+  </select></label>
+  <label>Canal<select name="channel" [(ngModel)]="channel"><option value="">Tous les canaux</option><option value="REST_JSON">API</option><option value="CSV_PREVIEW">Aperçu CSV</option><option value="CSV_CONFIRM">Confirmation CSV</option></select></label>
+  <div class="period" aria-describedby="refusal-period-hint">
+    <label>Date de début (UTC)<input type="datetime-local" name="start" aria-describedby="refusal-period-hint" [(ngModel)]="start" /></label>
+    <label>Date de fin (UTC)<input type="datetime-local" name="end" aria-describedby="refusal-period-hint" [(ngModel)]="end" /></label>
+    <small id="refusal-period-hint">Début inclus, fin exclue.</small>
+  </div>
+  <label class="reason-filter">Motif<select name="code" [(ngModel)]="code"><option value="">Tous les motifs</option>
+    @for (item of reasons; track item) {<option [value]="item">{{reason(item)}}</option>}
+  </select></label>
+  <div class="filter-actions">
+    <button nbButton status="primary" type="submit" [disabled]="busy()">Filtrer</button>
+    <button nbButton status="basic" type="button" [disabled]="busy()" (click)="resetFilters()">Réinitialiser</button>
+  </div>
+</form>
+@if (busy()) {<p role="status">Chargement du journal…</p>}
+@if (error()) {<p role="alert">{{error()}}</p>}
+@if (page(); as result) {
+  <p role="status">{{result.total}} refus — page {{result.page}} sur {{result.pages || 1}}</p>
+  @if (!result.total) {<p>Aucun refus enregistré pour ces filtres.</p>}
+  @else {
+    <div class="table-scroll"><table aria-label="Journal des refus">
+      <thead><tr><th scope="col">Date UTC</th><th scope="col" class="channel-column">Canal</th><th scope="col">Source</th><th scope="col">Motif</th><th scope="col">Détail</th></tr></thead>
+      <tbody>@for (row of result.items; track row.id) {
+        <tr><td>{{formatTime(row.received_at)}}</td><td class="channel-column">{{channelLabel(row.channel)}}</td><td>{{sourceName(row.source_id)}}</td><td>{{reason(row.code,row.diagnostics.missing_columns)}}</td><td class="consult-column"><button nbButton type="button" [disabled]="busy()" (click)="open(row.id)">Consulter</button></td></tr>
+      }</tbody>
+    </table></div>
+    <div class="actions"><button nbButton type="button" [disabled]="busy() || result.page <= 1" (click)="load(result.page-1,false)">Précédente</button><button nbButton type="button" [disabled]="busy() || result.page >= result.pages" (click)="load(result.page+1,false)">Suivante</button></div>
+  }
+}
+@if (detail(); as row) {
+  <nb-card aria-labelledby="refusal-heading">
+    <nb-card-header><h3 id="refusal-heading">Diagnostic du refus</h3></nb-card-header>
+    <nb-card-body>
+      <dl class="facts">
+        <div><dt>Référence du diagnostic</dt><dd>{{row.id}}</dd></div>
+        <div><dt>Date (UTC)</dt><dd>{{formatTime(row.received_at)}}</dd></div>
+        <div><dt>Source</dt><dd>{{sourceName(row.source_id)}}</dd></div>
+        <div><dt>Canal</dt><dd>{{channelLabel(row.channel)}}</dd></div>
+        <div><dt>Statut</dt><dd>{{statusLabel(row.status)}}</dd></div>
+      </dl>
+      <nb-alert status="danger" role="alert" aria-atomic="true">
+        <h4>{{reason(row.code,row.diagnostics.missing_columns)}}</h4>
+        <p>{{detailMessage(row)}}</p>
+        @if (row.status >= 500) {<p>Résultat d’admission non confirmé. Consultez les reçus avant toute nouvelle tentative.</p>}
+        @else {<p>Aucune mesure admise par cette tentative.</p>}
+        @if (row.diagnostics.position) {<p>Position dans le lot : {{row.diagnostics.position}} · {{field(row.diagnostics.field || 'batch')}}</p>}
+        @if (row.diagnostics.total_errors) {<p>{{row.diagnostics.total_errors}} anomalie(s) constatée(s), au maximum 20 diagnostics conservés.</p>}
+        @if (row.diagnostics.errors?.length) {
+          <ul>@for (error of row.diagnostics.errors || []; track $index) {<li>{{error.row ? 'Ligne ' + error.row + ' · ' : error.position ? 'Position ' + error.position + ' · ' : ''}}{{field(error.field || 'row')}} : {{message(error.code,error.field)}}</li>}</ul>
+        }
+      </nb-alert>
+      <details><summary>Informations techniques</summary><dl class="facts">
+        <div><dt>Code HTTP</dt><dd>{{row.status}}</dd></div>
+        <div><dt>Code du motif</dt><dd>{{row.code}}</dd></div>
+      </dl></details>
+      <section class="retention" aria-labelledby="refusal-retention-heading">
+        <h4 id="refusal-retention-heading">Conservation du diagnostic</h4>
+        <p>Échéance indicative : {{formatTime(row.retain_until)}}.</p>
+        <p>Aucune purge automatique ; politique de conservation en attente de validation.</p>
+      </section>
+      <button nbButton type="button" (click)="detail.set(null)">Fermer le détail</button>
+    </nb-card-body>
+  </nb-card>
+}

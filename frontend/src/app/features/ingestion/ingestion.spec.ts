@@ -59,18 +59,20 @@ describe('ING-01.2-B component and source confidentiality', () => {
     auth: any,
     fixture: ReturnType<typeof TestBed.createComponent<IngestionComponent>>,
     component: IngestionComponent;
+  let defaultTab: string | null;
   const text = () => fixture.nativeElement.textContent as string;
   beforeEach(async () => {
     auth = {
-      activeCompany: signal({ companyId: 1, displayName: 'Entreprise de qualification' }),
+      activeCompany: signal({ companyId: 1, displayName: 'Entreprise de qualification', permissions: ['companies:read','assets:read','measurements:read','memberships:manage','permissions:manage'] }),
       authenticated: signal(true),
       localEnabled: () => true,
+      backendReady: () => true,
       accessCompany: () => auth.activeCompany(),
       profile: () => ({
         companies: [
           {
             ...auth.activeCompany(),
-            permissions: ['companies:read', 'assets:read', 'measurements:read'],
+            permissions: auth.activeCompany().permissions ?? [],
           },
         ],
       }),
@@ -114,20 +116,64 @@ describe('ING-01.2-B component and source confidentiality', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+    defaultTab = component.tab();
+    component.switchTab('sources');
+    fixture.detectChanges();
   });
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
   });
-  it('shows named company, sources and disabled CSV without fictitious ingestion', () => {
+  it('shows named company, sources and permitted tabs without fictitious ingestion', () => {
     expect(text()).toContain('Entreprise de qualification');
     expect(text()).toContain(source.name);
     expect(text()).toContain('Température pompe');
     const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
-    expect(tabs.length).toBe(3);
+    expect(tabs.length).toBe(4);
+    expect(tabs[3].textContent).toContain('Refus d’acquisition');
     expect(tabs[2].disabled).toBe(false);
     expect(tabs[2].textContent).toContain('Import CSV');
     expect(api.call.mock.calls.every((c: any[]) => c[2] === undefined)).toBe(true);
+  });
+  it('defaults to CSV only with effective management grants and server capability', () => {
+    expect(defaultTab).toBe('csv');
+    component.sourcePage.set(page(false)); fixture.detectChanges();
+    expect(component.allowedTabs()).toEqual(['sources','history','refusals']);
+    component.switchTab('csv'); expect(component.tab()).toBe('sources');
+    expect(fixture.nativeElement.querySelector('#tab-csv')).toBeNull();
+    component.tabKey(new KeyboardEvent('keydown',{key:'End'})); fixture.detectChanges();
+    expect(component.tab()).toBe('refusals');
+    component.tabKey(new KeyboardEvent('keydown',{key:'ArrowLeft'})); fixture.detectChanges();
+    expect(component.tab()).toBe('history');
+  });
+  it('hides all tabs until current company capabilities resolve, then selects a permitted default', () => {
+    const pending=new Subject<any>();
+    api.call.mockReturnValue(pending);
+    auth.activeCompany.set({companyId:2,displayName:'Entreprise B',permissions:['companies:read','assets:read','measurements:read']});
+    fixture.detectChanges();
+    expect(component.tab()).toBeNull();expect(fixture.nativeElement.querySelector('[role="tab"]')).toBeNull();
+    pending.next({...page(false),items:[]});pending.complete();fixture.detectChanges();
+    expect(component.tab()).toBe('sources');expect(fixture.nativeElement.querySelector('#tab-csv')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#panel-csv')).toBeNull();
+  });
+  it('uses effective grants and server authority rather than a company admin role', () => {
+    auth.activeCompany.set({companyId:1,role:'company_admin',permissions:['companies:read','assets:read','measurements:read']});
+    fixture.detectChanges();
+    expect(component.canManage()).toBe(false);expect(fixture.nativeElement.querySelector('#tab-csv')).toBeNull();
+    component.switchTab('csv');expect(component.tab()).toBe('sources');
+  });
+  it('clears forbidden tabs and actions immediately when management rights disappear', () => {
+    component.switchTab('csv');fixture.detectChanges();expect(component.tab()).toBe('csv');
+    auth.activeCompany.set({...auth.activeCompany(),permissions:['companies:read','assets:read','measurements:read']});
+    fixture.detectChanges();
+    expect(component.tab()).toBe('sources');expect(fixture.nativeElement.querySelector('#panel-csv')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#tab-csv')).toBeNull();
+  });
+  it('renders no business module or tab during session restoration or with no read grants', () => {
+    auth.authenticated.set(false);fixture.detectChanges();
+    expect(component.tab()).toBeNull();expect(fixture.nativeElement.querySelector('[role="tab"]')).toBeNull();
+    auth.activeCompany.set({companyId:1,permissions:[]});auth.authenticated.set(true);api.call.mockClear();fixture.detectChanges();
+    expect(fixture.nativeElement.textContent.trim()).toBe('');expect(api.call).not.toHaveBeenCalled();
   });
   it('keeps the two Nebular permission controls checked, toggleable, focusable and disableable', async () => {
     component.newSource(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();

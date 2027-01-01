@@ -1,5 +1,16 @@
 // Display-only vocabulary and bounded error projection. Never reflect server input values.
 export const ingestionMessages: Readonly<Record<string, string>> = {
+  INGESTION_CONTRACT_INVALID: 'Le lot API ne respecte pas le contrat : vérifiez les champs requis, leurs types et le format de chaque mesure.',
+  INGESTION_JSON_REQUIRED: 'Le canal API exige un document JSON sans encodage de transport supplémentaire.',
+  INGESTION_BODY_LIMIT: 'La demande API dépasse la taille maximale autorisée.',
+  INGESTION_BODY_TIMEOUT: 'La transmission du lot API a dépassé le délai autorisé.',
+  INGESTION_CONFLICT: 'Une admission concurrente a provoqué un conflit. Consultez les reçus avant de réessayer.',
+  INGESTION_STORAGE_UNAVAILABLE: 'Le stockage est indisponible. Le résultat d’admission reste à vérifier dans les reçus.',
+  INGESTION_UNAVAILABLE: 'Le service d’acquisition est indisponible. Consultez les reçus avant toute nouvelle tentative.',
+  INGESTION_RUNTIME_UNAVAILABLE: 'Le service d’acquisition n’est pas actif dans ce contexte.',
+  INGESTION_MACHINE_CHANNEL_REQUIRED: 'Le canal API exige une identité technique et un transport HTTPS dédié.',
+  INGESTION_POSTGRES_REQUIRED: 'Le stockage d’acquisition requis est indisponible.',
+  INGESTION_UNSAFE_SQL_LOGGING: 'Le traitement est bloqué par un contrôle de protection des données.',
   CSV_FILENAME_OR_FORMAT: 'Le nom doit désigner un fichier CSV, sans chemin ni archive.',
   CSV_ENCODING_INVALID: 'Le fichier n’a pas pu être transmis correctement. Sélectionnez-le à nouveau.',
   CSV_UTF8_REQUIRED: 'Enregistrez le fichier au format texte UTF-8.',
@@ -96,4 +107,48 @@ export function safeIngestionDetail(status: number, body: unknown): Record<strin
       .map((e: any) => ({ row: e.row, field: e.field, code: e.code }));
   }
   return Object.keys(safe).length ? safe : undefined;
+}
+
+
+const refusalReasons: Readonly<Record<string,string>> = {
+  CSV_HEADERS_INVALID: 'Colonnes CSV non conformes', CSV_FILENAME_OR_FORMAT: 'Nom ou format de fichier invalide',
+  CSV_ENCODING_INVALID: 'Transmission du fichier invalide', CSV_UTF8_REQUIRED: 'Encodage UTF-8 requis',
+  CSV_TEXT_REQUIRED: 'Fichier texte requis', CSV_STRUCTURE_INVALID: 'Structure CSV invalide',
+  CSV_STRUCTURE_OR_FIELD_LIMIT: 'Structure ou taille de champ invalide', CSV_NUMBER_FORMAT: 'Format numérique invalide',
+  CSV_CANONICAL_INVALID: 'Donnée CSV non conforme', CSV_RESERVED_EVENT_NAMESPACE: 'Identifiant réservé',
+  CSV_EMPTY: 'Fichier sans mesure', CSV_SOURCE_BYTE_LIMIT: 'Fichier trop volumineux',
+  CSV_SOURCE_ROW_LIMIT: 'Trop de lignes', CSV_ENVELOPE_LIMIT: 'Transmission trop volumineuse',
+  CSV_PARSE_TIMEOUT: 'Délai d’analyse dépassé', CSV_UPLOAD_TIMEOUT: 'Délai de transmission dépassé',
+  CSV_JSON_ENVELOPE_REQUIRED: 'Format de transmission refusé', CSV_ENVELOPE_INVALID: 'Demande CSV invalide',
+  CSV_PREVIEW_REQUIRED: 'Aperçu préalable requis', CSV_PREVIEW_EXPIRED_OR_CHANGED: 'Aperçu expiré ou modifié',
+  CSV_VALIDATION_FAILED: 'Données non conformes', CSV_STORAGE_REJECTED: 'Admission non confirmée',
+  INGESTION_CONTRACT_INVALID: 'Contrat API non conforme', INGESTION_JSON_REQUIRED: 'Format JSON requis',
+  INGESTION_BODY_LIMIT: 'Lot trop volumineux', INGESTION_BODY_TIMEOUT: 'Délai de transmission dépassé',
+  INGESTION_CONFLICT: 'Conflit d’admission', INGESTION_STORAGE_UNAVAILABLE: 'Stockage indisponible',
+  INGESTION_UNAVAILABLE: 'Service indisponible', INGESTION_RUNTIME_UNAVAILABLE: 'Acquisition indisponible',
+  INGESTION_MACHINE_CHANNEL_REQUIRED: 'Canal API technique requis', INGESTION_POSTGRES_REQUIRED: 'Stockage indisponible',
+  INGESTION_UNSAFE_SQL_LOGGING: 'Contrôle de protection des données', INGESTION_EVENT_CONFLICT: 'Conflit d’événement',
+  INGESTION_SENSOR_INSTANT_CONFLICT: 'Conflit de mesure existante', INGESTION_BATCH_KEY_CONFLICT: 'Conflit de référence de lot',
+  INGESTION_TIMESTAMP_WINDOW: 'Date hors période autorisée', INGESTION_UNIT_MISMATCH: 'Unité incompatible',
+  INGESTION_SENSOR_NOT_AUTHORIZED: 'Capteur non autorisé', INGESTION_SENSOR_SCOPE_OR_UNIT: 'Mapping indisponible',
+  INGESTION_SOURCE_REVOKED: 'Source révoquée', INGESTION_SOURCE_UNAVAILABLE: 'Source indisponible',
+  INGESTION_BATCH_UNAVAILABLE: 'Reçu indisponible', INGESTION_RESOURCE_UNAVAILABLE: 'Ressource indisponible',
+  INGESTION_AUTHORIZATION_CHANGED: 'Autorisations modifiées', INGESTION_PERMISSION_REQUIRED: 'Autorisation requise',
+  INGESTION_UNAUTHENTICATED: 'Identité non authentifiée', INGESTION_RATE_LIMIT: 'Fréquence maximale atteinte',
+  INGESTION_SOURCE_LIMIT: 'Limite de source dépassée', INGESTION_DEADLINE: 'Délai de traitement dépassé',
+  INGESTION_SOURCE_INTEGRITY: 'Configuration de source invalide', INGESTION_SOURCE_VERSION_CONFLICT: 'Version de source modifiée',
+  INGESTION_CSV_SOURCE_NO_CREDENTIAL: 'Source réservée au CSV',
+};
+export function refusalReason(code:string, columns?:unknown):string {
+  if (code === 'CSV_HEADERS_INVALID' && missingCsvColumns(columns)) return 'Colonnes obligatoires manquantes';
+  return refusalReasons[code] ?? 'Acquisition refusée';
+}
+export function refusalDiagnosticMessage(code:string, field?:string, columns?:unknown):string {
+  const missing = code === 'CSV_HEADERS_INVALID' ? missingCsvColumns(columns) : undefined;
+  if (missing) {
+    const names = missing.map(name => `${diagnosticField(name)} (${name})`).join(', ');
+    return missing.length === 1 ? `La colonne obligatoire ${names} est manquante dans le fichier CSV.`
+      : `Les colonnes obligatoires ${names} sont manquantes dans le fichier CSV.`;
+  }
+  return diagnosticMessage(code,field,columns);
 }

@@ -1,4 +1,4 @@
-import { diagnosticMessage, diagnosticField, safeIngestionDetail } from './ingestion-diagnostics';
+import { diagnosticMessage, diagnosticField, safeIngestionDetail, refusalReason, refusalDiagnosticMessage, ingestionMessages } from './ingestion-diagnostics';
 
 describe('Confidential ingestion diagnostics', () => {
   it.each(['sensor_ref','observed_at','value','unit','quality'])('names the missing public column %s',column=>{
@@ -56,5 +56,22 @@ describe('Confidential ingestion diagnostics', () => {
     const detail = safeIngestionDetail(422, { detail: { correlation_id: 'PRIVATE',
       errors: [null, { ...error, row: -1 }, { ...error, row: 1002 }, { ...error, code: 'PRIVATE' }] } });
     expect(detail).toEqual({ errors: [] });
+  });
+});
+
+
+describe('ING-REFUS-01-FIX-01 display vocabulary',()=>{
+  it('provides a short label for each public motif and rejects an unproved missing-column claim',()=>{
+    for(const code of Object.keys(ingestionMessages)) {
+      expect(refusalReason(code)).not.toBe('Acquisition refusée');expect(refusalReason(code).length).toBeLessThan(50);
+    }
+    expect(refusalReason('CSV_HEADERS_INVALID',['quality'])).toBe('Colonnes obligatoires manquantes');
+    for(const columns of [[],null,['quality','PRIVATE'],['quality','quality'],'quality'])expect(refusalReason('CSV_HEADERS_INVALID',columns)).toBe('Colonnes CSV non conformes');
+    expect(refusalReason('CSV_VALIDATION_FAILED',['quality'])).toBe('Données non conformes');
+  });
+  it('translates all five public CSV columns while preserving their exact technical names',()=>{
+    const message=refusalDiagnosticMessage('CSV_HEADERS_INVALID',undefined,['sensor_ref','observed_at','value','unit','quality']);
+    for(const label of ['Référence du capteur (sensor_ref)','Date d’observation (observed_at)','Valeur (value)','Unité (unit)','Qualité (quality)'])expect(message).toContain(label);
+    expect(refusalDiagnosticMessage('CSV_HEADERS_INVALID',undefined,['PRIVATE'])).not.toContain('PRIVATE');
   });
 });
