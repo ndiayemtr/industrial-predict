@@ -68,3 +68,23 @@ class IngestionLine(Base):
     measurement_id: Mapped[int] = mapped_column(ForeignKey('measurements.id', ondelete='RESTRICT'))
     is_original: Mapped[bool] = mapped_column(Boolean)
     canonical_measure: Mapped[dict] = mapped_column(JSON)
+
+
+class IngestionRefusal(Base):
+    __tablename__ = 'ingestion_refusals'
+    __table_args__ = (
+        ForeignKeyConstraint(['source_id', 'company_id'], ['ingestion_sources.id', 'ingestion_sources.company_id'], ondelete='RESTRICT'),
+        CheckConstraint("channel IN ('REST_JSON','CSV_PREVIEW','CSV_CONFIRM') AND status >= 400 AND status <= 599", name='ck_ing_refusal_channel_status'),
+        CheckConstraint('retain_until >= received_at', name='ck_ing_refusal_retention'),
+        Index('ix_ing_refusal_company_time', 'company_id', 'received_at', 'id'),
+        Index('ix_ing_refusal_source_time', 'source_id', 'received_at'),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey('companies.id', ondelete='RESTRICT'))
+    source_id: Mapped[str | None] = mapped_column(String(36))
+    channel: Mapped[str] = mapped_column(String(16))
+    status: Mapped[int]
+    code: Mapped[str] = mapped_column(String(80))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    retain_until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    diagnostics: Mapped[dict] = mapped_column(JSON)

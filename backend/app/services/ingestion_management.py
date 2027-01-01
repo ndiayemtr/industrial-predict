@@ -84,6 +84,41 @@ class IngestionManagementService:
     def read(self,reference,company,kind,query,sid=None):
         with self.context(reference,company) as (db,caller):
             manage=can_manage(self.runtime,caller,company)
+            if kind=='refusals':
+                from app.models.ingestion import IngestionRefusal as Refusal
+                from app.services.ingestion_refusals import view, CODES
+                if sid:
+                    if query: raise IngestionError(422,'INGESTION_INVALID_QUERY')
+                    row=db.execute(select(Refusal).where(Refusal.company_id==company,Refusal.id==identifier(sid))).scalar_one_or_none()
+                    if row is None: raise IngestionError(404,'INGESTION_RESOURCE_UNAVAILABLE')
+                    return dict(company_id=company,refusal=view(row))
+                if set(query)-{'page','page_size','source_id','start_time','end_time','channel','code'}:
+                    raise IngestionError(422,'INGESTION_INVALID_QUERY')
+                page,size=self.page(query)
+                scope=select(Refusal).where(Refusal.company_id==company)
+                if query.get('source_id'):
+                    self.source(db,company,query['source_id'])
+                    scope=scope.where(Refusal.source_id==query['source_id'])
+                if query.get('channel'):
+                    if query['channel'] not in ('REST_JSON','CSV_PREVIEW','CSV_CONFIRM'): raise IngestionError(422,'INGESTION_INVALID_QUERY')
+                    scope=scope.where(Refusal.channel==query['channel'])
+                if query.get('code'):
+                    if query['code'] not in CODES: raise IngestionError(422,'INGESTION_INVALID_QUERY')
+                    scope=scope.where(Refusal.code==query['code'])
+                dates={}
+                for field in ('start_time','end_time'):
+                    if query.get(field):
+                        try:
+                            stamp=datetime.fromisoformat(query[field].replace('Z','+00:00'))
+                            if stamp.utcoffset() is None: raise ValueError()
+                            dates[field]=stamp.astimezone(timezone.utc)
+                        except (ValueError,OverflowError): raise IngestionError(422,'INGESTION_INVALID_PERIOD') from None
+                if len(dates)==2 and dates['start_time']>=dates['end_time']: raise IngestionError(422,'INGESTION_INVALID_PERIOD')
+                if 'start_time' in dates: scope=scope.where(Refusal.received_at>=dates['start_time'])
+                if 'end_time' in dates: scope=scope.where(Refusal.received_at<dates['end_time'])
+                total=db.execute(select(func.count()).select_from(scope.subquery())).scalar_one()
+                rows=db.execute(scope.order_by(Refusal.received_at.desc(),Refusal.id).offset((page-1)*size).limit(size)).scalars().all()
+                return dict(company_id=company,items=[view(row) for row in rows],total=total,page=page,page_size=size,pages=(total+size-1)//size)
             if kind=='measurement-provenance':
                 if query or type(sid) is not int or not 0<sid<=2147483647:
                     raise IngestionError(422,'INGESTION_INVALID_MEASUREMENT')

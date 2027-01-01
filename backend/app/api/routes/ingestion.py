@@ -16,6 +16,7 @@ def create_ingestion_router(*, service, profile):
     router = APIRouter(prefix='/api/v1/ingestion', tags=['Ingestion'])
 
     async def call(request, batch_id=None):
+        token = None
         try:
             if (request.url.scheme + '://' + request.url.netloc != profile.origin
                     or request.url.scheme != 'https' or request.query_params
@@ -60,14 +61,23 @@ def create_ingestion_router(*, service, profile):
             result, replay = await run_in_threadpool(service.admit, token, command, len(raw))
             return JSONResponse(jsonable_encoder(result), status_code=200 if replay else 201, headers=HEADERS)
         except IngestionError as error:
+            if batch_id is None and token:
+                from app.services.ingestion_refusals import record_api
+                await run_in_threadpool(record_api, service, token, error.status, error.detail)
             return JSONResponse({'detail': error.detail}, status_code=error.status, headers=HEADERS)
         except DBAPIError as error:
             code = getattr(getattr(error, 'orig', None), 'sqlstate', None)
             conflict = code in ('40001', '40P01', '55P03', '23505')
             public = IngestionError(409 if conflict else 503, 'INGESTION_CONFLICT' if conflict else 'INGESTION_STORAGE_UNAVAILABLE')
+            if batch_id is None and token:
+                from app.services.ingestion_refusals import record_api
+                await run_in_threadpool(record_api, service, token, public.status, public.detail)
             return JSONResponse({'detail': public.detail}, status_code=public.status, headers=HEADERS)
         except Exception:
             public = IngestionError(503, 'INGESTION_UNAVAILABLE')
+            if batch_id is None and token:
+                from app.services.ingestion_refusals import record_api
+                await run_in_threadpool(record_api, service, token, public.status, public.detail)
             return JSONResponse({'detail': public.detail}, status_code=503, headers=HEADERS)
 
     @router.post('/batches', status_code=201)

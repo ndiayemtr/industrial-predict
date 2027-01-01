@@ -193,7 +193,7 @@ def install_local_professional(app, *, sql, profile, build, locking='b2b', invit
         analytics_path = request.method == 'GET' and path == '/api/v1/analytics'
         ingestion_path = ingestion and (request.method == 'POST' and path == '/api/v1/ingestion/batches'
             or request.method == 'GET' and re.fullmatch(r'/api/v1/ingestion/batches/[0-9a-f-]{36}', path) is not None)
-        ingestion_path = ingestion_path or ingestion_management and (request.method=='GET' and re.fullmatch(r'/api/v1/ingestion-management/(?:catalogue|sources(?:/[0-9a-f-]{36})?|batches(?:/[0-9a-f-]{36})?|measurements/[1-9][0-9]*/provenance)',path) is not None
+        ingestion_path = ingestion_path or ingestion_management and (request.method=='GET' and re.fullmatch(r'/api/v1/ingestion-management/(?:catalogue|sources(?:/[0-9a-f-]{36})?|batches(?:/[0-9a-f-]{36})?|refusals(?:/[0-9a-f-]{36})?|measurements/[1-9][0-9]*/provenance)',path) is not None
             or request.method=='POST' and re.fullmatch(r'/api/v1/ingestion-management/(?:sources(?:/[0-9a-f-]{36}/(?:rotate|revoke))?|csv/(?:preview|confirm))',path) is not None)
         if not sensor_capabilities and not ingestion_path and not analytics_path and not alert_path and not platform_path and not business and not user_access_read and not permission_admin and not prediction_read and not p101_analysis and not r102_history and not maintenance_execution and not maintenance_effectiveness and INVITATION_PATH.fullmatch(path) is None and path.startswith(('/api', '/auth', '/__dev', '/docs', '/redoc', '/openapi')) and path not in allowed:
             return JSONResponse({'detail': 'NOT_FOUND'}, status_code=404, headers=HEADERS)

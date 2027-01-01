@@ -45,10 +45,14 @@ def apply(config, *, dry_run=False):
             before = connection.exec_driver_sql('SELECT count(*) FROM public.measurements').scalar_one()
             cfg = configuration()
             cfg.attributes.update(connection=connection, identity_guard=lambda c: identity(c, config, 'migrator', revision='rbac_042_permissions'))
-            command.upgrade(cfg, 'ing_0003_csv_sources')
+            command.upgrade(cfg, 'ing_0004_refusals')
             grants(connection, db_url(config, 'app').username)
             role=connection.dialect.identifier_preparer.quote(db_url(config,'app').username)
             connection.exec_driver_sql(f'GRANT EXECUTE ON FUNCTION public.ing012_manage_source_v1(text,integer,text,text,integer,jsonb,text) TO {role}')
+            connection.exec_driver_sql(f'REVOKE ALL ON public.ingestion_refusals FROM {role}')
+            connection.exec_driver_sql(f'GRANT SELECT, INSERT ON public.ingestion_refusals TO {role}')
+            from app.ingestion_activation import qualify_refusals
+            qualify_refusals(connection)
             qualify(connection)
             from app.ingestion_activation import qualify_management
             qualify_management(connection)
@@ -68,11 +72,11 @@ if __name__ == '__main__':
     parser.add_argument('--config')
     args = parser.parse_args()
     if args.sql and not args.apply:
-        print(render('ing_0003_csv_sources'), end='')
+        print(render('ing_0004_refusals'), end='')
     elif args.apply and not args.sql and args.config:
         import manage
         from auth_mvp import confirm
-        confirm('MIGRATE-ING012', dict(revision='ing_0003_csv_sources', sql_sha256=manage.b2b.digest(render('ing_0003_csv_sources').encode())))
+        confirm('MIGRATE-ING012', dict(revision='ing_0004_refusals', sql_sha256=manage.b2b.digest(render('ing_0004_refusals').encode())))
         apply(manage.load_config(args.config))
         print('ING-01.2 additive migration qualified; no source or account grant created.')
     else:

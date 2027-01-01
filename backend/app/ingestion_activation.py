@@ -11,7 +11,7 @@ def qualify(connection):
         if not value:
             raise ValueError('INGESTION_STORAGE_UNQUALIFIED')
     require(connection.dialect.name == 'postgresql')
-    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() in (REVISION,'ing_0002_management','ing_0003_csv_sources'))
+    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() in (REVISION,'ing_0002_management','ing_0003_csv_sources','ing_0004_refusals'))
     inspector = inspect(connection)
     for table in TABLES:
         columns = inspector.get_columns(table.name, schema='public')
@@ -60,13 +60,16 @@ def qualify(connection):
     require(connection.execute(text("""SELECT tgenabled='O' AND tgfoid='public.ing012_measurement_guard()'::regprocedure
         FROM pg_catalog.pg_trigger WHERE tgrelid='public.measurements'::regclass AND tgname='ing012_measurement_guard'""")).scalar_one() is True)
 
+    if connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() == 'ing_0004_refusals':
+        qualify_refusals(connection)
+
 
 def qualify_management(connection):
     from pathlib import Path
     def require(value):
         if not value:raise ValueError('INGESTION_MANAGEMENT_UNQUALIFIED')
     qualify(connection)
-    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one()=='ing_0003_csv_sources')
+    require(connection.exec_driver_sql('SELECT version_num FROM public.ingestion_alembic_version').scalar_one() in ('ing_0003_csv_sources','ing_0004_refusals'))
     signature='public.ing012_manage_source_v1(text,integer,text,text,integer,jsonb,text)'
     row=connection.execute(text('''SELECT prosrc,prosecdef,proconfig,proowner::regrole::text
         FROM pg_catalog.pg_proc WHERE oid=to_regprocedure(:name)'''),dict(name=signature)).one()
@@ -76,3 +79,40 @@ def qualify_management(connection):
     require(connection.execute(text('''SELECT NOT EXISTS(SELECT 1 FROM pg_catalog.pg_proc p,
         LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) x
         WHERE p.oid=to_regprocedure(:name) AND (x.grantee=0 OR x.grantee='ui47_app'::regrole AND x.is_grantable))'''),dict(name=signature)).scalar_one() is True)
+
+
+def qualify_refusals(connection):
+    from app.services.ingestion_refusals import retention_days
+    retention_days()
+    from app.models.ingestion import IngestionRefusal
+    inspector=inspect(connection)
+    actual=inspector.get_columns('ingestion_refusals',schema='public')
+    expected=IngestionRefusal.__table__.columns
+    if [(x['name'],x['nullable'],str(x['type'].compile(dialect=connection.dialect))) for x in actual] != [(c.name,c.nullable,str(c.type.compile(dialect=connection.dialect))) for c in expected]:
+        raise ValueError('ING_REFUSAL_STORAGE_UNQUALIFIED')
+    for privilege in ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'):
+        if connection.execute(text("SELECT has_table_privilege('ui47_app','public.ingestion_refusals',:p)"),dict(p=privilege)).scalar_one() is not (privilege in ('SELECT','INSERT')):
+            raise ValueError('ING_REFUSAL_ACL_UNQUALIFIED')
+    triggers=dict(connection.exec_driver_sql("SELECT tgname,tgenabled FROM pg_trigger WHERE tgrelid='public.ingestion_refusals'::regclass AND NOT tgisinternal").all())
+    if triggers!={'ing_refusal_immutable':'O','ing_refusal_truncate':'O'}:
+        raise ValueError('ING_REFUSAL_IMMUTABILITY_UNQUALIFIED')
+
+    table=IngestionRefusal.__table__
+    if inspector.get_pk_constraint(table.name,schema='public')['constrained_columns'] != ['id']:
+        raise ValueError('ING_REFUSAL_KEYS_UNQUALIFIED')
+    actual_fks={(tuple(x['constrained_columns']),x['referred_table'],tuple(x['referred_columns']),x['options'].get('ondelete')) for x in inspector.get_foreign_keys(table.name,schema='public')}
+    expected_fks={(tuple(c.parent.name for c in fk.elements),fk.elements[0].column.table.name,tuple(c.column.name for c in fk.elements),'RESTRICT') for fk in table.foreign_key_constraints}
+    if actual_fks!=expected_fks: raise ValueError('ING_REFUSAL_SCOPE_UNQUALIFIED')
+    from sqlalchemy import CheckConstraint
+    if {x['name'] for x in inspector.get_check_constraints(table.name,schema='public')}!={x.name for x in table.constraints if isinstance(x,CheckConstraint)}:
+        raise ValueError('ING_REFUSAL_CHECKS_UNQUALIFIED')
+    if {x['name']:tuple(x['column_names']) for x in inspector.get_indexes(table.name,schema='public')}!={x.name:tuple(c.name for c in x.columns) for x in table.indexes}:
+        raise ValueError('ING_REFUSAL_INDEXES_UNQUALIFIED')
+    if connection.exec_driver_sql("SELECT tableowner='ui47_migrator' FROM pg_tables WHERE schemaname='public' AND tablename='ingestion_refusals'").scalar_one() is not True:
+        raise ValueError('ING_REFUSAL_OWNER_UNQUALIFIED')
+    if connection.exec_driver_sql("""SELECT NOT EXISTS(SELECT 1 FROM pg_class c,
+        LATERAL aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) x
+        WHERE c.oid='public.ingestion_refusals'::regclass AND (x.grantee=0 OR x.grantee='ui47_app'::regrole AND x.is_grantable))""").scalar_one() is not True:
+        raise ValueError('ING_REFUSAL_PUBLIC_ACL_UNQUALIFIED')
+    if connection.exec_driver_sql("SELECT bool_and(convalidated) FROM pg_constraint WHERE conrelid='public.ingestion_refusals'::regclass AND contype IN ('c','f')").scalar_one() is not True:
+        raise ValueError('ING_REFUSAL_CONSTRAINTS_UNQUALIFIED')
