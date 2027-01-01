@@ -1,5 +1,78 @@
 # Industrial Predict AI - Project Status
 
+## ING-REFUS-01 et FIX-01 — clôture officielle sur les périmètres testés
+
+Matar NDIAYE valide définitivement ING-REFUS-01 et les treize corrections FIX-01.
+Preuves humaines : tableau/motifs/filtres, réinitialisation, diagnostic structuré
+et libellés français, persistance après rechargement, historique A/B isolé
+(**A : 1 refus, B : 2**), Import CSV par défaut pour l’administrateur B habilité,
+CSV masqué pour Lecture seule B avec Refus accessible, masquage conservé après
+F5 et menu Acquisition masqué pour Sans accès métier. Le refus quality manquante
+et la concordance de la référence restent acquis de la recette initiale.
+
+**Non vérifiés humainement** : refus API, refus de confirmation CSV, accès directs
+interentreprises, contenu Source interentreprises et informations techniques dépliées.
+Aucune validation d’autres profils ou parcours n’est inférée des tests automatisés.
+
+Résultats de livraison historiques conservés séparément : **ING-REFUS-01 : 87 tests
+Python et 96 tests Angular ; FIX-01 : 78 tests Angular ciblés**. Aucun cumul artificiel,
+aucun nouveau test/build/audit. Consolidation autorisée en trois commits distincts
+backend/migration/tests, frontend/FIX-01/tests et documentation/clôture ; main
+exclusivement par `--ff-only`, GitHub sans force-push, branche conservée des deux côtés.
+[Bilan ING-REFUS-01](ing-refus-01.md) et [bilan FIX-01](ing-refus-01-fix-01.md).
+
+Bundle **main-A6TMULCF.js** conservé par empreinte locale. Aucun redémarrage,
+déploiement ou appel PostgreSQL pendant cette consolidation. Trois refus, huit
+comptes, 17 capteurs, 153 mesures, données métier et ADMIN sans intervention.
+Écritures directes Measurements interdites, aucun nouveau droit ni purge automatique.
+Toutes les réserves historiques restent maintenues, notamment **X01–X09 PARTIELLE**,
+ML, conservation des refus à valider, panne du stockage, M12/restauration,
+qualifications industrielles/opérationnelles, sécurité/performance et budgets CSS.
+Aucun GO global MVP, industriel ou commercial.
+
+### Prochaine mission prioritaire proposée — à autoriser, non commencée
+
+**Cadrage documentaire du premier pilote borné et plan de levée des réserves MVP**,
+conformément à la priorité conservée de la qualification X01–X09. Inclure politique
+de conservation des refus, restauration M12, source/interface réelle, horloges/unités,
+volumes/reprise, responsabilités/habilitations et preuves attendues. ING-01.3 demeure
+conditionné aux besoins réels du pilote. Aucun développement de cette mission commencé.
+Les attentes de validation des livraisons ci-dessous sont historiques et remplacées
+uniquement sur les périmètres humains expressément clos ci-dessus.
+
+
+## Historique ING-REFUS-01-FIX-01 — livraison avant clôture
+
+Recette humaine initiale acquise sur les seuls scénarios déclarés par Matar NDIAYE :
+quality manquante, référence durable/F5, filtres, lecture seule, masquage Sans accès
+et isolation de l’historique A/B (un refus A, deux B). Accès directs, refus API,
+refus de confirmation CSV et contenu Source interentreprises non confirmés humainement.
+Treize corrections Angular, sans modification backend ou migration ; aucune
+permission nouvelle. [Bilan et recette limitée](ing-refus-01-fix-01.md).
+78 tests Angular ciblés et build local-auth réussis. Bundle `main-A6TMULCF.js`,
+97 contrôles HTTPS d’empreinte conformes. Trois refus inchangés (A : 1, B : 2),
+29 tables, 17 capteurs/153 mesures, comptes, habilitations et ADMIN préservés.
+PID FastAPI 20204 conservé sans redémarrage ; trois health/readiness HTTP 200.
+Validation définitive attendue avant tout commit, merge ou push ; toutes les
+réserves historiques, dont X01–X09 PARTIELLE et qualifications ML, sont maintenues.
+
+
+## Historique ING-REFUS-01 — livraison avant clôture
+
+Sur `codex/ing-refus-01`, base main `daa79c0b48d96d9be32e5bedcd995a1526093760`.
+Journal des refus API/aperçu CSV/confirmation CSV, consultation professionnelle
+paginée et onglet intégré au module Acquisition. Permissions effectives et
+isolation entreprise, aucune permission de compte ajoutée, aucune purge automatique.
+[Bilan, sécurité, tests et procédure de recette](ing-refus-01.md).
+87 tests Python distincts, 96 tests Angular et build local-auth réussis ; huit
+comptes vérifiés par HTTPS, deux refus CSV persistés sans import. Empreintes de
+29 tables inchangées, 17 capteurs/153 mesures et ADMIN préservés. Bundle
+`main-XXD6AT3H.js`, trois health/readiness HTTP 200, 96 fichiers JS/CSS vérifiés.
+Recette humaine attendue ; aucun commit, merge ou push avant validation.
+Toutes les réserves historiques restent maintenues, dont X01–X09 PARTIELLE,
+qualifications ML et interdiction des écritures directes Measurements.
+
+
 ## DEV-DATA-01 et FIX-01/FIX-02 — clôture officielle sur les périmètres testés
 
 L’utilisateur accepte les deux entreprises opérationnelles et les huit comptes,
