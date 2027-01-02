@@ -1,5 +1,43 @@
 # Industrial Predict AI - Project Status
 
+## SKILLS-01 — clôture validée par Matar NDIAYE
+
+Phase 18 : création validée des trois Skills Codex propres au projet,
+issus de main `c8fb1c07e8f447e2538ebb2f231c17d21b0ceb72`, sur `codex/skills-01`.
+Le périmètre de développement contient exclusivement :
+
+- [industrial-dev](../.agents/skills/industrial-dev/SKILL.md) : développement ciblé Angular/FastAPI/PostgreSQL et réutilisation des contrats et composants existants.
+- [industrial-rbac](../.agents/skills/industrial-rbac/SKILL.md) : permissions effectives, isolation interentreprises et navigation autorisée, avec protections frontend/backend.
+- [industrial-qa](../.agents/skills/industrial-qa/SKILL.md) : validation ciblée, publication DEV nécessaire et autorisée, préparation de recette humaine et distinction des preuves.
+
+Vérifications acquises à la création : trois fichiers conformes au validateur
+Skill Creator ; liens internes valides ; découverte effective par Codex depuis
+la racine, backend et frontend, avec portée repo, enabled=true et aucune erreur.
+La revue finale confirme la cohérence avec AGENTS.md et les restrictions existantes.
+Ces résultats portent sur les Skills, sans qualification métier supplémentaire.
+
+Consolidation autorisée en deux commits distincts : les trois SKILL.md, puis
+la documentation et la clôture dans la roadmap et le statut uniquement.
+Main exclusivement par `--ff-only`, publication GitHub sans force-push,
+branche `codex/skills-01` conservée localement et à distance, références comparées.
+Aucun test applicatif, build, audit, redémarrage, déploiement ou accès PostgreSQL.
+AGENTS.md, fonctionnalités métier, ADMIN et DEV sans modification ni intervention.
+Les restrictions Measurements et l'absence de purge automatique restent inchangées.
+
+Toutes les réserves historiques sont maintenues : X01–X09 PARTIELLE,
+qualifications ML, industrielles et opérationnelles, conservation des refus à
+valider, limite de journalisation en cas de panne du stockage, M12/restauration,
+sécurité/performance, accessibilité et budgets CSS. Aucun GO global déduit.
+
+### Prochaine mission prioritaire — M12, non commencée
+
+**M12 — Restauration effective** devient la prochaine priorité sur instruction
+de Matar NDIAYE. Son exécution nécessite une autorisation de mission distincte ;
+aucune sauvegarde, restauration ou préparation opérationnelle M12 n'est engagée
+par SKILLS-01. Le cadrage du premier pilote précédemment proposé reste au backlog ;
+cette priorité M12 remplace l'ordre proposé dans les sections antérieures.
+
+
 ## ING-REFUS-01 et FIX-01 — clôture officielle sur les périmètres testés
 
 Matar NDIAYE valide définitivement ING-REFUS-01 et les treize corrections FIX-01.
